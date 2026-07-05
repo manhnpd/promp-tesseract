@@ -1,0 +1,101 @@
+import Link from 'next/link';
+import { Header } from '@/components/landing/Header';
+import { Footer } from '@/components/landing/Footer';
+import { dataListPublicPrompts } from '@/lib/data';
+import { listTrending } from '@/lib/community-queries';
+import { RelativeTime } from '@/components/ui/RelativeTime';
+
+export const metadata = {
+  title: 'Gallery · Prompt công khai từ cộng đồng',
+  description: 'Khám phá các prompt hay đã được tối ưu bởi cộng đồng.',
+};
+
+export default async function GalleryPage() {
+  const rows = await dataListPublicPrompts(60);
+  const trending = await listTrending(6).catch(() => []);
+
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h1 className="text-3xl font-bold sm:text-4xl">Gallery</h1>
+            <p className="mt-2 text-muted-foreground">
+              {rows.length} prompt công khai — được vote bởi cộng đồng.
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            + Tạo prompt
+          </Link>
+        </div>
+
+        {trending.length > 0 ? (
+          <section className="mt-6">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <span>🔥</span> Trending tuần này
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {trending.map((p) => (
+                <Link
+                  key={p.id}
+                  href={`/gallery/${p.id}`}
+                  className="rounded-xl border border-border bg-card/60 p-3 hover:border-primary/40 hover:shadow"
+                >
+                  <div className="line-clamp-3 text-xs">{p.original}</div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>👁 {p.view_count}</span>
+                    <span className="text-rose-500">❤ {p.like_count}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {rows.length === 0 ? (
+          <div className="mt-12 rounded-2xl border border-dashed border-border bg-card/30 p-12 text-center">
+            <p className="text-muted-foreground">
+              Chưa có prompt công khai nào. Hãy là người đầu tiên!
+            </p>
+          </div>
+        ) : (
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map((r) => {
+              const q = r.quality ?? {};
+              const vals = Object.values(q).filter((v) => typeof v === 'number') as number[];
+              const avg = vals.length
+                ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
+                : 0;
+              return (
+                <Link
+                  key={String(r.id)}
+                  href={`/gallery/${r.id}`}
+                  className="group rounded-2xl border border-border bg-card/60 p-5 transition hover:border-primary/40 hover:shadow-lg"
+                >
+                  <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                    <span><RelativeTime from={r.created_at} /></span>
+                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
+                      {avg}/100
+                    </span>
+                  </div>
+                  <div className="line-clamp-4 text-sm text-foreground/90 group-hover:text-foreground">
+                    {r.enhanced}
+                  </div>
+                  <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="line-clamp-1">{r.original}</span>
+                    <span>👁 {r.view_count}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </main>
+      <Footer />
+    </>
+  );
+}

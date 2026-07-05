@@ -1,0 +1,56 @@
+import Link from 'next/link';
+import { Header } from '@/components/landing/Header';
+import { Footer } from '@/components/landing/Footer';
+import { dataGetUser } from '@/lib/data';
+import { listDeletedPrompts } from '@/lib/taxonomy';
+import { TrashList } from '@/components/dashboard/TrashList';
+
+export const metadata = { title: 'Thùng rác · Dashboard' };
+
+export default async function TrashPage() {
+  const user = await dataGetUser();
+  if (!user) {
+    return (
+      <>
+        <Header />
+        <main className="mx-auto max-w-3xl px-4 py-16 text-center">
+          <h1 className="text-2xl font-bold">Vui lòng đăng nhập</h1>
+          <Link
+            href="/login?next=/dashboard/trash"
+            className="mt-6 inline-flex h-10 items-center rounded-lg bg-primary px-6 font-medium text-primary-foreground"
+          >
+            Đăng nhập
+          </Link>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  const items = (await listDeletedPrompts(Number(user.id))) as Array<{
+    id: number;
+    enhanced: string;
+    original: string;
+    deleted_at: string;
+    created_at: string;
+  }>;
+
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+        <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">
+          ← Về Dashboard
+        </Link>
+        <h1 className="mt-2 text-3xl font-bold">🗑 Thùng rác</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {items.length} prompt đã xoá. Khôi phục hoặc xoá vĩnh viễn.
+        </p>
+        <div className="mt-8">
+          <TrashList items={items} />
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
