@@ -5,10 +5,9 @@
  */
 
 import { hashString } from './utils';
-import type { EnhanceResponse } from './types';
 
 interface CacheEntry {
-  value: EnhanceResponse;
+  value: unknown;
   expiresAt: number;
 }
 
@@ -30,17 +29,17 @@ export async function cacheKey(parts: {
   return hashString(seed);
 }
 
-export function getCached(key: string): EnhanceResponse | null {
+export function getCached<T = unknown>(key: string): T | null {
   const entry = store.get(key);
   if (!entry) return null;
   if (entry.expiresAt < Date.now()) {
     store.delete(key);
     return null;
   }
-  return entry.value;
+  return entry.value as T;
 }
 
-export function setCached(key: string, value: EnhanceResponse): void {
+export function setCached(key: string, value: unknown): void {
   if (store.size > 5000) {
     const now = Date.now();
     for (const [k, v] of store) {
