@@ -53,8 +53,8 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
     );
   }
 
-  // Pro: payment-required flow. Redirect to Stripe Checkout.
-  // No mock fallback — payment is mandatory for plan upgrade.
+  // Pro: payment-required flow. Tries Stripe first, falls back to the
+  // mock gateway if Stripe isn't configured and ENABLE_MOCK_PAYMENT=true.
   async function handleClick() {
     setLoading(true);
     try {
@@ -70,8 +70,6 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
       };
 
       if (res.ok && body.url) {
-        // Redirect to Stripe Checkout hosted page. User pays → webhook
-        // updates DB plan → user lands on /billing/success.
         window.location.href = body.url;
         return;
       }
@@ -82,13 +80,39 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
         return;
       }
 
-      // Stripe unavailable (no STRIPE_SECRET_KEY, no STRIPE_PRICE_PRO,
-      // stripe API error, etc.). Surface a clear error so user knows
-      // payment isn't bypassed.
-      toast.error(
-        'Thanh toán chưa sẵn sàng',
-        body.message ?? 'Hệ thống thanh toán chưa được cấu hình. Liên hệ support@promptoptimizer.app.',
-      );
+      // Stripe unavailable — try mock gateway (gated by ENABLE_MOCK_PAYMENT)
+      if (
+        body.error === 'stripe_not_configured' ||
+        body.error === 'price_not_configured' ||
+        res.status === 503
+      ) {
+        const mockRes = await fetch('/api/billing/mock-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        const mockBody = (await mockRes.json().catch(() => ({}))) as {
+          sessionId?: string;
+          plan?: string;
+          error?: string;
+          message?: string;
+        };
+        if (mockRes.ok && mockBody.sessionId) {
+          toast.info('Demo mode', 'Stripe chưa cấu hình — chuyển sang mock gateway.');
+          router.push(`/billing/mock-pay?session_id=${mockBody.sessionId}&plan=${plan}`);
+          return;
+        }
+        if (mockBody.error === 'mock_payment_disabled') {
+          toast.error(
+            'Thanh toán chưa sẵn sàng',
+            'Stripe chưa cấu hình và demo mode bị tắt. Set STRIPE_SECRET_KEY hoặc ENABLE_MOCK_PAYMENT=true.',
+          );
+          return;
+        }
+        throw new Error(mockBody.message ?? `Lỗi ${mockRes.status}`);
+      }
+
+      throw new Error(body.message ?? `Lỗi ${res.status}`);
     } catch (err) {
       toast.error(
         'Không thể kết nối thanh toán',
