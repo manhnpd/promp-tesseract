@@ -267,6 +267,10 @@ function nextResetIso(): string {
 
 /**
  * Load full account state (user row joined with subscription) for /api/auth/me.
+ *
+ * Also auto-syncs the `role` column from the ADMIN_EMAILS env var so that
+ * adding an email to that list immediately grants admin on next login
+ * without requiring a DB migration.
  */
 export async function getUserAccount(userId: number): Promise<UserAccount | null> {
   await ensureBillingSchema();
@@ -290,6 +294,19 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     [userId],
   );
   if (!row) return null;
+
+  // Auto-sync admin role from ADMIN_EMAILS env var
+  const adminEmails = (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdminFromEnv = adminEmails.includes(row.email.toLowerCase());
+  let effectiveRole: Role = row.role === 'admin' ? 'admin' : 'user';
+  if (isAdminFromEnv && effectiveRole !== 'admin') {
+    await queryRun('UPDATE users SET role = ? WHERE id = ?', ['admin', userId]);
+    effectiveRole = 'admin';
+  }
+
   const effectivePlan: Plan =
     row.plan && row.status === 'active' && (row.plan === 'pro' || row.plan === 'team')
       ? row.plan
@@ -298,7 +315,7 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     id: row.id,
     email: row.email,
     name: row.name,
-    role: row.role === 'admin' ? 'admin' : 'user',
+    role: effectiveRole,
     plan: effectivePlan,
     tokens_used: row.tokens_used,
     tokens_quota: row.tokens_quota,
