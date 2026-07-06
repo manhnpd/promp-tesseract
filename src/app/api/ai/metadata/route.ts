@@ -8,6 +8,7 @@ import {
 import { cacheKey, getCached, setCached } from '@/lib/cache';
 import { detectSensitive, getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
+import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
 import type { Language } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -124,10 +125,16 @@ export async function POST(req: NextRequest) {
 
   setCached(cacheK, response);
 
+  // Consume tokens for the authenticated user
+  const totalTokens = result.inputTokens + result.outputTokens;
+  const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+
   return NextResponse.json(response, {
     headers: {
       'X-Cache': 'MISS',
-      'X-RateLimit-Remaining': String(rl.remaining),
+      'X-Token-Used': String(consume.usage.used),
+      'X-Token-Quota': String(consume.usage.quota),
+      'X-Token-Remaining': String(consume.usage.remaining),
       ...(sensitive.length ? { 'X-Sensitive-Warning': '1' } : {}),
     },
   });

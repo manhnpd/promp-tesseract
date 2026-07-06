@@ -57,32 +57,67 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
     );
   }
 
-  // Pro/Team (paid self-serve) — Pro and Team both create checkout sessions
+  // Pro/Team (paid self-serve) — try Stripe first, fall back to mock upgrade
+  // when STRIPE_SECRET_KEY is not configured (dev mode).
   async function handleClick() {
     setLoading(true);
     try {
-      const r = await fetch('/api/stripe/checkout', {
+      const stripeRes = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      const body = await r.json();
-      if (!r.ok) {
-        if (r.status === 401) {
+      const stripeBody = (await stripeRes.json().catch(() => ({}))) as {
+        url?: string;
+        error?: string;
+        mock?: boolean;
+        message?: string;
+      };
+
+      if (stripeRes.ok && stripeBody.url) {
+        window.location.href = stripeBody.url;
+        return;
+      }
+
+      // Stripe unavailable (not configured / 401 / 500 / 501) → use mock
+      const stripeUnavailable =
+        stripeRes.status === 401 ||
+        stripeRes.status === 500 ||
+        stripeRes.status === 501 ||
+        stripeBody.error === 'stripe_not_configured' ||
+        stripeBody.error === 'unauthorized' ||
+        stripeBody.mock === true;
+      if (stripeUnavailable) {
+        if (stripeRes.status === 401 || stripeBody.error === 'unauthorized') {
           toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
           router.push(`/login?next=/pricing`);
           return;
         }
-        throw new Error(body.message ?? `Lỗi ${r.status}`);
+        const upRes = await fetch('/api/billing/upgrade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        const upBody = (await upRes.json().catch(() => ({}))) as {
+          success?: boolean;
+          plan?: string;
+          message?: string;
+        };
+        if (!upRes.ok) {
+          throw new Error(upBody.message ?? `Lỗi ${upRes.status}`);
+        }
+        toast.success(
+          `Đã chuyển sang gói ${(upBody.plan ?? plan).toUpperCase()}`,
+          upBody.message ?? 'Quota đã được cập nhật.',
+        );
+        router.refresh();
+        return;
       }
-      if (body.url) {
-        window.location.href = body.url;
-      } else {
-        throw new Error('Stripe không trả về URL');
-      }
+
+      throw new Error(stripeBody.message ?? `Lỗi ${stripeRes.status}`);
     } catch (err) {
       toast.error(
-        'Không thể tạo checkout',
+        'Không thể nâng cấp',
         err instanceof Error ? err.message : 'Liên hệ support@promptoptimizer.app',
       );
       setLoading(false);

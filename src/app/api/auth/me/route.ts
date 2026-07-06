@@ -1,24 +1,38 @@
 import { NextResponse } from 'next/server';
 import { dataGetUser } from '@/lib/data';
-import { isAdminUser } from '@/lib/admin';
-import { getUserPlan } from '@/lib/subscriptions';
+import { getUserAccount } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
 export async function GET() {
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ user: null });
-  const [isAdmin, plan] = await Promise.all([
-    isAdminUser(user),
-    getUserPlan(Number(user.id)),
-  ]);
+
+  const account = await getUserAccount(Number(user.id));
+  if (!account) return NextResponse.json({ user: null });
+
+  const remaining = Math.max(0, account.tokens_quota - account.tokens_used);
+  const unlimited = account.tokens_quota >= 10_000_000;
+
   return NextResponse.json({
     user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      isAdmin,
-      plan,
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      role: account.role,
+      isAdmin: account.role === 'admin',
+      plan: account.plan,
+      tokens: {
+        used: account.tokens_used,
+        quota: account.tokens_quota,
+        remaining,
+        unlimited,
+        resetAt: account.tokens_reset_at,
+      },
+      subscription: {
+        status: account.subscription_status,
+        currentPeriodEnd: account.current_period_end,
+      },
     },
   });
 }

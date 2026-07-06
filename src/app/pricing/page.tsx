@@ -20,9 +20,11 @@ const PLANS = [
     desc: 'Cho cá nhân dùng thử',
     cta: 'Bắt đầu miễn phí',
     href: '/',
+    quota: '50.000 token / tháng',
     features: [
-      '15 lượt enhance/ngày',
-      'Hỗ trợ Gemini 3.5 Flash',
+      '50.000 token AI / tháng',
+      '15 lượt enhance / ngày',
+      'Hỗ trợ Gemini 2.5 Flash',
       'Quality Score + Diff + Explanation',
       'Magic Refine',
       'Public Gallery',
@@ -41,8 +43,10 @@ const PLANS = [
     desc: 'Cho creator chuyên nghiệp',
     cta: 'Nâng cấp Pro',
     href: '#',
+    quota: '1.000.000 token / tháng',
     features: [
-      '300 lượt enhance/ngày',
+      '1.000.000 token AI / tháng',
+      '300 lượt enhance / ngày',
       'Tất cả LLM (Claude Sonnet, GPT-4o, Gemini Pro)',
       'BYOK — dùng API key riêng của bạn',
       'Export batch (CSV/JSON)',
@@ -62,7 +66,10 @@ const PLANS = [
     desc: 'Cho team 5+ người',
     cta: 'Liên hệ sales',
     href: '#',
+    quota: 'Không giới hạn token',
     features: [
+      'Token không giới hạn',
+      '2000 lượt enhance / ngày',
       'Tất cả Pro features',
       'Shared workspace',
       'Audit log',
@@ -120,6 +127,13 @@ export default function PricingPage() {
               </div>
               <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
 
+              <div className="mt-4 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-center">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Token quota
+                </div>
+                <div className="mt-1 text-lg font-semibold text-foreground">{plan.quota}</div>
+              </div>
+
               <ul className="mt-6 space-y-2 text-sm">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2">
@@ -151,7 +165,7 @@ export default function PricingPage() {
           <h2 className="text-2xl font-bold">Câu hỏi thường gặp</h2>
           <div className="mt-6 grid gap-6 text-left sm:grid-cols-2">
             <FAQ q="Gói Free có giới hạn gì?">
-              15 lượt enhance/ngày, dùng Gemini 3.5 Flash (miễn phí cho bạn nhưng giới hạn model).
+              50.000 token AI mỗi tháng + 15 lượt enhance/ngày, dùng Gemini 2.5 Flash. Quota reset đầu tháng sau.
             </FAQ>
             <FAQ q="Pro dùng được Claude Sonnet?">
               Có. Pro & Team có thể chọn model: Claude Sonnet 5, GPT-4o, Gemini Pro, hoặc mang API key riêng.

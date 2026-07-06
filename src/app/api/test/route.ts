@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { callWithFallback } from '@/lib/ai/provider';
 import type { TestRequest, TestResponse } from '@/lib/types';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
+import { dataGetUser } from '@/lib/data';
+import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -9,17 +11,34 @@ export const maxDuration = 60;
 const MAX_PROMPT_CHARS = 8_000;
 
 export async function POST(req: NextRequest) {
-  const clientId = getClientId(req.headers);
-  const rl = await rateLimit({
-    identifier: `test:${clientId}`,
-    limit: 20,
-    windowSec: 86_400,
-  });
-  if (!rl.success) {
-    return NextResponse.json(
-      { error: 'rate_limited', message: 'Bạn đã dùng hết lượt test hôm nay.' },
-      { status: 429 },
-    );
+  // 1. Per-user token quota for authenticated, per-IP for anonymous
+  const user = await dataGetUser();
+  if (user) {
+    const usage = await getTokenUsage(Number(user.id));
+    if (usage.exceeded) {
+      return NextResponse.json(
+        {
+          error: 'token_quota_exceeded',
+          message: `Bạn đã dùng hết ${usage.quota.toLocaleString('vi-VN')} token trong tháng này. Nâng cấp Pro để tiếp tục.`,
+          resetAt: usage.resetAt,
+          upgradeUrl: '/pricing',
+        },
+        { status: 429, headers: { 'Retry-After': '2592000' } },
+      );
+    }
+  } else {
+    const clientId = getClientId(req.headers);
+    const rl = await rateLimit({
+      identifier: `test:${clientId}`,
+      limit: 20,
+      windowSec: 86_400,
+    });
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'rate_limited', message: 'Bạn đã dùng hết lượt test hôm nay.' },
+        { status: 429 },
+      );
+    }
   }
 
   let body: TestRequest;
@@ -43,13 +62,25 @@ export async function POST(req: NextRequest) {
       user: body.prompt,
       preferredModel: body.model,
     });
+    const totalTokens = result.inputTokens + result.outputTokens;
     const response: TestResponse = {
       output: result.text,
       model: (result.model ?? 'gemini-flash') as TestResponse['model'],
-      tokensUsed: result.inputTokens + result.outputTokens,
+      tokensUsed: totalTokens,
       durationMs: Date.now() - start,
     };
-    return NextResponse.json(response);
+
+    let headers: Record<string, string> = {};
+    if (user) {
+      const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+      headers = {
+        'X-Token-Used': String(consume.usage.used),
+        'X-Token-Quota': String(consume.usage.quota),
+        'X-Token-Remaining': String(consume.usage.remaining),
+      };
+    }
+
+    return NextResponse.json(response, { headers });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json({ error: 'ai_failed', message: msg }, { status: 502 });

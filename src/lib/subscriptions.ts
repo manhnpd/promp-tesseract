@@ -1,21 +1,52 @@
 /**
- * Stripe subscription helpers (server-side).
- * Wired to the standard Stripe flow; payments live behind env vars.
- * Falls back to a no-op when STRIPE_SECRET_KEY is missing so dev still works.
+ * Subscription + token quota system.
+ *
+ * Two parallel concepts:
+ * 1. `subscriptions` table — Stripe-backed plan (free / pro / team)
+ * 2. `users` columns — `role` (user | admin), `tokens_used`, `tokens_quota`, `tokens_reset_at`
+ *
+ * Token quota resets monthly. Per-plan quotas:
+ *   free:  50,000 tokens / month +  15 calls / day
+ *   pro: 1,000,000 tokens / month + 300 calls / day
+ *   team: unlimited                  + 2000 calls / day
  */
 
-import { db, queryOne } from '@/lib/db';
+import { db, queryOne, queryRun } from '@/lib/db';
+
+export type Plan = 'free' | 'pro' | 'team';
+export type Role = 'user' | 'admin';
 
 export interface Subscription {
   user_id: number;
-  plan: 'free' | 'pro' | 'team';
+  plan: Plan;
   status: 'active' | 'canceled' | 'past_due' | 'incomplete';
   current_period_end: number | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
 }
 
-export async function ensureSubscriptionsTable(): Promise<void> {
+export interface UserAccount {
+  id: number;
+  email: string;
+  name: string | null;
+  role: Role;
+  plan: Plan;
+  tokens_used: number;
+  tokens_quota: number;
+  tokens_reset_at: string;
+  subscription_status: Subscription['status'] | null;
+  current_period_end: number | null;
+}
+
+/* ====================================================================== */
+/*  Schema                                                                */
+/* ====================================================================== */
+
+/**
+ * Idempotent migrations for the users + subscriptions tables.
+ * Safe to call on every request — uses CREATE IF NOT EXISTS and ALTER ... catch.
+ */
+export async function ensureBillingSchema(): Promise<void> {
   await db.ready();
   await db.queryRun(`
     CREATE TABLE IF NOT EXISTS subscriptions (
@@ -29,15 +60,46 @@ export async function ensureSubscriptionsTable(): Promise<void> {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `);
+
+  // Add role + token columns to users (idempotent — each ALTER wrapped to ignore "duplicate column" errors)
+  const alters = [
+    `ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`,
+    `ALTER TABLE users ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE users ADD COLUMN tokens_quota INTEGER NOT NULL DEFAULT 50000`,
+    `ALTER TABLE users ADD COLUMN tokens_reset_at TEXT DEFAULT (datetime('now', 'start of month', '+1 month'))`,
+  ];
+  for (const sql of alters) {
+    try {
+      await db.queryRun(sql);
+    } catch {
+      /* column already exists */
+    }
+  }
 }
 
-export async function getSubscription(userId: number): Promise<Subscription | null> {
-  await ensureSubscriptionsTable();
-  return (await queryOne<Subscription>(
-    'SELECT * FROM subscriptions WHERE user_id = ?',
-    [userId],
-  )) as Subscription | null;
+/* ====================================================================== */
+/*  Plan / quota tables                                                   */
+/* ====================================================================== */
+
+export function dailyLimit(plan: Plan): number {
+  if (plan === 'team') return 2000;
+  if (plan === 'pro') return 300;
+  return 15;
 }
+
+export function tokenQuota(plan: Plan): number {
+  if (plan === 'team') return 10_000_000;
+  if (plan === 'pro') return 1_000_000;
+  return 50_000;
+}
+
+export function isUnlimited(plan: Plan): boolean {
+  return plan === 'team';
+}
+
+/* ====================================================================== */
+/*  Stripe plumbing (no-op when STRIPE_SECRET_KEY missing)                */
+/* ====================================================================== */
 
 export function hasStripe(): boolean {
   return !!process.env.STRIPE_SECRET_KEY;
@@ -51,16 +113,197 @@ export function getStripe() {
   });
 }
 
-/** Current rate limits for a user (per day) */
-export function dailyLimit(plan: 'free' | 'pro' | 'team'): number {
-  if (plan === 'team') return 2000;
-  if (plan === 'pro') return 300;
-  return 15;
+/* ====================================================================== */
+/*  Read helpers                                                          */
+/* ====================================================================== */
+
+export async function getSubscription(userId: number): Promise<Subscription | null> {
+  await ensureBillingSchema();
+  return (await queryOne<Subscription>(
+    'SELECT * FROM subscriptions WHERE user_id = ?',
+    [userId],
+  )) as Subscription | null;
 }
 
-export async function getUserPlan(userId: number): Promise<'free' | 'pro' | 'team'> {
+export async function getUserPlan(userId: number): Promise<Plan> {
   const sub = await getSubscription(userId);
   if (!sub) return 'free';
   if (sub.status === 'active' && (sub.plan === 'pro' || sub.plan === 'team')) return sub.plan;
   return 'free';
+}
+
+export async function getUserRole(userId: number): Promise<Role> {
+  const row = await queryOne<{ role: Role }>(
+    'SELECT role FROM users WHERE id = ?',
+    [userId],
+  );
+  return row?.role === 'admin' ? 'admin' : 'user';
+}
+
+export interface TokenUsage {
+  used: number;
+  quota: number;
+  remaining: number;
+  resetAt: string;
+  unlimited: boolean;
+  exceeded: boolean;
+}
+
+/**
+ * Compute current usage — automatically rolls over `tokens_used` to 0
+ * if `tokens_reset_at` is in the past. Caller can rely on a fresh window.
+ */
+export async function getTokenUsage(userId: number): Promise<TokenUsage> {
+  await ensureBillingSchema();
+  const row = await queryOne<{
+    tokens_used: number;
+    tokens_quota: number;
+    tokens_reset_at: string;
+  }>('SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?', [userId]);
+
+  const used = row?.tokens_used ?? 0;
+  const quota = row?.tokens_quota ?? tokenQuota('free');
+  const resetAt = row?.tokens_reset_at ?? new Date(Date.now() + 30 * 86400000).toISOString();
+
+  // Auto-reset if window expired
+  if (new Date(resetAt).getTime() <= Date.now()) {
+    const nextReset = nextResetIso();
+    await queryRun(
+      'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
+      [nextReset, quota, userId],
+    );
+    return { used: 0, quota, remaining: quota, resetAt: nextReset, unlimited: false, exceeded: false };
+  }
+
+  const unlimited = quota >= 10_000_000;
+  const remaining = Math.max(0, quota - used);
+  return {
+    used,
+    quota,
+    remaining,
+    resetAt,
+    unlimited,
+    exceeded: !unlimited && used >= quota,
+  };
+}
+
+/**
+ * Atomically increment tokens_used. Returns the new total. Will not write
+ * if the user would exceed quota (returns current usage unchanged and
+ * sets `exceeded: true`).
+ */
+export async function tryConsumeTokens(
+  userId: number,
+  tokens: number,
+): Promise<{ ok: true; usage: TokenUsage } | { ok: false; usage: TokenUsage }> {
+  if (tokens <= 0) {
+    const usage = await getTokenUsage(userId);
+    return { ok: true, usage };
+  }
+
+  await ensureBillingSchema();
+  // Atomic conditional update — only increments if within quota.
+  const r = await queryRun(
+    `UPDATE users
+        SET tokens_used = tokens_used + ?,
+            tokens_reset_at = CASE
+              WHEN tokens_reset_at IS NULL OR tokens_reset_at <= datetime('now')
+              THEN datetime('now', 'start of month', '+1 month')
+              ELSE tokens_reset_at
+            END
+      WHERE id = ?
+        AND (tokens_quota >= 10000000 OR tokens_used + ? <= tokens_quota)`,
+    [tokens, userId, tokens],
+  );
+
+  if (r.changes === 0) {
+    // Either user not found, or quota exceeded
+    const usage = await getTokenUsage(userId);
+    return { ok: false, usage };
+  }
+  const usage = await getTokenUsage(userId);
+  return { ok: true, usage };
+}
+
+/**
+ * Set the user's plan. If upgrading to pro/team, also raises their quota
+ * immediately. If downgrading back to free, leaves tokens_used as-is and
+ * caps quota at the free tier limit.
+ */
+export async function setUserPlan(userId: number, plan: Plan): Promise<void> {
+  await ensureBillingSchema();
+  const newQuota = tokenQuota(plan);
+  await queryRun(
+    `INSERT INTO subscriptions (user_id, plan, status, updated_at)
+     VALUES (?, ?, 'active', datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET
+       plan = excluded.plan,
+       status = 'active',
+       updated_at = datetime('now')`,
+    [userId, plan],
+  );
+  await queryRun(
+    `UPDATE users
+        SET tokens_quota = ?
+      WHERE id = ?`,
+    [newQuota, userId],
+  );
+}
+
+export async function setUserRole(userId: number, role: Role): Promise<void> {
+  await ensureBillingSchema();
+  await queryRun('UPDATE users SET role = ? WHERE id = ?', [role, userId]);
+}
+
+/* ====================================================================== */
+/*  Helpers                                                               */
+/* ====================================================================== */
+
+function nextResetIso(): string {
+  const d = new Date();
+  const next = new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0);
+  return next.toISOString();
+}
+
+/**
+ * Load full account state (user row joined with subscription) for /api/auth/me.
+ */
+export async function getUserAccount(userId: number): Promise<UserAccount | null> {
+  await ensureBillingSchema();
+  const row = await queryOne<{
+    id: number;
+    email: string;
+    name: string | null;
+    role: Role;
+    tokens_used: number;
+    tokens_quota: number;
+    tokens_reset_at: string;
+    plan: Plan | null;
+    status: Subscription['status'] | null;
+    current_period_end: number | null;
+  }>(
+    `SELECT u.id, u.email, u.name, u.role, u.tokens_used, u.tokens_quota, u.tokens_reset_at,
+            s.plan, s.status, s.current_period_end
+       FROM users u
+       LEFT JOIN subscriptions s ON s.user_id = u.id
+      WHERE u.id = ?`,
+    [userId],
+  );
+  if (!row) return null;
+  const effectivePlan: Plan =
+    row.plan && row.status === 'active' && (row.plan === 'pro' || row.plan === 'team')
+      ? row.plan
+      : 'free';
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role === 'admin' ? 'admin' : 'user',
+    plan: effectivePlan,
+    tokens_used: row.tokens_used,
+    tokens_quota: row.tokens_quota,
+    tokens_reset_at: row.tokens_reset_at,
+    subscription_status: row.status,
+    current_period_end: row.current_period_end,
+  };
 }
