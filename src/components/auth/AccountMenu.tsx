@@ -111,7 +111,7 @@ export function AccountMenu() {
       </button>
 
       {open ? (
-        <div className="absolute right-0 mt-2 w-60 rounded-lg border border-border bg-card p-1 shadow-lg animate-fade-in">
+        <div className="absolute right-0 mt-2 w-60 rounded-lg border border-border bg-popover p-1 shadow-2xl animate-fade-in">
           <div className="border-b border-border/60 px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 text-sm font-semibold">
