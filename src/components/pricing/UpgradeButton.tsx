@@ -102,13 +102,42 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
           router.push(`/billing/mock-pay?session_id=${mockBody.sessionId}&plan=${plan}`);
           return;
         }
-        if (mockBody.error === 'mock_payment_disabled') {
-          toast.error(
-            'Thanh toán chưa sẵn sàng',
-            'Stripe chưa cấu hình và demo mode bị tắt. Set STRIPE_SECRET_KEY hoặc ENABLE_MOCK_PAYMENT=true.',
-          );
-          return;
+
+        // Mock also unavailable — try VietQR (last resort for Vietnamese users)
+        if (mockBody.error === 'mock_payment_disabled' || mockRes.status === 403) {
+          const vqrRes = await fetch('/api/billing/vietqr-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan }),
+          });
+          const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
+            sessionId?: string;
+            error?: string;
+            message?: string;
+          };
+          if (vqrRes.ok && vqrBody.sessionId) {
+            toast.info(
+              'VietQR',
+              'Stripe + Mock chưa sẵn — chuyển sang thanh toán QR ngân hàng VN.',
+            );
+            router.push(
+              `/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`,
+            );
+            return;
+          }
+          if (
+            vqrBody.error === 'vietqr_disabled' ||
+            vqrBody.error === 'vietqr_misconfigured'
+          ) {
+            toast.error(
+              'Thanh toán chưa sẵn sàng',
+              'Stripe, Mock, và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app.',
+            );
+            return;
+          }
+          throw new Error(vqrBody.message ?? `Lỗi ${vqrRes.status}`);
         }
+
         throw new Error(mockBody.message ?? `Lỗi ${mockRes.status}`);
       }
 
