@@ -5,6 +5,8 @@ import { Footer } from '@/components/landing/Footer';
 import { db, queryAll, queryOne } from '@/lib/db';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
+export const dynamic = 'force-dynamic';
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

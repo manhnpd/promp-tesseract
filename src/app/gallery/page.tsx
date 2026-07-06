@@ -7,6 +7,10 @@ import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { TagPills } from '@/components/prompts/TagPills';
 
+// Bust build-time static cache: gallery content changes whenever a user
+// publishes a prompt, so we re-query Turso on every request.
+export const dynamic = 'force-dynamic';
+
 export const metadata = {
   title: 'Gallery · Prompt công khai từ cộng đồng',
   description: 'Khám phá các prompt hay đã được tối ưu bởi cộng đồng.',
