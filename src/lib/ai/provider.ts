@@ -43,7 +43,9 @@ function isRetryable(message: string): boolean {
     lower.includes('502') ||
     lower.includes('503') ||
     lower.includes('504') ||
-    lower.includes('unavailable')
+    lower.includes('unavailable') ||
+    // Gemini ran out of output tokens mid-generation; lite model may handle it.
+    lower.includes('truncated_max_tokens')
   );
 }
 

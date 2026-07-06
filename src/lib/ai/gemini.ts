@@ -57,11 +57,18 @@ export async function callGemini(
         systemInstruction: msg.system,
         generationConfig: {
           responseMimeType: 'application/json',
-          maxOutputTokens: 2048,
+          maxOutputTokens: 8192,
         },
       });
       const result = await genModel.generateContent(msg.user);
       const text = result.response.text();
+      // If we hit the token cap mid-generation, the JSON will be truncated and
+      // the parser will throw "invalid JSON". Surface a clearer signal so the
+      // route can decide whether to retry vs surface to the user.
+      const finishReason = result.response.candidates?.[0]?.finishReason;
+      if (finishReason === 'MAX_TOKENS') {
+        throw new Error('gemini_response_truncated_max_tokens');
+      }
       return {
         text,
         inputTokens: result.response.usageMetadata?.promptTokenCount ?? 0,
