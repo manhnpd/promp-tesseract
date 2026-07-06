@@ -142,6 +142,41 @@ export async function getPromptTags(promptId: number): Promise<Tag[]> {
   )) as Tag[];
 }
 
+/**
+ * Bulk-load tags for a list of prompt IDs. Returns a Map<promptId, Tag[]>
+ * with empty arrays for prompts that have no tags. One query for the whole batch.
+ */
+export async function getPromptTagsBulk(promptIds: number[]): Promise<Map<number, Tag[]>> {
+  const map = new Map<number, Tag[]>();
+  if (promptIds.length === 0) return map;
+  await ensureTaxonomyTables();
+
+  // libsql: build placeholders dynamically. Safe — we control the array shape.
+  const placeholders = promptIds.map(() => '?').join(',');
+  const rows = await queryAll<Tag & { prompt_id: number }>(
+    `SELECT pt.prompt_id as prompt_id, t.id, t.user_id, t.slug, t.name, t.color
+     FROM tags t JOIN prompt_tags pt ON pt.tag_id = t.id
+     WHERE pt.prompt_id IN (${placeholders})
+     ORDER BY t.name`,
+    promptIds,
+  );
+
+  for (const id of promptIds) map.set(id, []);
+  for (const row of rows) {
+    const list = map.get(row.prompt_id);
+    if (list) {
+      list.push({
+        id: row.id,
+        user_id: row.user_id,
+        slug: row.slug,
+        name: row.name,
+        color: row.color,
+      });
+    }
+  }
+  return map;
+}
+
 export async function createFolder(userId: number, name: string, color = 'gray'): Promise<Folder> {
   await ensureTaxonomyTables();
   const slug = slugify(name);

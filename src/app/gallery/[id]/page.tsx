@@ -5,12 +5,14 @@ import { Footer } from '@/components/landing/Footer';
 import { queryOne } from '@/lib/db';
 import { dataGetPrompt, dataGetUser } from '@/lib/data';
 import { getLikeCount, userLikesSet } from '@/lib/community-queries';
+import { getPromptTags } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { DiffView } from '@/components/enhance/DiffView';
 import { ExplainPanel } from '@/components/enhance/ExplainPanel';
 import { QualityScore } from '@/components/enhance/QualityScore';
 import { TestButton } from '@/components/enhance/TestButton';
 import { LikeButton } from '@/components/community/LikeButton';
+import { TagPills, MetadataBadge } from '@/components/prompts/TagPills';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -54,6 +56,8 @@ export default async function GalleryDetail({ params }: PageProps) {
   const initialLiked = currentUserIdNum
     ? (await userLikesSet([numeric], currentUserIdNum)).has(numeric)
     : false;
+
+  const tags = await getPromptTags(numeric).catch(() => []);
 
   const changes = Array.isArray(row.changes) ? row.changes : [];
   const quality = {
@@ -99,6 +103,15 @@ export default async function GalleryDetail({ params }: PageProps) {
             ) : null}
           </div>
         ) : null}
+
+        {(tags.length > 0 || row.framework) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {row.framework && row.framework !== 'auto' && (
+              <MetadataBadge label={row.framework.toUpperCase()} variant="framework" />
+            )}
+            <TagPills tags={tags} size="sm" />
+          </div>
+        )}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div>

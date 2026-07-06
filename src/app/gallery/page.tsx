@@ -3,7 +3,9 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataListPublicPrompts } from '@/lib/data';
 import { listTrending } from '@/lib/community-queries';
+import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
+import { TagPills } from '@/components/prompts/TagPills';
 
 export const metadata = {
   title: 'Gallery · Prompt công khai từ cộng đồng',
@@ -13,6 +15,15 @@ export const metadata = {
 export default async function GalleryPage() {
   const rows = await dataListPublicPrompts(60);
   const trending = await listTrending(6).catch(() => []);
+
+  // Bulk-load tags for both lists to avoid N+1 queries
+  const promptIds = [
+    ...rows.map((r) => Number(r.id)),
+    ...trending.map((p) => Number(p.id)),
+  ];
+  const tagsByPromptId: Map<number, Tag[]> = await getPromptTagsBulk(promptIds).catch(
+    () => new Map<number, Tag[]>(),
+  );
 
   return (
     <>
@@ -39,19 +50,27 @@ export default async function GalleryPage() {
               <span>🔥</span> Trending tuần này
             </h2>
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {trending.map((p) => (
-                <Link
-                  key={p.id}
-                  href={`/gallery/${p.id}`}
-                  className="rounded-xl border border-border bg-card/60 p-3 hover:border-primary/40 hover:shadow"
-                >
-                  <div className="line-clamp-3 text-xs">{p.original}</div>
-                  <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span>👁 {p.view_count}</span>
-                    <span className="text-rose-500">❤ {p.like_count}</span>
-                  </div>
-                </Link>
-              ))}
+              {trending.map((p) => {
+                const trendingTags = tagsByPromptId.get(Number(p.id)) ?? [];
+                return (
+                  <Link
+                    key={p.id}
+                    href={`/gallery/${p.id}`}
+                    className="rounded-xl border border-border bg-card/60 p-3 hover:border-primary/40 hover:shadow"
+                  >
+                    <div className="line-clamp-3 text-xs">{p.original}</div>
+                    {trendingTags.length > 0 ? (
+                      <div className="mt-2">
+                        <TagPills tags={trendingTags} size="sm" clickable={false} />
+                      </div>
+                    ) : null}
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span>👁 {p.view_count}</span>
+                      <span className="text-rose-500">❤ {p.like_count}</span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         ) : null}
@@ -70,6 +89,7 @@ export default async function GalleryPage() {
               const avg = vals.length
                 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
                 : 0;
+              const cardTags = tagsByPromptId.get(Number(r.id)) ?? [];
               return (
                 <Link
                   key={String(r.id)}
@@ -85,6 +105,11 @@ export default async function GalleryPage() {
                   <div className="line-clamp-4 text-sm text-foreground/90 group-hover:text-foreground">
                     {r.enhanced}
                   </div>
+                  {cardTags.length > 0 ? (
+                    <div className="mt-3">
+                      <TagPills tags={cardTags} size="sm" clickable={false} />
+                    </div>
+                  ) : null}
                   <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                     <span className="line-clamp-1">{r.original}</span>
                     <span>👁 {r.view_count}</span>
