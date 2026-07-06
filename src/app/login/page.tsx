@@ -1,20 +1,26 @@
 import { Suspense } from 'react';
-import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
-import { LoginForm } from '@/components/auth/AuthForms';
+import { AuthForm } from '@/components/auth/AuthForms';
+import { AuthShell } from '@/components/auth/AuthShell';
 
-export const metadata = { title: 'Đăng nhập' };
+export const metadata = { title: 'Đăng nhập · Prompt Optimizer' };
+
+const BENEFITS = [
+  { text: 'Hơn 1.000 gợi ý đã được kiểm chứng qua thực chiến' },
+  { text: 'Trình tối ưu hóa lời nhắc được hỗ trợ bởi AI' },
+  { text: 'Kỹ năng & Gói, chỉ cần một lần cài đặt.' },
+];
 
 export default function LoginPage() {
   return (
-    <>
-      <Header />
-      <main className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-6xl items-center justify-center px-4 py-12">
-        <Suspense>
-          <LoginForm />
-        </Suspense>
-      </main>
-      <Footer />
-    </>
+    <AuthShell
+      mode="login"
+      brandHeadline="Chào mừng trở lại!"
+      brandDescription="Đăng nhập để tiếp tục với các gợi ý, Kỹ năng và Gói của bạn."
+      benefits={BENEFITS}
+    >
+      <Suspense>
+        <AuthForm initialMode="login" />
+      </Suspense>
+    </AuthShell>
   );
 }

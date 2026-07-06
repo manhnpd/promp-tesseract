@@ -1,20 +1,26 @@
 import { Suspense } from 'react';
-import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
-import { SignupForm } from '@/components/auth/AuthForms';
+import { AuthForm } from '@/components/auth/AuthForms';
+import { AuthShell } from '@/components/auth/AuthShell';
 
-export const metadata = { title: 'Đăng ký' };
+export const metadata = { title: 'Đăng ký · Prompt Optimizer' };
+
+const BENEFITS = [
+  { text: 'Miễn phí vĩnh viễn — không cần thẻ tín dụng' },
+  { text: '30 gợi ý AI mỗi ngày ngay khi đăng ký' },
+  { text: 'Lưu & đồng bộ prompt trên mọi thiết bị' },
+];
 
 export default function SignupPage() {
   return (
-    <>
-      <Header />
-      <main className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-6xl items-center justify-center px-4 py-12">
-        <Suspense>
-          <SignupForm />
-        </Suspense>
-      </main>
-      <Footer />
-    </>
+    <AuthShell
+      mode="signup"
+      brandHeadline="Bắt đầu miễn phí trong 30 giây"
+      brandDescription="Tạo tài khoản để truy cập hàng nghìn gợi ý AI, kỹ năng và gói prompt chuyên nghiệp."
+      benefits={BENEFITS}
+    >
+      <Suspense>
+        <AuthForm initialMode="signup" />
+      </Suspense>
+    </AuthShell>
   );
 }
