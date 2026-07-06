@@ -21,18 +21,18 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
   const toast = useToast();
 
   const Icon =
-    icon === 'sparkles' ? Sparkles : icon === 'crown' ? Crown : Building;
+    icon === 'sparkles'
+      ? Sparkles
+      : icon === 'crown'
+        ? Crown
+        : Building;
 
   // Free = just go home
   if (plan === 'free') {
     return (
       <Link
         href={href ?? '/'}
-        className={`inline-flex h-11 w-full items-center justify-center rounded-lg font-medium ${
-          feature
-            ? 'border border-border bg-card hover:bg-secondary'
-            : 'border border-border bg-card hover:bg-secondary'
-        } ${className ?? ''}`}
+        className={`inline-flex h-11 w-full items-center justify-center rounded-lg font-medium border border-border bg-card hover:bg-secondary ${className ?? ''}`}
       >
         <Icon className="mr-2 h-4 w-4" />
         {label}
@@ -40,16 +40,12 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
     );
   }
 
-  // Team = sales contact
+  // Team = sales contact (no self-serve)
   if (plan === 'team') {
     return (
       <Link
         href={href ?? 'mailto:sales@promptoptimizer.app?subject=Team%20plan%20inquiry'}
-        className={`inline-flex h-11 w-full items-center justify-center rounded-lg font-medium ${
-          feature
-            ? 'border border-border bg-card hover:bg-secondary'
-            : 'border border-border bg-card hover:bg-secondary'
-        } ${className ?? ''}`}
+        className={`inline-flex h-11 w-full items-center justify-center rounded-lg font-medium border border-border bg-card hover:bg-secondary ${className ?? ''}`}
       >
         <Icon className="mr-2 h-4 w-4" />
         {label}
@@ -57,69 +53,48 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
     );
   }
 
-  // Pro/Team (paid self-serve) — try Stripe first, fall back to mock upgrade
-  // when STRIPE_SECRET_KEY is not configured (dev mode).
+  // Pro: payment-required flow. Redirect to Stripe Checkout.
+  // No mock fallback — payment is mandatory for plan upgrade.
   async function handleClick() {
     setLoading(true);
     try {
-      const stripeRes = await fetch('/api/stripe/checkout', {
+      const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      const stripeBody = (await stripeRes.json().catch(() => ({}))) as {
+      const body = (await res.json().catch(() => ({}))) as {
         url?: string;
         error?: string;
-        mock?: boolean;
         message?: string;
       };
 
-      if (stripeRes.ok && stripeBody.url) {
-        window.location.href = stripeBody.url;
+      if (res.ok && body.url) {
+        // Redirect to Stripe Checkout hosted page. User pays → webhook
+        // updates DB plan → user lands on /billing/success.
+        window.location.href = body.url;
         return;
       }
 
-      // Stripe unavailable (not configured / 401 / 500 / 501) → use mock
-      const stripeUnavailable =
-        stripeRes.status === 401 ||
-        stripeRes.status === 500 ||
-        stripeRes.status === 501 ||
-        stripeBody.error === 'stripe_not_configured' ||
-        stripeBody.error === 'unauthorized' ||
-        stripeBody.mock === true;
-      if (stripeUnavailable) {
-        if (stripeRes.status === 401 || stripeBody.error === 'unauthorized') {
-          toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
-          router.push(`/login?next=/pricing`);
-          return;
-        }
-        const upRes = await fetch('/api/billing/upgrade', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan }),
-        });
-        const upBody = (await upRes.json().catch(() => ({}))) as {
-          success?: boolean;
-          plan?: string;
-          message?: string;
-        };
-        if (!upRes.ok) {
-          throw new Error(upBody.message ?? `Lỗi ${upRes.status}`);
-        }
-        toast.success(
-          `Đã chuyển sang gói ${(upBody.plan ?? plan).toUpperCase()}`,
-          upBody.message ?? 'Quota đã được cập nhật.',
-        );
-        router.refresh();
+      if (res.status === 401) {
+        toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
+        router.push(`/login?next=/pricing`);
         return;
       }
 
-      throw new Error(stripeBody.message ?? `Lỗi ${stripeRes.status}`);
+      // Stripe unavailable (no STRIPE_SECRET_KEY, no STRIPE_PRICE_PRO,
+      // stripe API error, etc.). Surface a clear error so user knows
+      // payment isn't bypassed.
+      toast.error(
+        'Thanh toán chưa sẵn sàng',
+        body.message ?? 'Hệ thống thanh toán chưa được cấu hình. Liên hệ support@promptoptimizer.app.',
+      );
     } catch (err) {
       toast.error(
-        'Không thể nâng cấp',
-        err instanceof Error ? err.message : 'Liên hệ support@promptoptimizer.app',
+        'Không thể kết nối thanh toán',
+        err instanceof Error ? err.message : 'Vui lòng thử lại sau.',
       );
+    } finally {
       setLoading(false);
     }
   }

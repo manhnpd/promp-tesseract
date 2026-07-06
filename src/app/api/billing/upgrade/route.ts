@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { dataGetUser } from '@/lib/data';
+import { isAdminUser } from '@/lib/admin';
 import { setUserPlan, type Plan } from '@/lib/subscriptions';
 import { z } from 'zod';
 
@@ -7,22 +8,34 @@ export const runtime = 'nodejs';
 
 const UpgradeSchema = z.object({
   plan: z.enum(['free', 'pro', 'team']),
+  userId: z.number().int().positive().optional(),
 });
 
 /**
- * Mock upgrade endpoint — flips the user's plan in the database.
+ * Admin-only manual plan override.
  *
- * In production this would redirect to Stripe Checkout (see
- * /api/stripe/checkout) and the plan would be set by the webhook
- * (/api/stripe/webhook) after payment succeeds. This mock lets the user
- * test the upgrade UX end-to-end without a Stripe key configured.
+ * Regular users must go through /api/stripe/checkout (real payment flow).
+ * This endpoint exists ONLY for admins to grant comped plans or fix
+ * stuck states where a webhook didn't fire. There is no mock/payment-bypass
+ * for non-admin users.
  */
 export async function POST(req: NextRequest) {
-  const user = await dataGetUser();
-  if (!user) {
+  const actor = await dataGetUser();
+  if (!actor) {
     return NextResponse.json(
-      { error: 'unauthorized', message: 'Vui lòng đăng nhập để nâng cấp gói.' },
+      { error: 'unauthorized', message: 'Vui lòng đăng nhập.' },
       { status: 401 },
+    );
+  }
+  const isAdmin = await isAdminUser(actor);
+  if (!isAdmin) {
+    return NextResponse.json(
+      {
+        error: 'forbidden',
+        message:
+          'Nâng cấp gói yêu cầu thanh toán qua Stripe. Endpoint này chỉ dành cho admin để cấp quyền thủ công.',
+      },
+      { status: 403 },
     );
   }
 
@@ -41,19 +54,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Admin can override their own plan, or specify another userId
+  const targetUserId = parsed.data.userId ?? Number(actor.id);
   const plan: Plan = parsed.data.plan;
-
-  // Mock mode: directly flip the plan. If STRIPE_SECRET_KEY is set, the real
-  // /api/stripe/checkout endpoint should be used instead.
-  await setUserPlan(Number(user.id), plan);
+  await setUserPlan(targetUserId, plan);
 
   return NextResponse.json({
     success: true,
     plan,
-    mock: !process.env.STRIPE_SECRET_KEY,
-    message:
-      plan === 'free'
-        ? 'Đã hạ cấp về gói Free. Quota đã cập nhật.'
-        : `Đã nâng cấp lên gói ${plan.toUpperCase()} (mock — chưa tích hợp Stripe).`,
+    targetUserId,
+    message: `Admin override: user ${targetUserId} → ${plan}`,
   });
 }

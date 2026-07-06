@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       customer_email: user.email,
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/settings?upgraded=1`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/pricing`,
       metadata: { userId: String(user.id), plan: parsed.data.plan },
     });
