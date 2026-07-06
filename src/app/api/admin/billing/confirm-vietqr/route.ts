@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
+import { db, queryOne, queryRun } from '@/lib/db';
 import { setUserPlan } from '@/lib/subscriptions';
 
 /**
@@ -9,9 +10,11 @@ import { setUserPlan } from '@/lib/subscriptions';
  *
  * Flow:
  *   1. User pays via bank transfer (QR code on /billing/vietqr-pay)
- *   2. Admin sees the money in bank app, notes the addInfo code (e.g. "PRO PO123456")
- *   3. Admin opens /admin → billing → "Confirm payment"
- *   4. Admin enters user email + addInfo code → plan is upgraded
+ *   2. Admin sees the money in bank app, notes the addInfo code
+ *      (e.g. "PromptOptimizer PRO PO123456789")
+ *   3. Admin opens /admin/vietqr → finds pending row → clicks "Xác nhận"
+ *      OR admin calls this API directly with the addInfo code
+ *   4. Plan is upgraded, payment marked confirmed
  *
  * Without this endpoint, payments would only auto-confirm via Casso webhook.
  */
@@ -53,7 +56,6 @@ export async function POST(req: NextRequest) {
   }
 
   // Look up user by email
-  const { queryOne } = await import('@/lib/db');
   const user = await queryOne<{ id: number; email: string }>(
     'SELECT id, email FROM users WHERE email = ?',
     [parsed.data.userEmail.trim().toLowerCase()],
@@ -65,12 +67,48 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Try to find the matching pending payment by addInfo code (most precise match)
+  await db.ready();
+  const pending = await queryOne<{
+    id: number;
+    order_code: string;
+    amount_vnd: number;
+  }>(
+    `SELECT id, order_code, amount_vnd
+       FROM vietqr_payments
+      WHERE user_id = ? AND status = 'pending' AND add_info = ?
+      ORDER BY created_at DESC LIMIT 1`,
+    [Number(user.id), parsed.data.addInfo],
+  );
+
   // Upgrade plan
   await setUserPlan(Number(user.id), parsed.data.plan);
 
-  // Audit log (visible in Vercel logs)
+  // Mark payment(s) confirmed
+  if (pending) {
+    await queryRun(
+      `UPDATE vietqr_payments
+          SET status = 'confirmed',
+              confirmed_by = ?,
+              confirmed_at = datetime('now')
+        WHERE id = ?`,
+      [Number(actor.id), pending.id],
+    );
+  } else {
+    // No matching pending — still mark any pending payments for this user as confirmed
+    await queryRun(
+      `UPDATE vietqr_payments
+          SET status = 'confirmed',
+              confirmed_by = ?,
+              confirmed_at = datetime('now')
+        WHERE user_id = ? AND status = 'pending'`,
+      [Number(actor.id), Number(user.id)],
+    );
+  }
+
+  // Audit log
   console.log(
-    `[ADMIN-CONFIRM-VIETQR] admin=${actor.email} confirmed user=${user.email} plan=${parsed.data.plan} addInfo=${parsed.data.addInfo}${parsed.data.amountVnd ? ` amount=${parsed.data.amountVnd}VND` : ''}`,
+    `[ADMIN-CONFIRM-VIETQR] admin=${actor.email} user=${user.email} plan=${parsed.data.plan} addInfo=${parsed.data.addInfo} pending=${pending?.id ?? 'none'}`,
   );
 
   return NextResponse.json({
@@ -79,6 +117,47 @@ export async function POST(req: NextRequest) {
     email: user.email,
     plan: parsed.data.plan,
     addInfo: parsed.data.addInfo,
+    pendingId: pending?.id ?? null,
     message: `Đã xác nhận thanh toán VietQR cho ${user.email} → ${parsed.data.plan.toUpperCase()}. User nhận được ${parsed.data.plan === 'pro' ? '1.000.000' : '10.000.000'} token/tháng.`,
   });
+}
+
+/** GET — list pending + recent confirmed VietQR payments (admin only) */
+export async function GET(req: NextRequest) {
+  const actor = await dataGetUser();
+  if (!actor) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
+  if (!(await isAdminUser(actor))) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  }
+
+  await db.ready();
+  const status = req.nextUrl.searchParams.get('status') ?? 'pending';
+  const { queryAll } = await import('@/lib/db');
+
+  const rows = await queryAll<{
+    id: number;
+    user_email: string;
+    plan: string;
+    amount_vnd: number;
+    add_info: string;
+    order_code: string;
+    status: string;
+    expires_at: string;
+    created_at: string;
+    confirmed_at: string | null;
+  }>(
+    `SELECT vp.id, u.email as user_email, vp.plan, vp.amount_vnd,
+            vp.add_info, vp.order_code, vp.status, vp.expires_at,
+            vp.created_at, vp.confirmed_at
+       FROM vietqr_payments vp
+       JOIN users u ON u.id = vp.user_id
+      WHERE vp.status = ?
+      ORDER BY vp.created_at DESC
+      LIMIT 50`,
+    [status],
+  );
+
+  return NextResponse.json({ payments: rows });
 }

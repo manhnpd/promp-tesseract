@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import { dataGetUser } from '@/lib/data';
+import { db, queryOne } from '@/lib/db';
 import { setUserPlan, type Plan } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
@@ -111,8 +112,21 @@ export async function POST(req: NextRequest) {
     errorCorrectionLevel: 'M',
   });
 
-  // Store the order in DB (or just pass via session — for MVP, pass via session)
+  // Store the order in DB for admin reconciliation
   const sessionId = `vqr_${orderCode}`;
+  const expiresAt = new Date(Date.now() + 900_000).toISOString();
+  try {
+    await db.ready();
+    await db.queryRun(
+      `INSERT INTO vietqr_payments
+         (user_id, plan, amount_vnd, add_info, order_code, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [Number(user.id), plan, amountVnd, addInfo, orderCode, expiresAt],
+    );
+  } catch (err) {
+    console.error('[VIETQR] failed to record payment:', err);
+    // Non-fatal — QR still works, admin can confirm by addInfo code manually
+  }
 
   return NextResponse.json({
     sessionId,

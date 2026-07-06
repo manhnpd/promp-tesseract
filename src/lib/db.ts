@@ -70,6 +70,21 @@ async function ensureSchema() {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_prompts_user ON prompts(user_id, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_prompts_public ON prompts(is_public, created_at DESC)`,
+      `CREATE TABLE IF NOT EXISTS vietqr_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        plan TEXT NOT NULL,
+        amount_vnd INTEGER NOT NULL,
+        add_info TEXT NOT NULL,
+        order_code TEXT UNIQUE NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        expires_at TEXT NOT NULL,
+        confirmed_by INTEGER,
+        confirmed_at TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_vietqr_status ON vietqr_payments(status, created_at DESC)`,
     ],
     'write',
   );

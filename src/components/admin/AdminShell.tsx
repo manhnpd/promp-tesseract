@@ -7,6 +7,7 @@ import {
   ExternalLink,
   ArrowLeft,
   Activity,
+  QrCode,
 } from 'lucide-react';
 import type { AdminUser } from '@/lib/admin';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,7 @@ interface Props {
 
 const TABS = [
   { key: 'overview' as const, label: 'Tổng quan', href: '/admin', icon: LayoutDashboard },
+  { key: 'vietqr' as const, label: 'VietQR', href: '/admin/vietqr', icon: QrCode },
   { key: 'users' as const, label: 'Người dùng', href: '/admin/users', icon: UsersIcon },
   { key: 'prompts' as const, label: 'Prompts', href: '/admin/prompts', icon: FileText },
   { key: 'audit' as const, label: 'Audit Log', href: '/admin/audit', icon: Activity },
