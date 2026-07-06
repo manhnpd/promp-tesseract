@@ -8,6 +8,7 @@ import {
 } from '@/lib/prompts/enhance-system';
 import { dataGetUser, dataSavePrompt } from '@/lib/data';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
+import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -34,6 +35,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'unauthorized', message: 'Batch Enhance yêu cầu đăng nhập.' },
       { status: 401 },
+    );
+  }
+
+  // Per-user token quota
+  const usage = await getTokenUsage(Number(user.id));
+  if (usage.exceeded) {
+    return NextResponse.json(
+      {
+        error: 'token_quota_exceeded',
+        message: `Bạn đã dùng hết ${usage.quota.toLocaleString('vi-VN')} token trong tháng này. Nâng cấp Pro để tiếp tục.`,
+        resetAt: usage.resetAt,
+        upgradeUrl: '/pricing',
+      },
+      { status: 429, headers: { 'Retry-After': '2592000' } },
     );
   }
 
@@ -112,10 +127,22 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({
-    count: results.length,
-    successCount: results.filter((r) => r.enhanced).length,
-    totalTokens,
-    results,
-  });
+  // Consume tokens once for the whole batch
+  const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+  const tokenHeaders: Record<string, string> = {
+    'X-Token-Used': String(consume.usage.used),
+    'X-Token-Quota': String(consume.usage.quota),
+    'X-Token-Remaining': String(consume.usage.remaining),
+    ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
+  };
+
+  return NextResponse.json(
+    {
+      count: results.length,
+      successCount: results.filter((r) => r.enhanced).length,
+      totalTokens,
+      results,
+    },
+    { headers: tokenHeaders },
+  );
 }

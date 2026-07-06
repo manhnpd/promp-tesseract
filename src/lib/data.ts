@@ -114,6 +114,40 @@ export async function dataGetUser(): Promise<UserMe> {
 }
 
 /* ===================================================================== */
+/*  ADMIN                                                                 */
+/* ===================================================================== */
+
+export interface AdminUserSummary {
+  id: number;
+  email: string;
+  name: string | null;
+  role: 'user' | 'admin';
+  tokens_used: number;
+  tokens_quota: number;
+  tokens_reset_at: string;
+  created_at: string;
+}
+
+export async function dataListAllUsers(): Promise<AdminUserSummary[]> {
+  await db.ready();
+  const rows = await queryAll<AdminUserSummary>(
+    `SELECT id, email, name, role, tokens_used, tokens_quota, tokens_reset_at, created_at
+       FROM users
+      ORDER BY id`,
+  );
+  return rows.map((r) => ({
+    id: Number(r.id ?? 0),
+    email: String(r.email ?? ''),
+    name: r.name == null ? null : String(r.name),
+    role: r.role === 'admin' ? 'admin' : 'user',
+    tokens_used: Number(r.tokens_used ?? 0),
+    tokens_quota: Number(r.tokens_quota ?? 0),
+    tokens_reset_at: String(r.tokens_reset_at ?? ''),
+    created_at: String(r.created_at ?? ''),
+  }));
+}
+
+/* ===================================================================== */
 /*  PROMPTS                                                               */
 /* ===================================================================== */
 

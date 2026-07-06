@@ -7,22 +7,41 @@ import {
   parseRefineResponse,
 } from '@/lib/prompts/refine-system';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
+import { dataGetUser } from '@/lib/data';
+import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
-  const clientId = getClientId(req.headers);
-  const rl = await rateLimit({
-    identifier: `refine:${clientId}`,
-    limit: 30,
-    windowSec: 86_400,
-  });
-  if (!rl.success) {
-    return NextResponse.json(
-      { error: 'rate_limited', message: 'Bạn đã dùng hết lượt refine hôm nay.' },
-      { status: 429 },
-    );
+  // Per-user token quota (authenticated) vs IP rate limit (anonymous)
+  const user = await dataGetUser();
+  if (user) {
+    const usage = await getTokenUsage(Number(user.id));
+    if (usage.exceeded) {
+      return NextResponse.json(
+        {
+          error: 'token_quota_exceeded',
+          message: `Bạn đã dùng hết ${usage.quota.toLocaleString('vi-VN')} token trong tháng này. Nâng cấp Pro để tiếp tục.`,
+          resetAt: usage.resetAt,
+          upgradeUrl: '/pricing',
+        },
+        { status: 429, headers: { 'Retry-After': '2592000' } },
+      );
+    }
+  } else {
+    const clientId = getClientId(req.headers);
+    const rl = await rateLimit({
+      identifier: `refine:${clientId}`,
+      limit: 30,
+      windowSec: 86_400,
+    });
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'rate_limited', message: 'Bạn đã dùng hết lượt refine hôm nay.' },
+        { status: 429 },
+      );
+    }
   }
 
   let body: unknown;
@@ -47,11 +66,28 @@ export async function POST(req: NextRequest) {
       preferredModel: (parsed.data.model as never) ?? undefined,
     });
     const refined = parseRefineResponse(result.text);
-    return NextResponse.json({
-      ...refined,
-      model: result.model,
-      tokensUsed: result.inputTokens + result.outputTokens,
-    });
+
+    // Consume tokens for authenticated users
+    let tokenHeaders: Record<string, string> = {};
+    if (user) {
+      const totalTokens = result.inputTokens + result.outputTokens;
+      const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+      tokenHeaders = {
+        'X-Token-Used': String(consume.usage.used),
+        'X-Token-Quota': String(consume.usage.quota),
+        'X-Token-Remaining': String(consume.usage.remaining),
+        ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
+      };
+    }
+
+    return NextResponse.json(
+      {
+        ...refined,
+        model: result.model,
+        tokensUsed: result.inputTokens + result.outputTokens,
+      },
+      { headers: tokenHeaders },
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json(

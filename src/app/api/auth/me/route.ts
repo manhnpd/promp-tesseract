@@ -27,6 +27,7 @@ export async function GET() {
         quota: account.tokens_quota,
         remaining,
         unlimited,
+        exceeded: !unlimited && account.tokens_used >= account.tokens_quota,
         resetAt: account.tokens_reset_at,
       },
       subscription: {

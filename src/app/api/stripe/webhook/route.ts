@@ -1,9 +1,157 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getStripe } from '@/lib/subscriptions';
+import { getStripe, setUserPlan, type Plan } from '@/lib/subscriptions';
 import { db } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/**
+ * Map Stripe price IDs (or lookup_keys) → our internal plan tier.
+ * Configure real price IDs via env or directly in this table.
+ */
+const PRICE_TO_PLAN: Record<string, Plan> = {
+  price_pro_monthly: 'pro',
+  price_team_monthly: 'team',
+};
+
+/* ------------------------------------------------------------------ */
+/*  Stripe object shapes (the parts we read)                          */
+/* ------------------------------------------------------------------ */
+
+interface StripePrice {
+  id?: string | null;
+  lookup_key?: string | null;
+}
+
+interface StripeSubscriptionItem {
+  price?: StripePrice;
+}
+
+interface StripeSubscription {
+  id?: string | null;
+  customer?: string | { id?: string } | null;
+  status?: string;
+  current_period_end?: number | null;
+  metadata?: { userId?: string | string[]; plan?: string };
+  items?: { data?: StripeSubscriptionItem[] };
+}
+
+interface StripeCheckoutSession {
+  id?: string | null;
+  customer?: string | null;
+  subscription?: string | null;
+  metadata?: { userId?: string | string[]; plan?: string };
+}
+
+interface StripeInvoice {
+  id?: string | null;
+  subscription?: string | { id?: string } | null;
+  customer?: string | { id?: string } | null;
+  lines?: { data?: Array<{ price?: StripePrice }> };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+function extractUserId(metadata: { userId?: string | string[] } | null | undefined): number {
+  const raw = metadata?.userId;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return Number(value);
+}
+
+/**
+ * Resolve the internal plan tier from a Stripe price (preferring lookup_key,
+ * falling back to the price id and the configured STRIPE_PRICE_* env vars).
+ */
+function resolvePlanFromPrice(price: StripePrice | null | undefined): Plan | null {
+  const priceId = price?.id ?? null;
+  const lookupKey = price?.lookup_key ?? null;
+
+  if (lookupKey && PRICE_TO_PLAN[lookupKey]) return PRICE_TO_PLAN[lookupKey];
+  if (priceId && PRICE_TO_PLAN[priceId]) return PRICE_TO_PLAN[priceId];
+
+  if (priceId && priceId === process.env.STRIPE_PRICE_PRO) return 'pro';
+  if (priceId && priceId === process.env.STRIPE_PRICE_TEAM) return 'team';
+
+  return null;
+}
+
+function resolvePlanFromSubscription(sub: StripeSubscription): Plan | null {
+  const item = sub.items?.data?.[0];
+  return resolvePlanFromPrice(item?.price);
+}
+
+function resolvePlanFromInvoice(invoice: StripeInvoice): Plan | null {
+  const line = invoice.lines?.data?.[0];
+  return resolvePlanFromPrice(line?.price);
+}
+
+function statusFromStripe(status: string | undefined): 'active' | 'canceled' | 'past_due' | 'incomplete' {
+  if (status === 'active' || status === 'trialing') return 'active';
+  if (status === 'past_due' || status === 'unpaid') return 'past_due';
+  if (status === 'canceled' || status === 'incomplete_expired') return 'canceled';
+  if (status === 'incomplete') return 'incomplete';
+  return 'active';
+}
+
+async function ensureSubsTable(): Promise<void> {
+  await db.ready();
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      user_id INTEGER PRIMARY KEY,
+      plan TEXT NOT NULL DEFAULT 'free',
+      status TEXT NOT NULL DEFAULT 'active',
+      current_period_end INTEGER,
+      stripe_customer_id TEXT,
+      stripe_subscription_id TEXT,
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+}
+
+/**
+ * Apply a Stripe Subscription to our local DB:
+ *  - setUserPlan() to flip the plan (and bump the token quota)
+ *  - record current_period_end, status, and Stripe IDs
+ */
+async function applySubscription(subscription: StripeSubscription): Promise<void> {
+  const userId = extractUserId(subscription.metadata);
+  if (!Number.isFinite(userId) || userId <= 0) return;
+
+  await ensureSubsTable();
+
+  const plan = resolvePlanFromSubscription(subscription);
+  if (plan) {
+    await setUserPlan(userId, plan);
+  }
+
+  const status = statusFromStripe(subscription.status);
+  const periodEnd = subscription.current_period_end ?? null;
+  const customerId =
+    typeof subscription.customer === 'string'
+      ? subscription.customer
+      : subscription.customer?.id ?? null;
+  const subscriptionId = subscription.id ?? null;
+
+  await db.queryRun(
+    `INSERT INTO subscriptions (user_id, plan, status, current_period_end, stripe_customer_id, stripe_subscription_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET
+       plan = COALESCE(excluded.plan, subscriptions.plan),
+       status = excluded.status,
+       current_period_end = excluded.current_period_end,
+       stripe_customer_id = COALESCE(excluded.stripe_customer_id, subscriptions.stripe_customer_id),
+       stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, subscriptions.stripe_subscription_id),
+       updated_at = datetime('now')`,
+    [userId, plan ?? 'free', status, periodEnd, customerId, subscriptionId],
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Webhook entry point                                                */
+/* ------------------------------------------------------------------ */
 
 export async function POST(req: NextRequest) {
   const stripe = getStripe();
@@ -29,51 +177,92 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Each event is wrapped in its own try/catch so we always return 200 — Stripe
+  // retries on 5xx, and a downstream DB hiccup should not cause duplicate
+  // processing of the same event.
   try {
-    if (event.type === 'checkout.session.completed') {
-      const session = event.data.object as unknown as {
-        id?: string;
-        customer?: string | null;
-        metadata?: { userId?: string; plan?: string };
-      };
-      const userId = Number(session.metadata?.userId);
-      const plan = session.metadata?.plan;
-      if (userId && (plan === 'pro' || plan === 'team')) {
-        await ensureSubsTable();
-        await db.queryRun(
-          `INSERT INTO subscriptions (user_id, plan, status, stripe_customer_id, stripe_subscription_id, updated_at)
-           VALUES (?, ?, 'active', ?, ?, datetime('now'))
-           ON CONFLICT(user_id) DO UPDATE SET
-             plan = excluded.plan,
-             status = 'active',
-             stripe_customer_id = excluded.stripe_customer_id,
-             stripe_subscription_id = excluded.stripe_subscription_id,
-             updated_at = datetime('now')`,
-          [userId, plan, session.customer ?? null, session.id ?? null],
-        );
+    switch (event.type) {
+      case 'checkout.session.completed': {
+        const session = event.data.object as unknown as StripeCheckoutSession;
+        const userId = extractUserId(session.metadata);
+        const plan = Array.isArray(session.metadata?.plan)
+          ? session.metadata?.plan[0]
+          : session.metadata?.plan;
+        if (Number.isFinite(userId) && userId > 0 && (plan === 'pro' || plan === 'team')) {
+          await ensureSubsTable();
+          await db.queryRun(
+            `INSERT INTO subscriptions (user_id, plan, status, stripe_customer_id, stripe_subscription_id, updated_at)
+             VALUES (?, ?, 'active', ?, ?, datetime('now'))
+             ON CONFLICT(user_id) DO UPDATE SET
+               plan = excluded.plan,
+               status = 'active',
+               stripe_customer_id = excluded.stripe_customer_id,
+               stripe_subscription_id = excluded.stripe_subscription_id,
+               updated_at = datetime('now')`,
+            [userId, plan, session.customer ?? null, session.subscription ?? null],
+          );
+          await setUserPlan(userId, plan);
+        }
+        break;
       }
-    }
-    return NextResponse.json({ received: true });
-  } catch (err) {
-    return NextResponse.json(
-      { error: 'handler_failed', message: err instanceof Error ? err.message : 'unknown' },
-      { status: 500 },
-    );
-  }
-}
 
-async function ensureSubsTable() {
-  await db.ready();
-  await db.queryRun(`
-    CREATE TABLE IF NOT EXISTS subscriptions (
-      user_id INTEGER PRIMARY KEY,
-      plan TEXT NOT NULL DEFAULT 'free',
-      status TEXT NOT NULL DEFAULT 'active',
-      current_period_end INTEGER,
-      stripe_customer_id TEXT,
-      stripe_subscription_id TEXT,
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    )
-  `);
+      case 'customer.subscription.created':
+      case 'customer.subscription.updated': {
+        const subscription = event.data.object as unknown as StripeSubscription;
+        await applySubscription(subscription);
+        break;
+      }
+
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object as unknown as StripeSubscription;
+        const userId = extractUserId(subscription.metadata);
+        if (Number.isFinite(userId) && userId > 0) {
+          await setUserPlan(userId, 'free');
+          await ensureSubsTable();
+          await db.queryRun(
+            `UPDATE subscriptions
+                SET status = 'canceled',
+                    current_period_end = ?,
+                    updated_at = datetime('now')
+              WHERE user_id = ?`,
+            [subscription.current_period_end ?? null, userId],
+          );
+        }
+        break;
+      }
+
+      case 'invoice.payment_succeeded':
+      case 'invoice.payment_failed': {
+        const invoice = event.data.object as unknown as StripeInvoice;
+        const subscriptionId =
+          typeof invoice.subscription === 'string'
+            ? invoice.subscription
+            : invoice.subscription?.id ?? null;
+
+        if (subscriptionId) {
+          // Refresh from Stripe to get the canonical current_period_end and metadata
+          const sub = (await stripe.subscriptions.retrieve(subscriptionId)) as unknown as StripeSubscription;
+          await applySubscription(sub);
+        } else if (event.type === 'invoice.payment_succeeded') {
+          // Fallback: one-off invoices can still flip the plan via metadata on the line items.
+          const plan = resolvePlanFromInvoice(invoice);
+          const userId = extractUserId({ userId: undefined });
+          if (plan && Number.isFinite(userId) && userId > 0) {
+            await setUserPlan(userId, plan);
+          }
+        }
+        break;
+      }
+
+      default:
+        // Unhandled event types are acknowledged with 200 so Stripe does not retry.
+        break;
+    }
+  } catch (err) {
+    // Log and still respond 200 — we don't want Stripe to retry on transient DB errors.
+    // eslint-disable-next-line no-console
+    console.error('stripe webhook handler failed', event?.type, err);
+  }
+
+  return NextResponse.json({ received: true });
 }

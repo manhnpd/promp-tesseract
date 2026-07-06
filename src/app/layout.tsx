@@ -3,6 +3,7 @@ import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 import { CookieConsent } from '@/components/ui/CookieConsent';
+import { QuotaExhaustedBanner } from '@/components/billing/QuotaExhaustedBanner';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -53,6 +54,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background font-sans antialiased">
         <ToastProvider>
           <ServiceWorkerRegistrar />
+          <QuotaExhaustedBanner />
           {children}
           <CookieConsent />
         </ToastProvider>

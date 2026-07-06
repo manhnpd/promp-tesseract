@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { AccountMenu } from '@/components/auth/AccountMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MobileMenu } from '@/components/ui/MobileMenu';
+import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
 
 export function Header() {
   return (
@@ -35,6 +36,9 @@ export function Header() {
           </Link>
         </nav>
         <div className="flex items-center gap-2">
+          <div className="hidden md:block">
+            <TokenUsageBadge />
+          </div>
           <div className="hidden md:block">
             <ThemeToggle />
           </div>
