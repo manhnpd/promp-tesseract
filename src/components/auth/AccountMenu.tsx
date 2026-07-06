@@ -10,6 +10,8 @@ import {
   ListChecks,
   Shield,
   Crown,
+  ChevronDown,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -46,8 +48,15 @@ export function AccountMenu() {
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
     window.addEventListener('click', onClick);
-    return () => window.removeEventListener('click', onClick);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('click', onClick);
+      window.removeEventListener('keydown', onEsc);
+    };
   }, []);
 
   async function logout() {
@@ -59,18 +68,23 @@ export function AccountMenu() {
   }
 
   if (loading) {
-    return <div className="h-8 w-20 animate-pulse rounded-md bg-secondary" />;
+    return (
+      <div className="h-8 w-20 animate-pulse rounded-md bg-secondary" aria-hidden />
+    );
   }
 
   if (!user) {
     return (
       <div className="flex items-center gap-2 text-sm">
-        <Link href="/login" className="rounded-md px-3 py-1.5 hover:bg-secondary">
+        <Link
+          href="/login"
+          className="rounded-md px-3 py-1.5 transition-colors hover:bg-secondary"
+        >
           Đăng nhập
         </Link>
         <Link
           href="/signup"
-          className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary/90"
+          className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md active:scale-95"
         >
           Đăng ký
         </Link>
@@ -84,76 +98,104 @@ export function AccountMenu() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5 hover:bg-secondary"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={cn(
+          'group flex items-center gap-2 rounded-md border bg-popover/60 px-2 py-1.5 text-sm transition-all duration-200',
+          'hover:border-primary/40 hover:bg-secondary hover:shadow-sm',
+          open && 'border-primary/50 bg-secondary shadow-sm',
+        )}
       >
-        <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-          {(user.name || user.email)[0]!.toUpperCase()}
+        <div className="relative grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-pink-500 text-xs font-bold text-white shadow-sm">
+          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+          <span className="relative">{(user.name || user.email)[0]!.toUpperCase()}</span>
         </div>
-        <span className="hidden sm:inline text-sm font-medium">
+        <span className="hidden text-sm font-medium sm:inline">
           {user.name || user.email.split('@')[0]}
         </span>
         {showProBadge ? (
           <span
             title={`Gói ${user.plan?.toUpperCase()}`}
-            className="hidden rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300 sm:inline"
+            className="hidden items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300 sm:inline-flex"
           >
-            <Crown className="mr-0.5 inline h-3 w-3" />
+            <Crown className="h-3 w-3" />
             {user.plan === 'team' ? 'Team' : 'Pro'}
           </span>
         ) : user.isAdmin ? (
           <span
             title="Admin"
-            className="hidden rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300 sm:inline"
+            className="hidden rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300 sm:inline"
           >
             Admin
           </span>
         ) : null}
+        <ChevronDown
+          className={cn(
+            'hidden h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 sm:inline-block',
+            open && 'rotate-180',
+          )}
+        />
       </button>
 
       {open ? (
-        <div className="absolute right-0 mt-2 w-60 rounded-lg border border-border bg-popover p-1 shadow-2xl animate-fade-in">
-          <div className="border-b border-border/60 px-3 py-2">
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border border-border/60 bg-popover p-1.5 shadow-2xl ring-1 ring-black/5 dark:ring-white/5"
+        >
+          {/* Header */}
+          <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 text-sm font-semibold">
+              <div className="min-w-0 text-sm font-semibold text-foreground">
                 {user.name || 'No name'}
               </div>
               {user.isAdmin ? (
-                <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
+                <span className="rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300">
                   Admin
                 </span>
               ) : showProBadge ? (
-                <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
-                  <Crown className="mr-0.5 inline h-3 w-3" />
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300">
+                  <Crown className="h-3 w-3" />
                   {user.plan === 'team' ? 'Team' : 'Pro'}
                 </span>
               ) : null}
             </div>
-            <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</div>
           </div>
-          <Item href="/dashboard" icon={LayoutDashboard}>Dashboard</Item>
-          <Item href="/batch" icon={ListChecks}>Batch Enhance</Item>
-          {user.isAdmin ? (
-            <Item href="/admin" icon={Shield}>
-              <span className="font-medium">Admin Panel</span>
-              <Shield className="ml-auto h-3 w-3 text-rose-500" />
-            </Item>
-          ) : null}
-          <Item href="/settings" icon={SettingsIcon}>Cài đặt</Item>
-          {!showProBadge ? (
-            <Link
-              href="/pricing"
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+
+          {/* Items */}
+          <div className="mt-1.5 space-y-0.5">
+            <Item href="/dashboard" icon={LayoutDashboard}>Dashboard</Item>
+            <Item href="/batch" icon={ListChecks}>Batch Enhance</Item>
+            {user.isAdmin ? (
+              <Item href="/admin" icon={Shield} highlight>
+                <span className="font-medium">Admin Panel</span>
+                <Shield className="ml-auto h-3 w-3 text-rose-500" />
+              </Item>
+            ) : null}
+            <Item href="/settings" icon={SettingsIcon}>Cài đặt</Item>
+            {!showProBadge ? (
+              <Link
+                href="/pricing"
+                className="group/pro group relative flex items-center gap-2 overflow-hidden rounded-md bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 transition-all duration-200 hover:from-amber-500/20 hover:via-amber-400/20 hover:to-amber-500/20 hover:shadow-sm dark:text-amber-300"
+              >
+                <span className="absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b from-amber-400 to-amber-600 transition-all duration-200 group-hover:w-1" />
+                <Crown className="h-4 w-4 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
+                <span>Nâng cấp Pro</span>
+                <Sparkles className="ml-auto h-3 w-3 text-amber-500 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+              </Link>
+            ) : null}
+          </div>
+
+          {/* Logout */}
+          <div className="mt-1 border-t border-border/40 pt-1">
+            <button
+              onClick={logout}
+              className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4"
             >
-              <Crown className="h-4 w-4" />
-              Nâng cấp Pro
-            </Link>
-          ) : null}
-          <button
-            onClick={logout}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
-          >
-            <LogOut className="h-4 w-4" /> Đăng xuất
-          </button>
+              <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+              Đăng xuất
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
@@ -164,20 +206,39 @@ function Item({
   href,
   icon: Icon,
   children,
+  highlight,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
+  highlight?: boolean;
 }) {
   return (
     <Link
       href={href}
+      role="menuitem"
       className={cn(
-        'flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-secondary',
+        'group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm transition-all duration-150',
+        'hover:bg-secondary hover:pl-4',
+        highlight && 'text-rose-700 dark:text-rose-300',
       )}
     >
-      <Icon className="h-4 w-4" />
-      {children}
+      {/* Left accent bar on hover */}
+      <span
+        className={cn(
+          'absolute inset-y-1 left-0 w-0.5 origin-center scale-y-0 rounded-full bg-primary transition-all duration-200',
+          'group-hover:scale-y-100',
+          highlight && 'bg-rose-500',
+        )}
+      />
+      <Icon
+        className={cn(
+          'h-4 w-4 text-muted-foreground transition-all duration-200',
+          'group-hover:text-foreground group-hover:scale-110',
+          highlight && 'group-hover:text-rose-500',
+        )}
+      />
+      <span className="flex-1">{children}</span>
     </Link>
   );
 }

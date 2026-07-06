@@ -57,6 +57,8 @@ const config: Config = {
         'gradient': 'gradient 8s linear infinite',
         'fade-in': 'fadeIn 0.3s ease-in-out',
         'slide-up': 'slideUp 0.4s ease-out',
+        'scale-in': 'scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+        'shimmer': 'shimmer 2.4s ease-in-out infinite',
       },
       keyframes: {
         gradient: {
@@ -66,6 +68,14 @@ const config: Config = {
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
+        },
+        scaleIn: {
+          '0%': { opacity: '0', transform: 'scale(0.92) translateY(-6px)' },
+          '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+        },
+        shimmer: {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
         },
         slideUp: {
           '0%': { opacity: '0', transform: 'translateY(20px)' },
