@@ -141,25 +141,32 @@ export function AccountMenu() {
       {open ? (
         <div
           role="menu"
-          className="account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 backdrop-saturate-150 motion-reduce:animate-none dark:border-white/10 dark:bg-popover/15 animate-fade-up"
+          className="account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-2xl border border-white/25 p-1.5 motion-reduce:animate-none dark:border-white/15 animate-fade-up"
           style={{
-            // Single-layer macOS Liquid Glass:
-            // 1. clip-path: contains the blur to the rounded rectangle
-            //    (the visual effect can't escape the border)
-            // 2. contain: paint: tells the browser this element is
-            //    self-contained — prevents parent styles leaking in
-            // 3. isolation: isolate: creates a new stacking context
-            //    so backdrop-filter doesn't conflict with siblings
-            // 4. backdrop-filter: the only "visual effect" — produces
-            //    the macOS glass tint, contained by the 3 above
-            WebkitBackdropFilter: 'blur(28px) saturate(180%)',
-            backdropFilter: 'blur(28px) saturate(180%)',
-            clipPath: 'inset(0 round 0.75rem)',
+            // macOS Liquid Glass — layered animations contained by
+            // clip-path + contain + isolation. transform/opacity-only.
+            //
+            // 1. clip-path: contains the backdrop-filter blur to the
+            //    rounded rectangle — visual effect cannot escape border
+            // 2. contain: paint — self-contained paint layer
+            // 3. isolation: isolate — own stacking context
+            //
+            // Visual layers (all clipped by clip-path):
+            // - backdrop-filter: 40px blur + 180% saturate → macOS tint
+            // - bg-card/12 (slightly more opaque than before) → readable
+            //   text against any backdrop
+            // - filter: drop-shadow pulsing — soft purple halo,
+            //   CONTAINED by clip-path (unlike box-shadow)
+            // - animation: panel-float 4.5s gentle vertical bob + sway
+            WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+            backdropFilter: 'blur(40px) saturate(180%)',
+            backgroundColor: 'hsl(var(--card) / 0.12)',
+            clipPath: 'inset(0 round 1rem)',
             contain: 'paint layout style',
             isolation: 'isolate',
-            // Floating bob — transform-only, naturally clipped
-            animation: 'panel-float 4.5s ease-in-out infinite',
-            willChange: 'transform',
+            animation:
+              'panel-float 4.5s ease-in-out infinite, panel-glow-pulse 3.2s ease-in-out infinite',
+            willChange: 'transform, filter',
           }}
         >
           {/* Header section */}

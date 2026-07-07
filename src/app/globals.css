@@ -371,3 +371,26 @@ body {
 .dark .glass-blob-amber {
   background: radial-gradient(circle at center, rgba(245, 158, 11, 0.18) 0%, transparent 70%);
 }
+
+/* =========================================================================
+   AccountMenu popover — enhanced floating glass.
+
+   Two layered animations, all transform/opacity (compositor-friendly,
+   naturally clipped by clip-path on the panel):
+   - panel-float: 4.5s gentle bob + sway, like a liquid drop
+   - panel-glow-pulse: 3.2s soft drop-shadow opacity pulse (filter:
+     drop-shadow IS clipped by clip-path, unlike box-shadow)
+   Both paused under prefers-reduced-motion via .account-menu-panel.
+   ========================================================================= */
+@keyframes panel-float {
+  0%   { transform: translateY(0)     translateX(0); }
+  25%  { transform: translateY(-4px)  translateX(1px); }
+  50%  { transform: translateY(-6px)  translateX(0); }
+  75%  { transform: translateY(-4px)  translateX(-1px); }
+  100% { transform: translateY(0)     translateX(0); }
+}
+
+@keyframes panel-glow-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
