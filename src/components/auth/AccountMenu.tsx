@@ -161,7 +161,7 @@ export function AccountMenu() {
           <div
             role="menu"
             className={cn(
-              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/25 bg-card/40 p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)_inset] backdrop-saturate-150 dark:border-white/15 dark:bg-popover/40',
+              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)_inset] backdrop-saturate-150 dark:border-white/10 dark:bg-popover/15',
               // Floating liquid-glass container effects (see globals.css):
               // gentle bob + entrance, pulsing glow halo + specular edges,
               // and a rotating conic-gradient border ring.
