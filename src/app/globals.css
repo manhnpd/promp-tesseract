@@ -232,34 +232,123 @@
 .glass-blob {
   position: fixed;
   border-radius: 9999px;
-  filter: blur(96px);
+  filter: blur(80px);
   pointer-events: none;
   z-index: 0;
-  will-change: transform;
+  will-change: transform, filter;
+  animation: blob-drift 18s ease-in-out infinite, blob-hue 22s linear infinite;
+  mix-blend-mode: screen;
+}
+
+.dark .glass-blob {
+  mix-blend-mode: lighten;
+  filter: blur(80px) saturate(140%);
+}
+
+@keyframes blob-drift {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  25%      { transform: translate(8vw, -6vh) scale(1.1) rotate(20deg); }
+  50%      { transform: translate(-4vw, 8vh) scale(0.92) rotate(-15deg); }
+  75%      { transform: translate(6vw, 4vh) scale(1.05) rotate(10deg); }
+}
+
+@keyframes blob-hue {
+  0%   { filter: blur(80px) hue-rotate(0deg); }
+  100% { filter: blur(80px) hue-rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-blob {
+    animation: none;
+    mix-blend-mode: normal;
+  }
 }
 
 .glass-blob-purple {
   top: -10vh;
   left: -10vw;
-  width: 60vw;
-  height: 60vw;
-  background: radial-gradient(circle at center, rgba(124, 58, 237, 0.45) 0%, transparent 70%);
+  width: 70vw;
+  height: 70vw;
+  background: radial-gradient(circle at center, rgba(124, 58, 237, 0.75) 0%, transparent 65%);
 }
 
 .glass-blob-pink {
   bottom: -15vh;
   right: -10vw;
-  width: 65vw;
-  height: 65vw;
-  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.4) 0%, transparent 70%);
+  width: 75vw;
+  height: 75vw;
+  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.7) 0%, transparent 65%);
 }
 
 .glass-blob-amber {
-  top: 30vh;
-  left: 35vw;
-  width: 55vw;
-  height: 55vw;
-  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.22) 0%, transparent 70%);
+  top: 25vh;
+  left: 30vw;
+  width: 65vw;
+  height: 65vw;
+  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.55) 0%, transparent 65%);
+}
+
+.glass-blob-cyan {
+  top: 50vh;
+  right: 20vw;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(circle at center, rgba(34, 211, 238, 0.5) 0%, transparent 65%);
+  animation-delay: -6s;
+}
+
+/* =========================================================================
+   Floating particles — small soft dots that drift upward, like dust in
+   sunlight. Adds subtle motion in the background.
+   ========================================================================= */
+.particle {
+  position: fixed;
+  border-radius: 9999px;
+  background: hsl(var(--primary) / 0.4);
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(2px);
+  animation: particle-rise linear infinite;
+}
+
+@keyframes particle-rise {
+  0%   { transform: translateY(0) translateX(0); opacity: 0; }
+  10%  { opacity: 0.6; }
+  90%  { opacity: 0.6; }
+  100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .particle { animation: none; opacity: 0.3; }
+}
+
+/* =========================================================================
+   Animated mesh gradient on body — the slowest, most subtle layer.
+   Color hues shift over 60s for an iOS-wallpaper feel.
+   ========================================================================= */
+@keyframes mesh-drift {
+  0%, 100% { background-position: 0% 0%, 100% 100%, 50% 50%; }
+  50%      { background-position: 100% 0%, 0% 100%, 50% 50%; }
+}
+
+body {
+  background-image:
+    radial-gradient(at 20% 30%, hsl(262 83% 58% / 0.06) 0px, transparent 50%),
+    radial-gradient(at 80% 70%, hsl(330 81% 60% / 0.05) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, hsl(40 95% 55% / 0.04) 0px, transparent 50%);
+  background-size: 200% 200%, 200% 200%, 200% 200%;
+  animation: mesh-drift 60s ease-in-out infinite;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(at 20% 30%, hsl(262 83% 58% / 0.12) 0px, transparent 50%),
+    radial-gradient(at 80% 70%, hsl(330 81% 60% / 0.10) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, hsl(40 95% 55% / 0.06) 0px, transparent 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body { animation: none; }
 }
 
 .dark .glass-blob-purple {
