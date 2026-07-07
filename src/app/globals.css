@@ -119,7 +119,9 @@
     background-color: var(--glass-tint);
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
-    overflow: hidden; /* clip the specular ::before so it hugs the edges */
+    /* clip-path (not overflow:hidden) so child popovers/tooltips can
+       escape the glass surface — only the visual highlight is clipped */
+    clip-path: inset(0 round var(--radius));
     isolation: isolate;
   }
 
