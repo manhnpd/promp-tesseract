@@ -145,17 +145,18 @@ export function AccountMenu() {
 
       {open ? (
         <>
-          {/* Backdrop scrim — iOS-style sheet presentation. Heavier
-              bg tint so the glass panel has something colorful to
-              refract; blur dims the rest of the page. Sits behind the
-              panel. */}
+          {/* Contextual backdrop — only blurs the rectangle directly
+              behind the panel (not the whole page). Positioned at the
+              same origin + size as the panel, with a heavy
+              backdrop-filter so the glass has something colorful to
+              refract. */}
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-gradient-to-br from-primary/25 via-pink-500/15 to-amber-400/20 backdrop-blur-2xl animate-fade-in motion-reduce:animate-none dark:from-primary/30 dark:via-pink-500/20 dark:to-amber-400/25"
+            className="absolute right-0 z-40 mt-2 h-[420px] w-64 origin-top-right rounded-xl bg-transparent animate-fade-in motion-reduce:animate-none"
             style={{
-              WebkitBackdropFilter: 'blur(28px) saturate(160%)',
-              backdropFilter: 'blur(28px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
+              backdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
             }}
           />
           <div
