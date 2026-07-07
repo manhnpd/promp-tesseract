@@ -153,30 +153,40 @@ export function AccountMenu() {
           />
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border-2 border-white/40 bg-card/95 p-1.5 shadow-2xl ring-1 ring-black/10 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/95 dark:ring-white/20"
+            className="account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border-2 border-white/40 bg-card/95 p-1.5 shadow-2xl ring-1 ring-black/10 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/95 dark:ring-white/20"
             style={{
               WebkitBackdropFilter: 'blur(40px) saturate(180%)',
               backdropFilter: 'blur(40px) saturate(180%)',
             }}
           >
-          {/* Header */}
-          <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 text-sm font-semibold text-foreground">
-                {user.name || 'No name'}
+          {/* Header — iOS-style liquid glass (shimmer + parallax + depth avatar) */}
+          <div className="glass-header relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="liquid-avatar grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-pink-500 text-xs font-bold text-white"
+                aria-hidden="true"
+              >
+                <span className="relative">{(user.name || user.email)[0]!.toUpperCase()}</span>
               </div>
-              {user.isAdmin ? (
-                <span className="rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300">
-                  Admin
-                </span>
-              ) : showProBadge ? (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300">
-                  <Crown className="h-3 w-3" />
-                  {user.plan === 'team' ? 'Team' : 'Pro'}
-                </span>
-              ) : null}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="liquid-name min-w-0 truncate text-sm font-semibold text-foreground">
+                    {user.name || 'No name'}
+                  </span>
+                  {user.isAdmin ? (
+                    <span className="badge-glow-admin shrink-0 rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300">
+                      Admin
+                    </span>
+                  ) : showProBadge ? (
+                    <span className="badge-glow-pro inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300">
+                      <Crown className="h-3 w-3" />
+                      {user.plan === 'team' ? 'Team' : 'Pro'}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="liquid-email mt-0.5 truncate text-xs text-muted-foreground">{user.email}</div>
+              </div>
             </div>
-            <div className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</div>
           </div>
 
           {/* Items */}

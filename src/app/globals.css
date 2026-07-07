@@ -371,3 +371,171 @@ body {
 .dark .glass-blob-amber {
   background: radial-gradient(circle at center, rgba(245, 158, 11, 0.18) 0%, transparent 70%);
 }
+
+/* =========================================================================
+   AccountMenu header — iOS-style liquid glass treatment
+   -------------------------------------------------------------------------
+   Target panel:  .account-menu-panel      — root of popover, hover trigger
+   Section:       .glass-header            — shimmer + parallax target
+   Avatar:        .liquid-avatar           — depth + rotating conic ring
+   Name:          .liquid-name             — animated underline on mount
+   Email:         .liquid-email            — brightens + underlines on hover
+   Badges:        .badge-glow-admin / .badge-glow-pro — color-matched glow
+   All animations honor prefers-reduced-motion.
+   All animated properties are compositor-friendly (transform, opacity,
+   background-position). backdrop-filter is never animated.
+   ========================================================================= */
+
+/* Panel hover → header nudges upward (Apple banner-style parallax). */
+.account-menu-panel:hover .glass-header {
+  transform: translate3d(0, -1px, 0);
+}
+
+/* Header section — shimmer overlay + parallax translate (transitioned). */
+.glass-header {
+  position: relative;
+  overflow: hidden;
+  transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.glass-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 75%
+  );
+  background-size: 280% 100%;
+  background-position: 100% 0%;
+  pointer-events: none;
+  animation: glass-header-shimmer 8s ease-in-out infinite;
+  will-change: background-position;
+}
+.dark .glass-header::before {
+  background: linear-gradient(
+    120deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.1) 50%,
+    transparent 75%
+  );
+  background-size: 280% 100%;
+}
+@keyframes glass-header-shimmer {
+  from { background-position: 100% 0%; }
+  to   { background-position: -100% 0%; }
+}
+
+/* Avatar bubble — depth (light from top-left) + slow conic-gradient ring.
+   box-shadow inset draws the highlight/shadow; ::before masks a spinning
+   conic gradient into a thin ring around the circle. */
+.liquid-avatar {
+  position: relative;
+  isolation: isolate;
+  box-shadow:
+    inset 2px 2px 3px rgba(255, 255, 255, 0.45),
+    inset -2px -2px 4px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+.liquid-avatar:hover {
+  transform: scale(1.05);
+}
+.liquid-avatar::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  padding: 1.5px;
+  background: conic-gradient(
+    from 0deg,
+    hsl(var(--primary) / 0.7),
+    rgba(236, 72, 153, 0.6),
+    rgba(245, 158, 11, 0.5),
+    rgba(34, 211, 238, 0.45),
+    hsl(var(--primary) / 0.7)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.55;
+  animation: avatar-ring-spin 20s linear infinite;
+  will-change: transform;
+}
+@keyframes avatar-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Name — gradient underline wipes in left→right when panel mounts. */
+.liquid-name {
+  position: relative;
+  display: inline-block;
+}
+.liquid-name::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--primary) / 0.8),
+    rgba(236, 72, 153, 0.6),
+    transparent
+  );
+  border-radius: 9999px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: name-underline-in 400ms cubic-bezier(0.65, 0, 0.35, 1) 80ms forwards;
+  will-change: transform;
+}
+@keyframes name-underline-in {
+  to { transform: scaleX(1); }
+}
+
+/* Role badge glows — color-matched (rose for admin, amber for pro/team). */
+.badge-glow-admin {
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.45);
+}
+.badge-glow-pro {
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+}
+
+/* Email — muted by default, brightens and underlines on hover. */
+.liquid-email {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition:
+    color 200ms ease,
+    text-decoration-color 200ms ease;
+}
+.liquid-email:hover {
+  color: hsl(var(--muted-foreground) / 0.95);
+  text-decoration-color: hsl(var(--muted-foreground) / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-header,
+  .glass-header::before,
+  .liquid-avatar,
+  .liquid-avatar::before,
+  .liquid-avatar:hover,
+  .liquid-name::after,
+  .account-menu-panel:hover .glass-header {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
