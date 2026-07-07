@@ -185,6 +185,15 @@
   .dark .glass-tint-soft {
     --glass-tint-dark: rgba(20, 20, 25, 0.4);
   }
+
+  /* Solid variant — opaque enough that bright background text
+     (e.g. Hero headline behind a popover) doesn't bleed through. */
+  .glass-solid {
+    --glass-tint: rgba(255, 255, 255, 0.92);
+  }
+  .dark .glass-solid {
+    --glass-tint-dark: rgba(20, 20, 25, 0.88);
+  }
 }
 
 @layer utilities {

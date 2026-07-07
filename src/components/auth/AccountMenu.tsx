@@ -138,10 +138,18 @@ export function AccountMenu() {
       </button>
 
       {open ? (
-        <div
-          role="menu"
-          className="glass absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl p-1.5"
-        >
+        <>
+          {/* Backdrop scrim — dims + blurs the rest of the page so the
+              popover reads as the focused surface. Sits behind the panel. */}
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-fade-in motion-reduce:animate-none"
+          />
+          <div
+            role="menu"
+            className="glass glass-solid absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border border-border p-1.5"
+          >
           {/* Header */}
           <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -196,7 +204,8 @@ export function AccountMenu() {
               Đăng xuất
             </button>
           </div>
-        </div>
+          </div>
+        </>
       ) : null}
     </div>
   );
