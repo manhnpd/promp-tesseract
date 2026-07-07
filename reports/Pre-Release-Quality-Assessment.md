@@ -1,21 +1,21 @@
-# Báo cáo Đánh giá Chất lượng Trước Phát hành — Prompt Optimizer
+# Pre-Release Quality Assessment — Prompt Optimizer
 
-> **Ngày đánh giá:** 2026-07-07 · **URL:** https://prompt-optimizer-phi-sandy.vercel.app · **Phiên bản:** main (commit mới nhất)
-> **Phương pháp:** Black-box testing với curl, header inspection, edge case probing. **Không** bao gồm load test chuyên sâu, penetration test, hoặc code review nội bộ.
+> **Assessment date:** 2026-07-07 · **URL:** https://prompt-optimizer-phi-sandy.vercel.app · **Version:** main (commit mới nhất)
+> **Method:** Black-box testing với curl, header inspection, edge case probing. **Not** bao gồm load test chuyên sâu, penetration test, hoặc code review nội bộ.
 
 ---
 
-## 1. Tóm tắt Điều hành
+## 1. Executive Summary
 
 | Hạng mục | Đánh giá |
 |---|---|
-| **Functional correctness** | ✅ Đạt — tất cả 17 routes test đều response đúng. Core flows (login/logout/enhance) hoạt động. |
-| **UI/UX polish** | ✅ Tốt — title chuẩn SEO, có a11y attributes, font hệ thống, layout responsive. |
-| **Security baseline** | ✅ Có — CSP, HSTS, X-Frame-Options, rate limiting đều có. |
-| **Performance** | ⚠️ Cần cải thiện — TTFB 0.46–0.96s (cold), 0.5–1.2s total. |
-| **Stability** | ✅ Không crash trong 50+ requests test. |
+| **Functional correctness** | ✅ ✅ Pass — all 17 tested routes respond correctly. Core flows (login/logout/enhance) hoạt động. |
+| **UI/UX polish** | ✅ ✅ Good — SEO title standard, có a11y attributes, font hệ thống, layout responsive. |
+| **Security baseline** | ✅ ✅ Present — CSP, HSTS, X-Frame-Options, rate limiting đều có. |
+| **Performance** | ⚠️ ⚠️ Needs improvement — TTFB 0.46–0.96s (cold), 0.5–1.2s total. |
+| **Stability** | ✅ Not crash trong 50+ requests test. |
 
-**Khuyến nghị:** **GO với điều kiện** — release được nếu fix 2 vấn đề Medium trong vòng 1 tuần.
+**Khuyến nghị:** **🟡 GO with conditions** — release được nếu fix 2 vấn đề Medium trong vòng 1 tuần.
 
 ---
 
@@ -134,20 +134,20 @@ Test thật với input `Viết email chào hàng`:
 
 | # | Vấn đề | Bằng chứng | Impact |
 |---|---|---|---|
-| 6 | **Không có JSON-LD / OpenGraph** | Không thấy schema.org markup | SEO + social preview kém |
+| 6 | **Not có JSON-LD / OpenGraph** | Not thấy schema.org markup | SEO + social preview kém |
 | 7 | **CSP cho phép 'unsafe-inline' / 'unsafe-eval'** | CSP header có 2 unsafe flags | Giảm defense-in-depth chống XSS |
-| 8 | **Thiếu OGP image / Twitter card** | Không thấy trong HTML head | Khi share link lên social → no preview |
+| 8 | **Thiếu OGP image / Twitter card** | Not thấy trong HTML head | Khi share link lên social → no preview |
 | 9 | **Báo cáo Vercel cache MISS cho static** | `x-vercel-cache: MISS` ở home | Mỗi request phải revalidate, không cache tốt |
-| 10 | **Thiếu monitoring / health-check từ bên ngoài** | Chỉ có /api/health nội bộ | Không monitor uptime, không alert khi down |
+| 10 | **Thiếu monitoring / health-check từ bên ngoài** | Chỉ có /api/health nội bộ | Not monitor uptime, không alert khi down |
 
 ### 3.4. P3 — Low priority (nice-to-have)
 
 | # | Vấn đề | Impact |
 |---|---|---|
-| 11 | Không có sitemap.xml cho /pricing, /gallery riêng | SEO long-tail |
-| 12 | Không có "demo" hoặc "tour" cho user mới | Tăng activation friction |
+| 11 | Not có sitemap.xml cho /pricing, /gallery riêng | SEO long-tail |
+| 12 | Not có "demo" hoặc "tour" cho user mới | Tăng activation friction |
 | 13 | 404 page mặc định (chưa custom) | Branding |
-| 14 | Không có cookie consent banner | GDPR (nếu serve EU users) |
+| 14 | Not có cookie consent banner | GDPR (nếu serve EU users) |
 
 ---
 
@@ -190,7 +190,7 @@ Test thật với input `Viết email chào hàng`:
 
 ## 5. Khuyến nghị Phát hành 📋
 
-### 🟡 **GO với điều kiện** (Conditional Release)
+### 🟡 **🟡 GO with conditions** (Conditional Release)
 
 **Phát hành được sau khi fix 1 issue P0 + 2 issue P1:**
 
@@ -276,5 +276,5 @@ Test thật với input `Viết email chào hàng`:
 
 ---
 
-> **Báo cáo được tạo bởi:** Pre-release QA Assistant · **Phương pháp:** Black-box testing · **Scope:** Functional + Security baseline + UI/UX sanity check · **Không bao gồm:** Load test, penetration test, full WCAG audit, performance profiling dưới network chậm
+> **Báo cáo được tạo bởi:** Pre-release QA Assistant · **Method:** Black-box testing · **Scope:** Functional + Security baseline + UI/UX sanity check · **Not bao gồm:** Load test, penetration test, full WCAG audit, performance profiling dưới network chậm
 > **Re-test sau khi fix P0/P1:** Dùng checklist ở mục 6 + regenerate báo cáo
