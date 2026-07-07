@@ -15,6 +15,7 @@ import {
   getUserPlan,
   tryConsumeTokens,
 } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -88,6 +89,11 @@ export async function POST(req: NextRequest) {
   if (body.prompt.length > MAX_INPUT_CHARS) {
     return jsonError(`Prompt too long (max ${MAX_INPUT_CHARS} chars).`);
   }
+
+  // 2.5 Plan-based model gate — free users can only use gemini-flash
+  const gate = await enforceModelGate(body.model);
+  if (gate.response) return gate.response;
+  body.model = gate.model; // use the resolved model for the rest of the request
 
   // 3. Sensitive data warning (non-blocking)
   const sensitive = detectSensitive(body.prompt);

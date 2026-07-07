@@ -4,6 +4,7 @@ import type { TestRequest, TestResponse } from '@/lib/types';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
 import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -54,6 +55,11 @@ export async function POST(req: NextRequest) {
   if (body.prompt.length > MAX_PROMPT_CHARS) {
     return NextResponse.json({ error: 'Prompt too long.' }, { status: 400 });
   }
+
+  // Plan-based model gate
+  const gate = await enforceModelGate(body.model);
+  if (gate.response) return gate.response;
+  body.model = gate.model;
 
   const start = Date.now();
   try {

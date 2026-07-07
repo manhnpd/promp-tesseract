@@ -9,6 +9,7 @@ import {
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
 import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -56,6 +57,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
 
+  // Plan-based model gate
+  const gate = await enforceModelGate(parsed.data.model as never);
+  if (gate.response) return gate.response;
+
   const system = buildRefineSystemPrompt(parsed.data.language);
   const userMsg = buildRefineUserPrompt(parsed.data);
 
@@ -63,7 +68,7 @@ export async function POST(req: NextRequest) {
     const result = await callWithFallback({
       system,
       user: userMsg,
-      preferredModel: (parsed.data.model as never) ?? undefined,
+      preferredModel: gate.model,
     });
     const refined = parseRefineResponse(result.text);
 

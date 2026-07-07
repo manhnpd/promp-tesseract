@@ -98,6 +98,34 @@ export function isUnlimited(plan: Plan): boolean {
 }
 
 /* ====================================================================== */
+/*  Plan-based feature gating (which models each plan can use)             */
+/* ====================================================================== */
+
+import type { AIModel } from '@/lib/types';
+
+export const ALL_MODELS: AIModel[] = ['claude-haiku', 'gpt-4o-mini', 'gemini-flash'];
+
+const PLAN_MODEL_ACCESS: Record<Plan, AIModel[]> = {
+  free: ['gemini-flash'],
+  pro: ['claude-haiku', 'gpt-4o-mini', 'gemini-flash'],
+  team: ['claude-haiku', 'gpt-4o-mini', 'gemini-flash'],
+};
+
+export function modelsForPlan(plan: Plan): AIModel[] {
+  return PLAN_MODEL_ACCESS[plan];
+}
+
+export function isModelAllowed(plan: Plan, model: AIModel): boolean {
+  return PLAN_MODEL_ACCESS[plan].includes(model);
+}
+
+export const MODEL_LABELS: Record<AIModel, string> = {
+  'claude-haiku': 'Claude Haiku 4.5',
+  'gpt-4o-mini': 'GPT-4o mini',
+  'gemini-flash': 'Gemini 2.5 Flash',
+};
+
+/* ====================================================================== */
 /*  Stripe plumbing (no-op when STRIPE_SECRET_KEY missing)                */
 /* ====================================================================== */
 

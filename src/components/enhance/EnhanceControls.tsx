@@ -1,7 +1,7 @@
 'use client';
 
 import { Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   AIModel,
   EnhanceRequest,
@@ -27,10 +27,10 @@ const FRAMEWORKS: Array<{ value: Framework; label: string }> = [
   { value: 'ape', label: 'APE' },
 ];
 
-const MODELS: Array<{ value: AIModel; label: string }> = [
-  { value: 'claude-haiku', label: 'Claude Haiku 4.5 (nhanh, rẻ)' },
-  { value: 'gpt-4o-mini', label: 'GPT-4o mini' },
-  { value: 'gemini-flash', label: 'Gemini 2.5 Flash' },
+const MODELS: Array<{ value: AIModel; label: string; pro: boolean }> = [
+  { value: 'gemini-flash', label: 'Gemini 2.5 Flash (Free)', pro: false },
+  { value: 'claude-haiku', label: 'Claude Haiku 4.5', pro: true },
+  { value: 'gpt-4o-mini', label: 'GPT-4o mini', pro: true },
 ];
 
 const GRANULARITIES: Array<{ value: Granularity; label: string; desc: string }> = [
@@ -67,7 +67,7 @@ const PERSONAS: Array<{ value: Persona; label: string }> = [
 
 export function EnhanceControls({ onChange, value, disabled }: Props) {
   const [framework, setFramework] = useState<Framework>(value.framework ?? 'auto');
-  const [model, setModel] = useState<AIModel>(value.model ?? 'claude-haiku');
+  const [model, setModel] = useState<AIModel>(value.model ?? 'gemini-flash');
   const [granularity, setGranularity] = useState<Granularity>(
     value.granularity ?? 'moderate',
   );
@@ -76,6 +76,36 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
     value.outputFormat ?? 'markdown',
   );
   const [persona, setPersona] = useState<Persona>(value.persona ?? 'general');
+  const [modelAccess, setModelAccess] = useState<AIModel[]>([
+    'claude-haiku',
+    'gpt-4o-mini',
+    'gemini-flash',
+  ]);
+
+  // Fetch the user's plan to know which models are accessible
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((body: { user?: { features?: { modelAccess?: AIModel[] } } }) => {
+        if (cancelled) return;
+        const access = body?.user?.features?.modelAccess;
+        if (access && Array.isArray(access) && access.length > 0) {
+          setModelAccess(access);
+          // If currently-selected model is not in access list, fall back
+          // to the first allowed model
+          setModel((current) =>
+            access.includes(current) ? current : access[0]!,
+          );
+        }
+      })
+      .catch(() => {
+        /* anonymous → keep all visible (server enforces on anon) */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const update = (patch: Partial<EnhanceRequest>) => onChange(patch);
 
@@ -109,16 +139,30 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
           value={model}
           onChange={(e) => {
             const v = e.target.value as AIModel;
+            const allowed = modelAccess.includes(v);
+            if (!allowed) {
+              // Browser-side guard (server still enforces). Show a
+              // friendly hint by selecting the first allowed model.
+              const fallback = modelAccess[0] ?? 'gemini-flash';
+              setModel(fallback);
+              update({ model: fallback });
+              return;
+            }
             setModel(v);
             update({ model: v });
           }}
           disabled={disabled}
         >
-          {MODELS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
+          {MODELS.map((m) => {
+            const allowed = modelAccess.includes(m.value);
+            return (
+              <option key={m.value} value={m.value} disabled={!allowed}>
+                {m.pro && !allowed ? '🔒 ' : ''}
+                {m.label}
+                {m.pro ? ' (Pro)' : ''}
+              </option>
+            );
+          })}
         </Select>
       </Field>
 

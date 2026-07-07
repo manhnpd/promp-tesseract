@@ -5,6 +5,7 @@ import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { estimateTokens } from '@/lib/utils';
 import { dataGetUser } from '@/lib/data';
 import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -60,6 +61,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'too_long' }, { status: 400 });
   }
 
+  // Plan-based model gate
+  const gate = await enforceModelGate(undefined);
+  if (gate.response) return gate.response;
+
   const lang = body.language ?? 'vi';
   const system = buildImageSystemPrompt(lang);
   const userMsg = `User prompt:\n---\n${body.prompt}\n---\nReturn the JSON.`;
@@ -68,7 +73,7 @@ export async function POST(req: NextRequest) {
     const result = await callWithFallback({
       system,
       user: userMsg,
-      preferredModel: undefined,
+      preferredModel: gate.model,
     });
 
     let text = result.text.trim();

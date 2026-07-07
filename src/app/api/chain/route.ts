@@ -4,6 +4,7 @@ import { buildChainSystemPrompt } from '@/lib/prompts/chain-system';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
 import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -46,12 +47,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'prompt_required' }, { status: 400 });
   }
 
+  // Plan-based model gate (chain endpoint doesn't accept a model param —
+  // we use the gate anyway to enforce tier on the result)
+  const gate = await enforceModelGate(undefined);
+  if (gate.response) return gate.response;
+
   const lang = body.language ?? 'vi';
   const system = buildChainSystemPrompt(lang);
   const userMsg = `Prompt to decompose:\n---\n${body.prompt}\n---\nReturn the JSON.`;
 
   try {
-    const result = await callWithFallback({ system, user: userMsg, preferredModel: undefined });
+    const result = await callWithFallback({ system, user: userMsg, preferredModel: gate.model });
     let text = result.text.trim();
     if (text.startsWith('```')) {
       text = text.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();

@@ -9,6 +9,7 @@ import {
 import { dataGetUser, dataSavePrompt } from '@/lib/data';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -77,6 +78,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
 
+  // Plan-based model gate (batch uses one model for all items)
+  const gate = await enforceModelGate(undefined);
+  if (gate.response) return gate.response;
+
   const results: BatchResult[] = [];
   let totalTokens = 0;
 
@@ -88,7 +93,7 @@ export async function POST(req: NextRequest) {
       const out = await callWithFallback({
         system,
         user: userMsg,
-        preferredModel: undefined,
+        preferredModel: gate.model,
       });
       const parsedEnhanced = parseEnhanceResponse(out.text);
       totalTokens += out.inputTokens + out.outputTokens;

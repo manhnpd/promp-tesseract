@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dataGetUser } from '@/lib/data';
-import { getUserAccount } from '@/lib/subscriptions';
+import { getUserAccount, modelsForPlan } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -29,6 +29,9 @@ export async function GET() {
         unlimited,
         exceeded: !unlimited && account.tokens_used >= account.tokens_quota,
         resetAt: account.tokens_reset_at,
+      },
+      features: {
+        modelAccess: modelsForPlan(account.plan),
       },
       subscription: {
         status: account.subscription_status,
