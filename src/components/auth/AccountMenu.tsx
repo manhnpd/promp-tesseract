@@ -229,14 +229,26 @@ export function AccountMenu() {
             ) : null}
           </div>
 
-          {/* Logout */}
-          <div className="mt-1 border-t border-border/40 pt-1">
+          {/* Logout — solid background so it doesn't blend with the
+              translucent panel tint. Slight red ring for definition. */}
+          <div className="mt-1.5 border-t border-border/40 pt-1.5">
             <button
               onClick={logout}
-              className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4"
+              className="group relative flex w-full items-center gap-2.5 overflow-hidden rounded-lg bg-destructive/15 px-3 py-2 text-sm font-semibold text-destructive ring-1 ring-inset ring-destructive/30 transition-all duration-200 hover:bg-destructive/25 hover:pl-4 hover:ring-destructive/50 active:scale-[0.98] motion-reduce:active:scale-100"
             >
-              <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
-              Đăng xuất
+              {/* Animated red shimmer on hover */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent transition-transform duration-500 group-hover:translate-x-full"
+              />
+              <span className="relative grid h-6 w-6 place-items-center rounded-md bg-destructive/20 transition-transform duration-200 group-hover:scale-110">
+                <LogOut className="h-3.5 w-3.5" />
+              </span>
+              <span className="relative flex-1 text-left">Đăng xuất</span>
+              <span
+                aria-hidden="true"
+                className="relative h-1.5 w-1.5 rounded-full bg-destructive opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none"
+              />
             </button>
           </div>
         </div>
