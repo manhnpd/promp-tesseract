@@ -171,6 +171,11 @@ export function AccountMenu() {
             style={{
               WebkitBackdropFilter: 'blur(40px) saturate(180%)',
               backdropFilter: 'blur(40px) saturate(180%)',
+              /* clip-path contains the backdrop-filter blur + shadow
+                 to the panel's rounded rectangle so the visual effect
+                 doesn't bleed past the border. Doesn't trap stacking
+                 context (unlike overflow: hidden). */
+              clipPath: 'inset(0 round 0.75rem)',
             }}
           >
           {/* Header — iOS-style liquid glass (shimmer + parallax + depth avatar) */}
