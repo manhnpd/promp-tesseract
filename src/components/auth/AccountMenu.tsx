@@ -149,7 +149,7 @@ export function AccountMenu() {
               behind the panel (not the whole page). Positioned at the
               same origin + size as the panel, with a heavy
               backdrop-filter so the glass has something colorful to
-              refract. */}
+              refract. clip-path contains the blur region. */}
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
@@ -157,12 +157,13 @@ export function AccountMenu() {
             style={{
               WebkitBackdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
               backdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
+              clipPath: 'inset(0 round 0.75rem)',
             }}
           />
           <div
             role="menu"
             className={cn(
-              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)_inset] backdrop-saturate-150 dark:border-white/10 dark:bg-popover/15',
+              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/15',
               // Floating liquid-glass container effects (see globals.css):
               // gentle bob + entrance, pulsing glow halo + specular edges,
               // and a rotating conic-gradient border ring.
@@ -171,10 +172,10 @@ export function AccountMenu() {
             style={{
               WebkitBackdropFilter: 'blur(40px) saturate(180%)',
               backdropFilter: 'blur(40px) saturate(180%)',
-              /* clip-path contains the backdrop-filter blur + shadow
-                 to the panel's rounded rectangle so the visual effect
-                 doesn't bleed past the border. Doesn't trap stacking
-                 context (unlike overflow: hidden). */
+              /* clip-path contains the backdrop-filter blur to the
+                 panel's rounded rectangle. filter: drop-shadow (used
+                 in panel-glow animation) is also clipped by clip-path,
+                 unlike box-shadow. */
               clipPath: 'inset(0 round 0.75rem)',
             }}
           >
