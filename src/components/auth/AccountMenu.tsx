@@ -93,6 +93,12 @@ export function AccountMenu() {
   }
 
   const showProBadge = user.plan === 'pro' || user.plan === 'team';
+  const showAdmin = !!user.isAdmin;
+  const showProLink = !showProBadge;
+  // Stagger indices — cascade in from top of panel to bottom.
+  const settingsIndex = showAdmin ? 3 : 2;
+  const proIndex = showAdmin ? 4 : 3;
+  const logoutIndex = settingsIndex + (showProLink ? 1 : 0);
 
   return (
     <div ref={ref} className="relative">
@@ -139,21 +145,28 @@ export function AccountMenu() {
 
       {open ? (
         <>
-          {/* Backdrop scrim — iOS-style sheet presentation. Blurs and
-              dims the rest of the page so the popover reads as the
-              focused surface. Sits behind the panel. */}
+          {/* Backdrop scrim — iOS-style sheet presentation. Heavier
+              bg tint so the glass panel has something colorful to
+              refract; blur dims the rest of the page. Sits behind the
+              panel. */}
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-2xl animate-fade-in motion-reduce:animate-none"
+            className="fixed inset-0 z-40 bg-gradient-to-br from-primary/25 via-pink-500/15 to-amber-400/20 backdrop-blur-2xl animate-fade-in motion-reduce:animate-none dark:from-primary/30 dark:via-pink-500/20 dark:to-amber-400/25"
             style={{
-              WebkitBackdropFilter: 'blur(24px) saturate(140%)',
-              backdropFilter: 'blur(24px) saturate(140%)',
+              WebkitBackdropFilter: 'blur(28px) saturate(160%)',
+              backdropFilter: 'blur(28px) saturate(160%)',
             }}
           />
           <div
             role="menu"
-            className="account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border-2 border-white/40 bg-card/95 p-1.5 shadow-2xl ring-1 ring-black/10 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/95 dark:ring-white/20"
+            className={cn(
+              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/25 bg-card/40 p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)_inset] backdrop-saturate-150 dark:border-white/15 dark:bg-popover/40',
+              // Floating liquid-glass container effects (see globals.css):
+              // gentle bob + entrance, pulsing glow halo + specular edges,
+              // and a rotating conic-gradient border ring.
+              'panel-liquid-float panel-glow panel-liquid-border',
+            )}
             style={{
               WebkitBackdropFilter: 'blur(40px) saturate(180%)',
               backdropFilter: 'blur(40px) saturate(180%)',
@@ -191,22 +204,35 @@ export function AccountMenu() {
 
           {/* Items */}
           <div className="mt-1.5 space-y-0.5">
-            <Item href="/dashboard" icon={LayoutDashboard}>Dashboard</Item>
-            <Item href="/batch" icon={ListChecks}>Batch Enhance</Item>
-            {user.isAdmin ? (
-              <Item href="/admin" icon={Shield} highlight>
+            <Item href="/dashboard" icon={LayoutDashboard} i={0} iconRotate={-6}>
+              Dashboard
+            </Item>
+            <Item href="/batch" icon={ListChecks} i={1} iconRotate={8}>
+              Batch Enhance
+            </Item>
+            {showAdmin ? (
+              <Item href="/admin" icon={Shield} highlight i={2} iconRotate={-10}>
                 <span className="font-medium">Admin Panel</span>
                 <Shield className="ml-auto h-3 w-3 text-rose-500" />
               </Item>
             ) : null}
-            <Item href="/settings" icon={SettingsIcon}>Cài đặt</Item>
-            {!showProBadge ? (
+            <Item href="/settings" icon={SettingsIcon} i={settingsIndex} iconRotate={6}>
+              Cài đặt
+            </Item>
+            {showProLink ? (
               <Link
                 href="/pricing"
-                className="group/pro group relative flex items-center gap-2 overflow-hidden rounded-md bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 transition-all duration-200 hover:from-amber-500/20 hover:via-amber-400/20 hover:to-amber-500/20 hover:shadow-sm dark:text-amber-300"
+                role="menuitem"
+                style={{ '--i': proIndex } as React.CSSProperties}
+                className={cn(
+                  'menu-item menu-item-pro menu-item-enter group/pro group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300',
+                )}
               >
                 <span className="absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b from-amber-400 to-amber-600 transition-all duration-200 group-hover:w-1" />
-                <Crown className="h-4 w-4 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
+                <Crown
+                  style={{ '--icon-rotate': '12deg' } as React.CSSProperties}
+                  className="menu-item-icon h-4 w-4"
+                />
                 <span>Nâng cấp Pro</span>
                 <Sparkles className="ml-auto h-3 w-3 text-amber-500 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
               </Link>
@@ -217,9 +243,15 @@ export function AccountMenu() {
           <div className="mt-1 border-t border-border/40 pt-1">
             <button
               onClick={logout}
-              className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4"
+              style={{ '--i': logoutIndex } as React.CSSProperties}
+              className={cn(
+                'menu-item menu-item-enter menu-item-logout group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4',
+              )}
             >
-              <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+              <LogOut
+                style={{ '--icon-rotate': '-10deg' } as React.CSSProperties}
+                className="menu-item-icon h-4 w-4"
+              />
               Đăng xuất
             </button>
           </div>
@@ -235,18 +267,28 @@ function Item({
   icon: Icon,
   children,
   highlight,
+  i = 0,
+  iconRotate = -6,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
   highlight?: boolean;
+  i?: number;
+  iconRotate?: number;
 }) {
   return (
     <Link
       href={href}
       role="menuitem"
+      style={
+        {
+          '--i': i,
+          '--icon-rotate': `${iconRotate}deg`,
+        } as React.CSSProperties
+      }
       className={cn(
-        'group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm transition-all duration-150',
+        'menu-item menu-shimmer menu-item-enter group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm transition-all duration-150',
         'hover:bg-secondary hover:pl-4',
         highlight && 'text-rose-700 dark:text-rose-300',
       )}
@@ -261,8 +303,8 @@ function Item({
       />
       <Icon
         className={cn(
-          'h-4 w-4 text-muted-foreground transition-all duration-200',
-          'group-hover:text-foreground group-hover:scale-110',
+          'menu-item-icon h-4 w-4 text-muted-foreground',
+          'group-hover:text-foreground',
           highlight && 'group-hover:text-rose-500',
         )}
       />

@@ -373,6 +373,122 @@ body {
 }
 
 /* =========================================================================
+   Floating Liquid Glass — AccountMenu popover CONTAINER.
+   Apple iOS-style: gentle vertical bob, rotating conic-gradient border ring,
+   pulsing glow halo, and pronounced specular top/side edges.
+   Motion is compositor-friendly (transform / opacity) — the only exception
+   is the cheap thin-ring conic angle repaint — and every animation is
+   disabled under prefers-reduced-motion.
+   ========================================================================= */
+
+/* Registered angle so the conic-gradient border can rotate. Browsers without
+   @property support simply render a static (non-rotating) ring. */
+@property --panel-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes panel-appear {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* (1) Very subtle vertical bob — a hovering liquid drop. */
+@keyframes panel-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* (3) Wide glow halo breathes between 0.4 and 0.8 opacity. */
+@keyframes panel-glow-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 0.8; }
+}
+
+/* (2) Slowly rotate the conic-gradient border ring. */
+@keyframes panel-border-spin {
+  to { --panel-angle: 360deg; }
+}
+
+@layer utilities {
+  /* (1) Floating bob. The one-shot entrance and the infinite bob are composed
+     in a single `animation` declaration so they never fight over the shared
+     `transform` channel; `both` fill holds the entrance's end state until the
+     delayed float takes over. Replaces the old animate-scale-in entrance. */
+  .panel-liquid-float {
+    animation:
+      panel-appear 0.22s cubic-bezier(0.16, 1, 0.3, 1) both,
+      panel-float 5.5s ease-in-out 0.24s infinite;
+    will-change: transform, opacity;
+  }
+
+  /* (3 + 4) Static base shadow + tight primary glow + specular edges live on
+     the element; the wide, pulsing halo lives on ::before and animates only
+     its opacity. Top edge is 0.6 (more pronounced than the generic .glass
+     0.4) with subtle left/right edge highlights. */
+  .panel-glow {
+    box-shadow:
+      0 10px 30px -8px rgba(0, 0, 0, 0.35),
+      0 0 18px -2px hsl(var(--primary) / 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      inset 1px 0 0 rgba(255, 255, 255, 0.18),
+      inset -1px 0 0 rgba(255, 255, 255, 0.18);
+  }
+  .panel-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 48px 10px hsl(var(--primary) / 0.45);
+    opacity: 0.6;
+    z-index: -1;
+    pointer-events: none;
+    animation: panel-glow-pulse 4.5s ease-in-out infinite;
+    will-change: opacity;
+  }
+
+  /* (2) Rotating conic-gradient border ring. Drawn on ::after and clipped to a
+     1.5px ring with mask-exclude (the mask equivalent of the background-clip:
+     padding-box trick) so the panel's backdrop blur stays untouched in the
+     content area. */
+  .panel-liquid-border::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--panel-angle),
+      hsl(var(--primary) / 0.7),
+      rgba(236, 72, 153, 0.8),
+      rgba(255, 255, 255, 0.85),
+      rgba(245, 158, 11, 0.8),
+      hsl(var(--primary) / 0.7)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 0;
+    animation: panel-border-spin 8s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel-liquid-float,
+    .panel-glow::before,
+    .panel-liquid-border::after {
+      animation: none !important;
+    }
+  }
+}
+
+/* =========================================================================
    AccountMenu header — iOS-style liquid glass treatment
    -------------------------------------------------------------------------
    Target panel:  .account-menu-panel      — root of popover, hover trigger
@@ -537,5 +653,185 @@ body {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+  }
+}
+
+/* =========================================================================
+   AccountMenu menu ITEMS — liquid-glass micro-interactions.
+   Each row gets a tiny personality: a shimmer sweep, icon micro-rotation
+   with a floating drop-shadow, an active-press bounce, a stagger entrance,
+   a slowly drifting gradient for the Pro CTA, and a pulsing red glow for
+   the Logout button. All animations target compositor-only properties
+   (transform / opacity / filter / background-position) and every one of
+   them is disabled under prefers-reduced-motion.
+   -------------------------------------------------------------------------
+   Usage on a menu item Link / button:
+     className="menu-item menu-shimmer menu-item-enter"
+     style={{ '--i': 0, '--icon-rotate': '-6deg' }}
+   ========================================================================= */
+
+@layer utilities {
+  /* (a) Stagger entrance — items cascade in when the panel opens.
+         Each item sets --i inline; delay scales with index. */
+  @keyframes menu-item-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .menu-item-enter {
+    animation: menu-item-enter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+    will-change: transform, opacity;
+  }
+
+  /* (b) Active bounce — press feedback with overshoot. Runs once on tap. */
+  @keyframes menu-item-press {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(0.96); }
+    100% { transform: scale(1); }
+  }
+
+  .menu-item {
+    will-change: transform, filter;
+  }
+
+  .menu-item:active {
+    animation: menu-item-press 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* (c) Liquid shimmer sweep — a soft white highlight slides across on
+         hover. The pseudo uses transform (compositor) + opacity only;
+         `isolation: isolate` keeps `mix-blend-mode` contained inside the
+         row so it never leaks onto the page backdrop. */
+  @keyframes menu-shimmer-sweep {
+    0%   { opacity: 0; transform: translateX(100%); }
+    20%  { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-100%); }
+  }
+
+  .menu-shimmer {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .menu-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.45) 50%,
+      transparent 70%
+    );
+    transform: translateX(100%);
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+    z-index: 1;
+  }
+
+  .menu-shimmer:hover::after {
+    animation: menu-shimmer-sweep 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .dark .menu-shimmer::after {
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.18) 50%,
+      transparent 70%
+    );
+  }
+
+  /* (d) Icon micro-rotation + floating drop-shadow on hover. Per-item
+         personality comes from --icon-rotate set inline on each row. */
+  .menu-item-icon {
+    transition:
+      transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 280ms ease;
+    transform-origin: center;
+    will-change: transform, filter;
+  }
+
+  .group:hover .menu-item-icon {
+    transform: scale(1.1) rotate(var(--icon-rotate, -6deg));
+    filter: drop-shadow(0 2px 4px hsl(var(--primary) / 0.3));
+  }
+
+  /* (e) Upgrade Pro CTA — animated liquid gradient. A wider gradient than
+         the static amber tint slowly drifts across the row, like light
+         moving on a curved glass surface. 8s ease-in-out loop. */
+  @keyframes menu-item-pro-flow {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+  }
+
+  .menu-item-pro {
+    background: linear-gradient(
+      110deg,
+      rgba(245, 158, 11, 0.10) 0%,
+      rgba(245, 158, 11, 0.20) 25%,
+      rgba(251, 191, 36, 0.28) 50%,
+      rgba(245, 158, 11, 0.20) 75%,
+      rgba(245, 158, 11, 0.10) 100%
+    );
+    background-size: 250% 100%;
+    animation: menu-item-pro-flow 8s ease-in-out infinite;
+  }
+
+  .menu-item-pro:hover {
+    background: linear-gradient(
+      110deg,
+      rgba(245, 158, 11, 0.18) 0%,
+      rgba(245, 158, 11, 0.30) 25%,
+      rgba(251, 191, 36, 0.42) 50%,
+      rgba(245, 158, 11, 0.30) 75%,
+      rgba(245, 158, 11, 0.18) 100%
+    );
+    background-size: 250% 100%;
+    animation: menu-item-pro-flow 8s ease-in-out infinite;
+  }
+
+  /* (f) Logout — pulsing red glow. filter: drop-shadow is compositor-friendly
+         and inherits the existing destructive text color cleanly. */
+  @keyframes menu-item-logout-glow {
+    0%, 100% { filter: drop-shadow(0 0 0 rgba(220, 38, 38, 0)); }
+    50%      { filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55)); }
+  }
+
+  .menu-item-logout:hover {
+    animation: menu-item-logout-glow 1.6s ease-in-out infinite;
+  }
+
+  /* (g) Reduced-motion fallback — kill every keyframe + transform. */
+  @media (prefers-reduced-motion: reduce) {
+    .menu-item-enter,
+    .menu-item-pro,
+    .menu-item-logout:hover {
+      animation: none !important;
+    }
+
+    .menu-item:active {
+      animation: none;
+    }
+
+    .menu-shimmer:hover::after {
+      animation: none;
+      opacity: 0;
+      transform: translateX(0);
+    }
+
+    .group:hover .menu-item-icon {
+      transform: none;
+      filter: none;
+    }
   }
 }
