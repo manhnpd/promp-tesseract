@@ -57,7 +57,7 @@ export function Features() {
           {FEATURES.map(({ icon: Icon, title, desc }) => (
             <div
               key={title}
-              className="group rounded-2xl border border-border bg-card/50 p-6 transition hover:border-primary/40 hover:shadow-lg"
+              className="glass glass-tint-soft group rounded-2xl p-6 transition hover:border-primary/40 hover:shadow-lg"
             >
               <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition">
                 <Icon className="h-5 w-5" />

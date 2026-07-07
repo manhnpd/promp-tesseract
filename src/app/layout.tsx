@@ -52,6 +52,13 @@ export default function RootLayout({
         <meta name="theme-color" content="#7c3aed" />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
+        {/* Ambient gradient backdrop — fixed behind all content so glass
+            surfaces have something colorful to refract. Decorative only. */}
+        <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden">
+          <div className="glass-blob glass-blob-purple" />
+          <div className="glass-blob glass-blob-amber" />
+          <div className="glass-blob glass-blob-pink" />
+        </div>
         <ToastProvider>
           <ServiceWorkerRegistrar />
           <QuotaExhaustedBanner />

@@ -110,7 +110,7 @@ export function TokenUsageBadge() {
         type="button"
         onClick={() => router.push('/pricing')}
         className={cn(
-          'group flex items-center gap-1.5 rounded-full border border-border bg-card/40 px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground',
+          'group flex items-center gap-1.5 rounded-full border border-border bg-card/40 px-2.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground',
         )}
         title="Bạn đang dùng gói Team — token không giới hạn"
       >
@@ -131,7 +131,7 @@ export function TokenUsageBadge() {
         type="button"
         onClick={() => router.push('/pricing')}
         className={cn(
-          'flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition hover:opacity-90',
+          'flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium backdrop-blur-md transition hover:opacity-90',
           colors.pill,
           colors.text,
         )}
@@ -152,7 +152,7 @@ export function TokenUsageBadge() {
         <button
           type="button"
           onClick={() => router.push('/pricing')}
-          className="flex items-center gap-0.5 rounded-full bg-amber-500/15 px-2 py-1 text-[11px] font-semibold uppercase text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+          className="flex items-center gap-0.5 rounded-full bg-amber-500/15 px-2 py-1 text-[11px] font-semibold uppercase text-amber-700 backdrop-blur-md transition hover:bg-amber-500/25 dark:text-amber-300"
           title="Nâng cấp Pro để có nhiều token hơn"
         >
           Upgrade

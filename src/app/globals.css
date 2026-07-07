@@ -24,6 +24,18 @@
     --input: 240 5.9% 90%;
     --ring: 262 83% 58%;
     --radius: 0.75rem;
+
+    /* Liquid Glass tokens (Apple-style frosted glass) */
+    --glass-blur: 20px;
+    --glass-saturate: 180%;
+    --glass-tint: rgba(255, 255, 255, 0.6);
+    --glass-tint-dark: rgba(20, 20, 25, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.4);
+    --glass-border-dark: rgba(255, 255, 255, 0.08);
+    --glass-highlight: rgba(255, 255, 255, 0.4);
+    --glass-highlight-dark: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+    --glass-shadow-dark: 0 8px 32px rgba(0, 0, 0, 0.3);
   }
 
   .dark {
@@ -88,4 +100,174 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* =========================================================================
+   Apple Liquid Glass — frosted-glass utility classes
+   -------------------------------------------------------------------------
+   Usage:
+     <div class="glass rounded-2xl p-6">...</div>
+   For lighter weight blur:
+     <div class="glass glass-sm rounded-xl p-4">...</div>
+   Specular top-edge highlight is applied as a ::before so the inner
+   highlight always sits on top of content (position: relative required).
+   ========================================================================= */
+
+@layer components {
+  .glass {
+    position: relative;
+    background-color: var(--glass-tint);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+    overflow: hidden; /* clip the specular ::before so it hugs the edges */
+    isolation: isolate;
+  }
+
+  .dark .glass {
+    background-color: var(--glass-tint-dark);
+    border-color: var(--glass-border-dark);
+    box-shadow: var(--glass-shadow-dark), inset 0 1px 0 var(--glass-highlight-dark);
+  }
+
+  /* Subtle top-edge specular highlight — "light source" feel.
+     pointer-events: none so it never blocks clicks. */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(255, 255, 255, 0.3) 20%,
+      rgba(255, 255, 255, 0.55) 50%,
+      rgba(255, 255, 255, 0.3) 80%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .glass {
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    }
+  }
+
+  /* Blur-size variants */
+  .glass-sm {
+    --glass-blur: 12px;
+  }
+  .glass-md {
+    --glass-blur: 20px;
+  }
+  .glass-lg {
+    --glass-blur: 32px;
+  }
+  .glass-xl {
+    --glass-blur: 48px;
+  }
+
+  /* Tint variants — keep the same blur, just change the fill. */
+  .glass-tint-strong {
+    --glass-tint: rgba(255, 255, 255, 0.72);
+  }
+  .dark .glass-tint-strong {
+    --glass-tint-dark: rgba(20, 20, 25, 0.72);
+  }
+
+  .glass-tint-soft {
+    --glass-tint: rgba(255, 255, 255, 0.45);
+  }
+  .dark .glass-tint-soft {
+    --glass-tint-dark: rgba(20, 20, 25, 0.4);
+  }
+}
+
+@layer utilities {
+  /* Subtle very-long-period shimmer — animates only background-position
+     (compositor-friendly, never animates backdrop-filter). */
+  .glass-shimmer {
+    background-size: 200% 200%;
+    animation: gradient 14s ease infinite;
+  }
+
+  /* Frosted-bottom bar — sits at the bottom of the viewport over content. */
+  .glass-frost-bar {
+    position: relative;
+    background-color: var(--glass-tint);
+    border-top: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 -10px 30px -16px rgba(0, 0, 0, 0.18);
+  }
+  .dark .glass-frost-bar {
+    background-color: var(--glass-tint-dark);
+    border-top-color: var(--glass-border-dark);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight-dark),
+      0 -12px 36px -16px rgba(0, 0, 0, 0.6);
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .glass-frost-bar {
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass,
+    .glass-shimmer,
+    .glass-frost-bar {
+      animation: none !important;
+    }
+  }
+}
+
+/* =========================================================================
+   Ambient gradient blobs — fixed, decorative, behind all content so glass
+   surfaces have something colorful to refract.
+   ========================================================================= */
+.glass-blob {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(96px);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+.glass-blob-purple {
+  top: -10vh;
+  left: -10vw;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle at center, rgba(124, 58, 237, 0.45) 0%, transparent 70%);
+}
+
+.glass-blob-pink {
+  bottom: -15vh;
+  right: -10vw;
+  width: 65vw;
+  height: 65vw;
+  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.4) 0%, transparent 70%);
+}
+
+.glass-blob-amber {
+  top: 30vh;
+  left: 35vw;
+  width: 55vw;
+  height: 55vw;
+  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.22) 0%, transparent 70%);
+}
+
+.dark .glass-blob-purple {
+  background: radial-gradient(circle at center, rgba(124, 58, 237, 0.35) 0%, transparent 70%);
+}
+.dark .glass-blob-pink {
+  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.3) 0%, transparent 70%);
+}
+.dark .glass-blob-amber {
+  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.18) 0%, transparent 70%);
 }

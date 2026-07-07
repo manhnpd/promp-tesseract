@@ -15,7 +15,7 @@ export function HowItWorks() {
         </div>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {STEPS.map(({ n, title, desc }) => (
-            <div key={n} className="relative rounded-2xl border border-border bg-card p-6">
+            <div key={n} className="glass glass-tint-soft relative rounded-2xl p-6">
               <span className="text-5xl font-bold text-primary/20">{n}</span>
               <h3 className="mt-3 font-semibold">{title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{desc}</p>

@@ -50,7 +50,7 @@ export function EnhanceResult({ result }: Props) {
 
   return (
     <div className="space-y-4 animate-fade-in">
-      <Card>
+      <Card className="glass glass-tint-strong relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-amber-500" />
@@ -70,16 +70,20 @@ export function EnhanceResult({ result }: Props) {
             </Button>
           </div>
         </div>
-        <div className="p-4 sm:p-6">
-          <pre className="whitespace-pre-wrap break-words rounded-lg bg-secondary/50 p-4 text-sm leading-relaxed">
-            {currentEnhanced}
-          </pre>
+        <div className="relative">
+          {/* Frosted top bar above the long prompt — keeps it readable */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-white/60 to-transparent dark:from-black/40" aria-hidden="true" />
+          <div className="p-4 sm:p-6">
+            <pre className="whitespace-pre-wrap break-words rounded-lg border border-border/40 bg-secondary/40 p-4 text-sm leading-relaxed backdrop-blur-sm">
+              {currentEnhanced}
+            </pre>
+          </div>
         </div>
       </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 sm:px-6">
+        <Card className="glass">
+          <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3 sm:px-6">
             <Gauge className="h-4 w-4 text-sky-500" />
             <h3 className="font-semibold">Chất lượng prompt</h3>
           </div>
@@ -88,8 +92,8 @@ export function EnhanceResult({ result }: Props) {
           </div>
         </Card>
 
-        <Card>
-          <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 sm:px-6">
+        <Card className="glass">
+          <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3 sm:px-6">
             <Flame className="h-4 w-4 text-rose-500" />
             <h3 className="font-semibold">So sánh thay đổi</h3>
           </div>
@@ -109,8 +113,8 @@ export function EnhanceResult({ result }: Props) {
         </Card>
       </div>
 
-      <Card>
-        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 sm:px-6">
+      <Card className="glass">
+        <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3 sm:px-6">
           <Lightbulb className="h-4 w-4 text-amber-500" />
           <h3 className="font-semibold">Vì sao có thay đổi này?</h3>
         </div>
@@ -119,8 +123,8 @@ export function EnhanceResult({ result }: Props) {
         </div>
       </Card>
 
-      <Card>
-        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 sm:px-6">
+      <Card className="glass">
+        <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3 sm:px-6">
           <Flame className="h-4 w-4 text-emerald-500" />
           <h3 className="font-semibold">Thử nghiệm</h3>
         </div>

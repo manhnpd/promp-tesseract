@@ -86,17 +86,17 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
   }[toast.kind];
 
   const styles = {
-    success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    error: 'border-destructive/40 bg-destructive/10 text-destructive',
-    info: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-    warning: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    success: 'text-emerald-700 dark:text-emerald-300',
+    error: 'text-destructive',
+    info: 'text-sky-700 dark:text-sky-300',
+    warning: 'text-amber-700 dark:text-amber-300',
   }[toast.kind];
 
   return (
     <div
       role="alert"
       className={cn(
-        'pointer-events-auto flex items-start gap-3 rounded-lg border bg-card px-4 py-3 shadow-lg animate-fade-in',
+        'glass pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 shadow-xl animate-fade-in',
         styles,
       )}
     >

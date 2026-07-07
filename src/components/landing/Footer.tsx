@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export function Footer() {
   return (
-    <footer className="border-t border-border/40">
+    <footer className="glass-frost-bar border-t">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row">
         <div>© {new Date().getFullYear()} Prompt Optimizer · Làm với ☕ và AI</div>
         <div className="flex gap-4">

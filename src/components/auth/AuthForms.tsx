@@ -118,7 +118,7 @@ export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
   const hasError = (field: keyof FieldError | 'name') => !!errors[field];
 
   return (
-    <Card className="w-full animate-fade-up p-8 motion-reduce:animate-none">
+    <Card className="glass glass-tint-soft w-full animate-fade-up p-8 motion-reduce:animate-none">
       {/* Header */}
       <div className="mb-6 text-center">
         <h1 className="text-balance text-2xl font-bold tracking-tight">
@@ -135,7 +135,7 @@ export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
       <div
         role="tablist"
         aria-label="Chọn chế độ đăng nhập"
-        className="mb-6 grid grid-cols-2 rounded-xl bg-secondary p-1"
+        className="glass glass-sm mb-6 grid grid-cols-2 rounded-xl ring-1 ring-inset ring-white/30 dark:ring-white/10"
       >
         <TabButton active={isLogin} onClick={() => setMode('login')} href="/login">
           Đăng nhập
@@ -432,7 +432,7 @@ function OAuthButton({
   return (
     <a
       href={`/api/auth/oauth/${provider}`}
-      className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] touch-manipulation motion-reduce:active:scale-100"
+      className="glass glass-sm inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg text-sm font-medium text-foreground transition-colors hover:bg-white/40 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] touch-manipulation motion-reduce:active:scale-100"
     >
       {provider === 'google' ? (
         <GoogleIcon className="h-4 w-4" />

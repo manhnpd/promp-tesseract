@@ -7,7 +7,7 @@ import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="glass sticky top-0 z-50 w-full border-b-0">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2 font-semibold">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">

@@ -140,7 +140,7 @@ export function AccountMenu() {
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border border-border/60 bg-popover p-1.5 shadow-2xl ring-1 ring-black/5 dark:ring-white/5"
+          className="glass absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl p-1.5"
         >
           {/* Header */}
           <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">

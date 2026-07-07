@@ -98,10 +98,10 @@ export default function PricingPage() {
           {PLANS.map((plan) => (
             <div
               key={plan.key}
-              className={`rounded-2xl border p-6 ${
+              className={`glass rounded-2xl p-6 ${
                 plan.feature
-                  ? 'border-primary bg-gradient-to-br from-primary/10 via-card to-pink-500/5 shadow-xl'
-                  : 'border-border bg-card/40'
+                  ? 'glass-tint-strong border-primary/60'
+                  : 'glass-tint-soft'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -127,7 +127,7 @@ export default function PricingPage() {
               </div>
               <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
 
-              <div className="mt-4 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-center">
+              <div className="mt-4 rounded-lg border border-border bg-secondary px-3 py-2 text-center">
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">
                   Token quota
                 </div>

@@ -128,7 +128,7 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="glass glass-tint-soft overflow-hidden">
       <div className="border-b border-border/60 bg-secondary/30 p-4 sm:p-6">
         <EnhanceControls
           value={opts}
@@ -144,7 +144,7 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
           placeholder="Paste prompt của bạn ở đây…&#10;Ví dụ: viết bài về AI cho doanh nghiệp nhỏ"
           rows={5}
           disabled={loading}
-          className="w-full resize-y rounded-lg border border-input bg-background p-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+          className="glass glass-sm w-full resize-y rounded-lg border-border/40 p-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           maxLength={4000}
         />
         <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">

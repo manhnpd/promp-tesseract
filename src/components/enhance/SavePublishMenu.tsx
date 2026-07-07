@@ -208,22 +208,22 @@ export function SavePublishMenu({ result }: Props) {
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">Export</span>
           </Button>
-          <div className="invisible absolute right-0 top-full z-20 mt-1 w-32 rounded-lg border border-border bg-card p-1 shadow-lg group-hover:visible">
+          <div className="glass invisible absolute right-0 top-full z-20 mt-1 w-32 rounded-lg p-1 shadow-lg group-hover:visible">
             <button
               onClick={() => downloadAs('md')}
-              className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-secondary"
+              className="block w-full rounded px-3 py-1.5 text-left text-xs transition-colors hover:bg-white/10 dark:hover:bg-white/5"
             >
               Markdown (.md)
             </button>
             <button
               onClick={() => downloadAs('json')}
-              className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-secondary"
+              className="block w-full rounded px-3 py-1.5 text-left text-xs transition-colors hover:bg-white/10 dark:hover:bg-white/5"
             >
               JSON
             </button>
             <button
               onClick={() => downloadAs('txt')}
-              className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-secondary"
+              className="block w-full rounded px-3 py-1.5 text-left text-xs transition-colors hover:bg-white/10 dark:hover:bg-white/5"
             >
               Text (.txt)
             </button>
@@ -232,7 +232,7 @@ export function SavePublishMenu({ result }: Props) {
       </div>
 
       {showMetadata && suggestion && (
-        <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-900/50 dark:bg-violet-950/20">
+        <div className="glass rounded-lg p-4 ring-1 ring-violet-300/30 dark:ring-violet-700/30">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-violet-700 dark:text-violet-300">
               <Sparkles className="h-4 w-4" />
