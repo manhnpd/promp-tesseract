@@ -93,12 +93,7 @@ export function AccountMenu() {
   }
 
   const showProBadge = user.plan === 'pro' || user.plan === 'team';
-  const showAdmin = !!user.isAdmin;
   const showProLink = !showProBadge;
-  // Stagger indices — cascade in from top of panel to bottom.
-  const settingsIndex = showAdmin ? 3 : 2;
-  const proIndex = showAdmin ? 4 : 3;
-  const logoutIndex = settingsIndex + (showProLink ? 1 : 0);
 
   return (
     <div ref={ref} className="relative">
@@ -144,102 +139,84 @@ export function AccountMenu() {
       </button>
 
       {open ? (
-        <>
-          {/* Contextual backdrop — only blurs the rectangle directly
-              behind the panel (not the whole page). Positioned at the
-              same origin + size as the panel, with a heavy
-              backdrop-filter so the glass has something colorful to
-              refract. clip-path contains the blur region. */}
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="absolute right-0 z-40 mt-2 h-[420px] w-64 origin-top-right rounded-xl bg-transparent animate-fade-in motion-reduce:animate-none"
-            style={{
-              WebkitBackdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
-              backdropFilter: 'blur(36px) saturate(180%) brightness(0.9)',
-              clipPath: 'inset(0 round 0.75rem)',
-            }}
-          />
-          <div
-            role="menu"
-            className={cn(
-              'account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/15',
-              // Floating liquid-glass container effects (see globals.css):
-              // gentle bob + entrance, pulsing glow halo + specular edges,
-              // and a rotating conic-gradient border ring.
-              'panel-liquid-float panel-glow panel-liquid-border',
-            )}
-            style={{
-              WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-              backdropFilter: 'blur(40px) saturate(180%)',
-              /* clip-path contains the backdrop-filter blur to the
-                 panel's rounded rectangle. filter: drop-shadow (used
-                 in panel-glow animation) is also clipped by clip-path,
-                 unlike box-shadow. */
-              clipPath: 'inset(0 round 0.75rem)',
-            }}
-          >
-          {/* Header — iOS-style liquid glass (shimmer + parallax + depth avatar) */}
-          <div className="glass-header relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
+        <div
+          role="menu"
+          className="account-menu-panel absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-white/20 bg-card/15 p-1.5 backdrop-saturate-150 motion-reduce:animate-none dark:border-white/10 dark:bg-popover/15 animate-fade-up"
+          style={{
+            // Single-layer macOS Liquid Glass:
+            // 1. clip-path: contains the blur to the rounded rectangle
+            //    (the visual effect can't escape the border)
+            // 2. contain: paint: tells the browser this element is
+            //    self-contained — prevents parent styles leaking in
+            // 3. isolation: isolate: creates a new stacking context
+            //    so backdrop-filter doesn't conflict with siblings
+            // 4. backdrop-filter: the only "visual effect" — produces
+            //    the macOS glass tint, contained by the 3 above
+            WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+            backdropFilter: 'blur(28px) saturate(180%)',
+            clipPath: 'inset(0 round 0.75rem)',
+            contain: 'paint layout style',
+            isolation: 'isolate',
+            // Floating bob — transform-only, naturally clipped
+            animation: 'panel-float 4.5s ease-in-out infinite',
+            willChange: 'transform',
+          }}
+        >
+          {/* Header section */}
+          <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
             <div className="flex items-center gap-2.5">
               <div
-                className="liquid-avatar grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-pink-500 text-xs font-bold text-white"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-pink-500 text-xs font-bold text-white"
                 aria-hidden="true"
               >
                 <span className="relative">{(user.name || user.email)[0]!.toUpperCase()}</span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="liquid-name min-w-0 truncate text-sm font-semibold text-foreground">
+                  <span className="min-w-0 truncate text-sm font-semibold text-foreground">
                     {user.name || 'No name'}
                   </span>
                   {user.isAdmin ? (
-                    <span className="badge-glow-admin shrink-0 rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300">
+                    <span className="shrink-0 rounded-full bg-gradient-to-r from-rose-500/20 to-rose-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300">
                       Admin
                     </span>
                   ) : showProBadge ? (
-                    <span className="badge-glow-pro inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300">
                       <Crown className="h-3 w-3" />
                       {user.plan === 'team' ? 'Team' : 'Pro'}
                     </span>
                   ) : null}
                 </div>
-                <div className="liquid-email mt-0.5 truncate text-xs text-muted-foreground">{user.email}</div>
+                <div className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</div>
               </div>
             </div>
           </div>
 
           {/* Items */}
           <div className="mt-1.5 space-y-0.5">
-            <Item href="/dashboard" icon={LayoutDashboard} i={0} iconRotate={-6}>
+            <Item href="/dashboard" icon={LayoutDashboard}>
               Dashboard
             </Item>
-            <Item href="/batch" icon={ListChecks} i={1} iconRotate={8}>
+            <Item href="/batch" icon={ListChecks}>
               Batch Enhance
             </Item>
-            {showAdmin ? (
-              <Item href="/admin" icon={Shield} highlight i={2} iconRotate={-10}>
+            {user.isAdmin ? (
+              <Item href="/admin" icon={Shield} highlight>
                 <span className="font-medium">Admin Panel</span>
                 <Shield className="ml-auto h-3 w-3 text-rose-500" />
               </Item>
             ) : null}
-            <Item href="/settings" icon={SettingsIcon} i={settingsIndex} iconRotate={6}>
+            <Item href="/settings" icon={SettingsIcon}>
               Cài đặt
             </Item>
-            {showProLink ? (
+            {!showProBadge ? (
               <Link
                 href="/pricing"
                 role="menuitem"
-                style={{ '--i': proIndex } as React.CSSProperties}
-                className={cn(
-                  'menu-item menu-item-pro menu-item-enter group/pro group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300',
-                )}
+                className="group relative flex items-center gap-2 overflow-hidden rounded-md bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 transition-all duration-200 hover:from-amber-500/20 hover:via-amber-400/20 hover:to-amber-500/20 hover:shadow-sm dark:text-amber-300"
               >
                 <span className="absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b from-amber-400 to-amber-600 transition-all duration-200 group-hover:w-1" />
-                <Crown
-                  style={{ '--icon-rotate': '12deg' } as React.CSSProperties}
-                  className="menu-item-icon h-4 w-4"
-                />
+                <Crown className="h-4 w-4 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
                 <span>Nâng cấp Pro</span>
                 <Sparkles className="ml-auto h-3 w-3 text-amber-500 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
               </Link>
@@ -250,20 +227,13 @@ export function AccountMenu() {
           <div className="mt-1 border-t border-border/40 pt-1">
             <button
               onClick={logout}
-              style={{ '--i': logoutIndex } as React.CSSProperties}
-              className={cn(
-                'menu-item menu-item-enter menu-item-logout group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4',
-              )}
+              className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive transition-all duration-150 hover:bg-destructive/10 hover:pl-4"
             >
-              <LogOut
-                style={{ '--icon-rotate': '-10deg' } as React.CSSProperties}
-                className="menu-item-icon h-4 w-4"
-              />
+              <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
               Đăng xuất
             </button>
           </div>
-          </div>
-        </>
+        </div>
       ) : null}
     </div>
   );
@@ -274,28 +244,18 @@ function Item({
   icon: Icon,
   children,
   highlight,
-  i = 0,
-  iconRotate = -6,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
   highlight?: boolean;
-  i?: number;
-  iconRotate?: number;
 }) {
   return (
     <Link
       href={href}
       role="menuitem"
-      style={
-        {
-          '--i': i,
-          '--icon-rotate': `${iconRotate}deg`,
-        } as React.CSSProperties
-      }
       className={cn(
-        'menu-item menu-shimmer menu-item-enter group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm transition-all duration-150',
+        'group relative flex items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-sm transition-all duration-150',
         'hover:bg-secondary hover:pl-4',
         highlight && 'text-rose-700 dark:text-rose-300',
       )}
@@ -310,7 +270,7 @@ function Item({
       />
       <Icon
         className={cn(
-          'menu-item-icon h-4 w-4 text-muted-foreground',
+          'h-4 w-4 text-muted-foreground transition-colors',
           'group-hover:text-foreground',
           highlight && 'group-hover:text-rose-500',
         )}
