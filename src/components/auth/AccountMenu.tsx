@@ -139,16 +139,25 @@ export function AccountMenu() {
 
       {open ? (
         <>
-          {/* Backdrop scrim — dims + blurs the rest of the page so the
-              popover reads as the focused surface. Sits behind the panel. */}
+          {/* Backdrop scrim — iOS-style sheet presentation. Blurs and
+              dims the rest of the page so the popover reads as the
+              focused surface. Sits behind the panel. */}
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-fade-in motion-reduce:animate-none"
+            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-2xl animate-fade-in motion-reduce:animate-none"
+            style={{
+              WebkitBackdropFilter: 'blur(24px) saturate(140%)',
+              backdropFilter: 'blur(24px) saturate(140%)',
+            }}
           />
           <div
             role="menu"
-            className="glass glass-solid absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border border-border p-1.5"
+            className="absolute right-0 z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-xl border-2 border-white/40 bg-card/95 p-1.5 shadow-2xl ring-1 ring-black/10 backdrop-saturate-150 dark:border-white/10 dark:bg-popover/95 dark:ring-white/20"
+            style={{
+              WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+              backdropFilter: 'blur(40px) saturate(180%)',
+            }}
           >
           {/* Header */}
           <div className="relative overflow-hidden rounded-lg border border-border/40 bg-gradient-to-br from-primary/5 via-transparent to-pink-500/5 px-3 py-2.5">
