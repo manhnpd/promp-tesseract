@@ -1,0 +1,116 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { cookies } from 'next/headers';
+import { hashPassword } from '@/lib/auth-utils';
+import { db, queryOne, queryRun } from '@/lib/db';
+import { exchangeCodeForUser, stateCookieName, type OAuthProvider } from '@/lib/oauth';
+import { ensureLocalSession } from '@/lib/auth';
+import { logAudit } from '@/lib/audit';
+
+export const runtime = 'nodejs';
+
+const VALID_PROVIDERS: OAuthProvider[] = ['google', 'github'];
+
+/**
+ * GET /api/auth/oauth/[provider]/callback
+ * Handles the OAuth redirect: validates state, exchanges code, finds or
+ * creates the user, signs them in, redirects to /dashboard (or `next`).
+ */
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ provider: string }> },
+) {
+  const { provider } = await params;
+  if (!VALID_PROVIDERS.includes(provider as OAuthProvider)) {
+    return NextResponse.json({ error: 'unknown_provider' }, { status: 404 });
+  }
+  const typedProvider = provider as OAuthProvider;
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  const url = new URL(req.url);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const errorParam = url.searchParams.get('error');
+
+  // Provider returned an error (user denied, etc.)
+  if (errorParam) {
+    logAudit({
+      action: 'oauth_failed',
+      targetType: 'system',
+      metadata: { provider: typedProvider, error: errorParam },
+    });
+    return NextResponse.redirect(
+      `${appUrl}/login?error=oauth_${encodeURIComponent(errorParam)}`,
+    );
+  }
+
+  if (!code || !state) {
+    return NextResponse.redirect(`${appUrl}/login?error=oauth_missing_params`);
+  }
+
+  // Validate state (CSRF protection)
+  const cookieStore = await cookies();
+  const stateCookie = cookieStore.get(stateCookieName())?.value;
+  if (!stateCookie || stateCookie !== state) {
+    logAudit({ action: 'oauth_state_mismatch', targetType: 'system', metadata: { provider: typedProvider } });
+    return NextResponse.redirect(`${appUrl}/login?error=oauth_state_mismatch`);
+  }
+
+  // Clear state cookie (single-use)
+  cookieStore.delete(stateCookieName());
+
+  // Exchange code for user info
+  let userInfo;
+  try {
+    userInfo = await exchangeCodeForUser(typedProvider, code, appUrl);
+  } catch (err) {
+    console.error('[OAUTH] exchange failed', err);
+    return NextResponse.redirect(`${appUrl}/login?error=oauth_exchange_failed`);
+  }
+
+  if (!userInfo.email) {
+    return NextResponse.redirect(`${appUrl}/login?error=oauth_no_email`);
+  }
+
+  // Find or create user
+  await db.ready();
+  let userRow = await queryOne<{ id: number; email: string; name: string | null }>(
+    'SELECT id, email, name FROM users WHERE email = ?',
+    [userInfo.email],
+  );
+
+  if (!userRow) {
+    // Create new user with random password (OAuth users don't need one)
+    const randomPw = crypto.randomUUID() + crypto.randomUUID();
+    const pwHash = await hashPassword(randomPw);
+    const r = await queryRun(
+      `INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)`,
+      [userInfo.email, userInfo.name ?? null, pwHash],
+    );
+    const newId = Number(r.lastInsertRowid);
+    userRow = { id: newId, email: userInfo.email, name: userInfo.name ?? null };
+    logAudit({
+      action: 'oauth_signup',
+      targetType: 'user',
+      targetId: newId,
+      metadata: { provider: typedProvider, providerId: userInfo.providerId, email: userInfo.email },
+    });
+  } else {
+    logAudit({
+      action: 'oauth_login',
+      targetType: 'user',
+      targetId: userRow.id,
+      metadata: { provider: typedProvider, providerId: userInfo.providerId },
+    });
+  }
+
+  // Sign in via existing iron-session helper
+  await ensureLocalSession(userInfo.email, userInfo.name ?? undefined);
+
+  // Redirect to next or dashboard
+  const nextParam = url.searchParams.get('next');
+  const safeNext =
+    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+      ? nextParam
+      : '/dashboard';
+  return NextResponse.redirect(`${appUrl}${safeNext}`);
+}

@@ -430,11 +430,8 @@ function OAuthButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => {
-        // TODO: wire to /api/auth/oauth/[provider]
-      }}
+    <a
+      href={`/api/auth/oauth/${provider}`}
       className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] touch-manipulation motion-reduce:active:scale-100"
     >
       {provider === 'google' ? (
@@ -443,7 +440,7 @@ function OAuthButton({
         <GitHubIcon className="h-4 w-4" />
       )}
       <span>{children}</span>
-    </button>
+    </a>
   );
 }
 
