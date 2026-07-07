@@ -164,9 +164,8 @@ export function AccountMenu() {
             clipPath: 'inset(0 round 1rem)',
             contain: 'paint layout style',
             isolation: 'isolate',
-            animation:
-              'panel-float 4.5s ease-in-out infinite, panel-glow-pulse 3.2s ease-in-out infinite',
-            willChange: 'transform, filter',
+            animation: 'panel-float 4.5s ease-in-out infinite',
+            willChange: 'transform',
           }}
         >
           {/* Header section */}
