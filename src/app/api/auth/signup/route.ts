@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SignupSchema } from '@/lib/schemas';
 import { dataSignUp, isSupabaseConfigured } from '@/lib/data';
 import { ensureLocalSession } from '@/lib/auth';
+import { sendEmail, welcomeEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
 
@@ -40,6 +41,15 @@ export async function POST(req: NextRequest) {
   if (!isSupabaseConfigured()) {
     await ensureLocalSession(user.email, name);
   }
+
+  // Send welcome email (fire-and-forget — never block signup on email failure).
+  // We don't await so the response goes out as soon as the user row is created.
+  void sendEmail({
+    to: user.email,
+    ...welcomeEmail(user.name ?? '', 'vi'),
+  }).catch((err) => {
+    console.error('[signup] Welcome email failed (non-blocking):', err);
+  });
 
   return NextResponse.json({ user });
 }

@@ -4,6 +4,7 @@ import { Sparkles, Loader2, AlertTriangle, Save, Check } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { Button, Card } from './Select';
 import { EnhanceControls } from './EnhanceControls';
+import { UpgradeModal } from '@/components/billing/UpgradeModal';
 import type { EnhanceRequest, EnhanceResponse } from '@/lib/types';
 
 interface Props {
@@ -32,6 +33,9 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; reason: 'quota' | 'rate_limit'; resetAt?: string }>(
+    { open: false, reason: 'quota' },
+  );
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Auto-save draft to localStorage
@@ -68,14 +72,37 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, prompt]);
 
-  // Load draft on mount
+  // Load draft on mount (only when no defaultPrompt was passed in)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (defaultPrompt) return; // explicit prompt wins
     const draft = localStorage.getItem('enhance_draft');
-    if (draft && draft.length > 10 && !defaultPrompt) {
+    if (draft && draft.length > 10) {
       setPrompt(draft);
       setDraftSaved(true);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Listen for Hero "Try it" CTA — prefill + optional autorun
+  useEffect(() => {
+    function onTryIt(e: Event) {
+      const detail = (e as CustomEvent<{ prompt?: string; autorun?: boolean }>).detail;
+      if (detail?.prompt) {
+        setPrompt(detail.prompt);
+        // Clear stored draft so it doesn't reappear next visit
+        try {
+          localStorage.removeItem('enhance_draft');
+        } catch { /* noop */ }
+        setDraftSaved(false);
+      }
+      if (detail?.autorun) {
+        // Wait one tick so prompt state settles before run()
+        window.setTimeout(() => run(), 50);
+      }
+    }
+    window.addEventListener('po:tryit', onTryIt);
+    return () => window.removeEventListener('po:tryit', onTryIt);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -104,6 +131,19 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         const errMsg = body.message || body.error || `Request failed (${res.status})`;
+
+        // Quota exceeded (authenticated): open inline upgrade modal
+        if (body.error === 'token_quota_exceeded') {
+          setUpgradeModal({ open: true, reason: 'quota', resetAt: body.resetAt });
+          return;
+        }
+        // Rate limited (anonymous): open upgrade modal with signup CTA
+        if (body.error === 'rate_limited') {
+          setUpgradeModal({ open: true, reason: 'rate_limit' });
+          return;
+        }
+
+        // Legacy free-tier Gemini message fallback (matches old wording)
         const isQuota =
           (typeof errMsg === 'string' &&
             (errMsg.toLowerCase().includes('quota') ||
@@ -111,9 +151,8 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
               errMsg.toLowerCase().includes('rate limit'))) ||
           body.error === 'quota_exceeded';
         if (isQuota) {
-          throw new Error(
-            'Đã hết quota Gemini free-tier (20 yêu cầu/ngày). Đợi vài giây rồi thử lại, hoặc thêm API key của bạn ở /settings → API Keys để dùng model riêng (Claude/OpenAI/Gemini Pro).',
-          );
+          setUpgradeModal({ open: true, reason: 'quota' });
+          return;
         }
         throw new Error(errMsg);
       }
@@ -129,6 +168,12 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
 
   return (
     <Card className="glass glass-tint-soft overflow-hidden">
+      <UpgradeModal
+        open={upgradeModal.open}
+        onClose={() => setUpgradeModal((m) => ({ ...m, open: false }))}
+        reason={upgradeModal.reason}
+        resetAt={upgradeModal.resetAt}
+      />
       <div className="border-b border-border/60 bg-secondary/30 p-4 sm:p-6">
         <EnhanceControls
           value={opts}
@@ -144,7 +189,8 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
           placeholder="Paste prompt của bạn ở đây…&#10;Ví dụ: viết bài về AI cho doanh nghiệp nhỏ"
           rows={5}
           disabled={loading}
-          className="glass glass-sm w-full resize-y rounded-lg border-border/40 p-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+          aria-label="Prompt cần tối ưu"
+          className="glass glass-sm w-full resize-y rounded-lg border-border/40 bg-background p-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           maxLength={4000}
         />
         <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">

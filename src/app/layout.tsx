@@ -4,6 +4,8 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 import { CookieConsent } from '@/components/ui/CookieConsent';
 import { QuotaExhaustedBanner } from '@/components/billing/QuotaExhaustedBanner';
+import { CommandPalette } from '@/components/ui/CommandPalette';
+import { ShortcutsHelp } from '@/components/ui/ShortcutsHelp';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -94,6 +96,8 @@ export default function RootLayout({
           <QuotaExhaustedBanner />
           {children}
           <CookieConsent />
+          <CommandPalette />
+          <ShortcutsHelp />
         </ToastProvider>
       </body>
     </html>

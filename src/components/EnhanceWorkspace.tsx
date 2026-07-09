@@ -4,15 +4,21 @@ import { useEffect, useState } from 'react';
 import { EnhanceForm } from '@/components/enhance/EnhanceForm';
 import { EnhanceResult } from '@/components/enhance/EnhanceResult';
 import { RelativeTime } from '@/components/ui/RelativeTime';
+import { OnboardingTour } from '@/components/onboarding/OnboardingTour';
 import type { EnhanceResponse } from '@/lib/types';
 
 const STORAGE_KEY = 'prompt_optimizer_history';
+const ONBOARD_KEY = 'po_onboarded_v1';
 
 interface Props {
   defaultExample?: string;
+  /** When true, triggers the "Magic" first-3-enhancements onboarding experience. */
+  onboard?: boolean;
+  /** When true, auto-runs the example on mount (used by ?autorun=1). */
+  autorun?: boolean;
 }
 
-export function EnhanceWorkspace({ defaultExample }: Props = {}) {
+export function EnhanceWorkspace({ defaultExample, onboard, autorun }: Props = {}) {
   const [result, setResult] = useState<EnhanceResponse | null>(null);
   const [history, setHistory] = useState<EnhanceResponse[]>([]);
   const [seed] = useState(defaultExample ?? '');
@@ -48,6 +54,18 @@ export function EnhanceWorkspace({ defaultExample }: Props = {}) {
     }
   }, []);
 
+  // Onboarding: when ?onboard=1 is present, fire the Hero CTA right away.
+  useEffect(() => {
+    if (!onboard || !autorun || !seed) return;
+    if (typeof window === 'undefined') return;
+    // Mark as onboarded so we don't re-show on subsequent visits
+    try {
+      localStorage.setItem(ONBOARD_KEY, JSON.stringify({ ts: Date.now() }));
+    } catch { /* noop */ }
+    // The HeroTryItCTA component already auto-fires `po:tryit` for ?autorun=1.
+    // No additional action needed here — this is just a hook for future analytics.
+  }, [onboard, autorun, seed]);
+
   function persist(r: EnhanceResponse) {
     const next = [r, ...history.filter((h) => h.enhanced !== r.enhanced)].slice(0, 10);
     setHistory(next);
@@ -66,7 +84,8 @@ export function EnhanceWorkspace({ defaultExample }: Props = {}) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div id="enhance-workspace" className="grid grid-cols-1 gap-6">
+      {onboard && autorun ? <OnboardingTour /> : null}
       <EnhanceForm onResult={handleResult} defaultPrompt={seed} />
       {result ? <EnhanceResult result={result} /> : null}
 

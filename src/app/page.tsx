@@ -8,7 +8,7 @@ import { EnhanceWorkspace } from '@/components/EnhanceWorkspace';
 export default function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ example?: string }>;
+  searchParams: Promise<{ example?: string; autorun?: string; onboard?: string; template?: string }>;
 }) {
   return (
     <>
@@ -26,11 +26,19 @@ export default function Home({
   );
 }
 
-async function HomeWorkspace({ searchParams }: { searchParams: Promise<{ example?: string }> }) {
+async function HomeWorkspace({
+  searchParams,
+}: {
+  searchParams: Promise<{ example?: string; autorun?: string; onboard?: string; template?: string }>;
+}) {
   const params = await searchParams;
   return (
     <section className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
-      <EnhanceWorkspace defaultExample={params.example} />
+      <EnhanceWorkspace
+        defaultExample={params.example}
+        autorun={params.autorun === '1'}
+        onboard={params.onboard === '1'}
+      />
     </section>
   );
 }

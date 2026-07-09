@@ -1,0 +1,105 @@
+erDiagram
+    USERS ||--o{ PROMPTS : "owns"
+    USERS ||--o{ TAGS : "creates"
+    USERS ||--o{ FOLDERS : "creates"
+    USERS ||--o| SUBSCRIPTIONS : "has"
+    USERS ||--o{ VIETQR_PAYMENTS : "initiates"
+    USERS ||--o{ AUDIT_LOG : "performs"
+    USERS ||--o{ PROMPTS : "publishes (is_public)"
+    PROMPTS ||--o{ PROMPT_TAGS : "tagged"
+    TAGS ||--o{ PROMPT_TAGS : "applied"
+    FOLDERS ||--o{ PROMPTS : "organizes"
+    SUBSCRIPTIONS ||--|| USERS : "belongs to"
+
+    USERS {
+        int id PK
+        text email UK
+        text name
+        text password_hash
+        text role
+        int tokens_used
+        int tokens_quota
+        text tokens_reset_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    PROMPTS {
+        int id PK
+        int user_id FK
+        text slug UK
+        text original
+        text enhanced
+        text changes
+        text quality
+        text model
+        text framework
+        text language
+        text persona
+        text granularity
+        text output_format
+        int is_public
+        int view_count
+        int folder_id FK "nullable"
+        text deleted_at
+        timestamp created_at
+    }
+
+    TAGS {
+        int id PK
+        int user_id FK
+        text slug
+        text name
+        text color
+        timestamp created_at
+    }
+
+    PROMPT_TAGS {
+        int prompt_id FK
+        int tag_id FK
+    }
+
+    FOLDERS {
+        int id PK
+        int user_id FK
+        text name
+        text slug
+        text color
+        timestamp created_at
+    }
+
+    SUBSCRIPTIONS {
+        int user_id FK
+        text plan
+        text status
+        int current_period_end
+        text stripe_customer_id
+        text stripe_subscription_id
+        timestamp updated_at
+    }
+
+    VIETQR_PAYMENTS {
+        int id PK
+        int user_id FK
+        text plan
+        int amount_vnd
+        text add_info
+        text order_code UK
+        text status
+        text expires_at
+        int confirmed_by
+        text confirmed_at
+        timestamp created_at
+    }
+
+    AUDIT_LOG {
+        int id PK
+        int actor_id
+        text actor_email
+        text action
+        text target_type
+        text target_id
+        text metadata
+        text ip
+        timestamp created_at
+    }

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { AB_COOKIE, AB_VARIANTS, pickRandomVariant } from '@/lib/ab';
 
 /**
  * Adds security headers to every response.
@@ -42,6 +43,18 @@ export function middleware(req: NextRequest) {
 
   // Add security headers to the response
   const response = NextResponse.next();
+
+  // A/B test variant assignment — landing page only, sticky for 30 days.
+  // Sets a cookie on the response so client can read it server-side (no flicker).
+  if (pathname === '/' && !req.cookies.has('ab_landing')) {
+    const v = pickRandomVariant();
+    response.cookies.set(AB_COOKIE, v, {
+      maxAge: 30 * 24 * 60 * 60,
+      sameSite: 'lax',
+      path: '/',
+    });
+  }
+
   response.headers.set('Content-Security-Policy', CSP);
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.headers.set('X-Frame-Options', 'DENY');

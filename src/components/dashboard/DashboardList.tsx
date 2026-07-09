@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Trash2,
@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { Card } from '@/components/enhance/Select';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { useToast } from '@/components/ui/Toast';
+import { openCommandPalette } from '@/components/ui/CommandPalette';
 
 interface Prompt {
   id: number;
@@ -50,17 +51,30 @@ export function DashboardList({ prompts: initial }: Props) {
   const toast = useToast();
   const router = useRouter();
 
-  // Keyboard shortcut: Cmd/Ctrl+K to focus search
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        document.getElementById('dashboard-search')?.focus();
-      }
+  // Keyboard shortcut: Cmd/Ctrl+K opens Command Palette (now global; Cmd+K
+  // binding was hoisted into CommandPalette mounted in app/layout.tsx so
+  // the shortcut works on every route, not just /dashboard). This dashboard
+  // also keeps a single Cmd/Ctrl+K fallback in case the palette is not
+  // mounted (e.g. older build). Falls back to focusing the search box.
+  function onShortcutKey(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      const target = e.target as HTMLElement | null;
+      // If a real input has focus, let the palette own the binding.
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
+      e.preventDefault();
+      openCommandPalette();
     }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }
+  if (typeof window !== 'undefined') {
+    // Mount-time, run once
+    const k = '_po_dashboard_k';
+    // @ts-expect-error attach for idempotency
+    if (!window[k]) {
+      window.addEventListener('keydown', onShortcutKey);
+      // @ts-expect-error attach for idempotency
+      window[k] = true;
+    }
+  }
 
   const filtered = useMemo(() => {
     let r = prompts;

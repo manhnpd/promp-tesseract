@@ -60,6 +60,7 @@ const config: Config = {
         'fade-up': 'fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
         'scale-in': 'scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
         'shimmer': 'shimmer 2.4s ease-in-out infinite',
+        'slide-in-right': 'slideInRight 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
       },
       keyframes: {
         gradient: {
@@ -85,6 +86,10 @@ const config: Config = {
         fadeUp: {
           '0%': { opacity: '0', transform: 'translateY(12px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        slideInRight: {
+          '0%': { transform: 'translateX(100%)', opacity: '0.5' },
+          '100%': { transform: 'translateX(0)', opacity: '1' },
         },
       },
     },

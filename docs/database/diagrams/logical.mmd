@@ -1,0 +1,110 @@
+erDiagram
+    USERS ||--o{ PROMPTS : "owns"
+    USERS ||--o{ TAGS : "owns (UNIQUE user_id+slug)"
+    USERS ||--o{ FOLDERS : "owns (UNIQUE user_id+slug)"
+    USERS ||--o| SUBSCRIPTIONS : "1:1"
+    USERS ||--o{ VIETQR_PAYMENTS : "initiates"
+    USERS ||--o{ AUDIT_LOG : "performs (actor_id NULL = system)"
+    PROMPTS ||--o{ PROMPT_TAGS : "M:N junction"
+    TAGS ||--o{ PROMPT_TAGS : "M:N junction"
+    FOLDERS ||--o{ PROMPTS : "ON DELETE SET NULL"
+    SUBSCRIPTIONS ||--|| USERS : "PK=user_id"
+
+    USERS {
+        int id PK "AUTOINCREMENT"
+        text email UK "NOT NULL, lowercase"
+        text name
+        text password_hash
+        text role
+        int tokens_used
+        int tokens_quota
+        text tokens_reset_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    PROMPTS {
+        int id PK "AUTOINCREMENT"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text slug UK "URL-friendly, derived from enhanced"
+        text original
+        text enhanced
+        text changes
+        text quality
+        text model
+        text framework
+        text language
+        text persona
+        text granularity
+        text output_format
+        int is_public
+        int view_count
+        int folder_id FK "nullable, ON DELETE SET NULL"
+        text deleted_at
+        timestamp created_at
+
+    }
+
+    TAGS {
+        int id PK "AUTOINCREMENT"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text slug
+        text name
+        text color
+        timestamp created_at
+
+    }
+
+    PROMPT_TAGS {
+        int prompt_id FK "NOT NULL, ON DELETE CASCADE"
+        int tag_id FK "NOT NULL, ON DELETE CASCADE"
+
+    }
+
+    FOLDERS {
+        int id PK "AUTOINCREMENT"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text name
+        text slug
+        text color
+        timestamp created_at
+
+    }
+
+    SUBSCRIPTIONS {
+        int user_id FK "PK = user_id, 1:1 with users"
+        text plan
+        text status
+        int current_period_end
+        text stripe_customer_id
+        text stripe_subscription_id
+        timestamp updated_at
+    }
+
+    VIETQR_PAYMENTS {
+        int id PK "AUTOINCREMENT"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text plan
+        int amount_vnd
+        text add_info
+        text order_code UK "NOT NULL"
+        text status
+        text expires_at
+        int confirmed_by
+        text confirmed_at
+        timestamp created_at
+
+    }
+
+    AUDIT_LOG {
+        int id PK "AUTOINCREMENT"
+        int actor_id
+        text actor_email
+        text action
+        text target_type
+        text target_id
+        text metadata
+        text ip
+        timestamp created_at
+
+    }

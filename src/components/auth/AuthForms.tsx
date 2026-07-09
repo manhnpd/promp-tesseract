@@ -36,9 +36,14 @@ interface Props {
 export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
   const router = useRouter();
   const search = useSearchParams();
-  const nextRaw = search.get('next') ?? '/dashboard';
+  // Default after auth: signup -> onboard flow (?), login -> dashboard
+  const onboardFlag = search.get('onboard') === '1';
+  const defaultNext = onboardFlag
+    ? '/?onboard=1&example=viết+bài+blog+1500+từ+về+AI+cho+doanh+nghiệp+SME+Việt+Nam&autorun=1'
+    : '/dashboard';
+  const nextRaw = search.get('next') ?? defaultNext;
   const next =
-    nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/dashboard';
+    nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : defaultNext;
 
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');

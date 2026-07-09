@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Sparkles, Loader2, AlertCircle } from 'lucide-react';
 import { Button } from './Select';
+import { DiffView } from './DiffView';
 
 interface Props {
   enhancedPrompt: string;
@@ -60,9 +61,7 @@ export function MagicRefine({ enhancedPrompt, output, onApplied }: Props) {
         </div>
         <div>
           <div className="mb-1 text-sm font-semibold">Prompt cải tiến:</div>
-          <pre className="whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
-            {improved}
-          </pre>
+          <DiffView original={enhancedPrompt} enhanced={improved} />
         </div>
         <div className="flex gap-2">
           <Button

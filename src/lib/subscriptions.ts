@@ -67,6 +67,9 @@ export async function ensureBillingSchema(): Promise<void> {
     `ALTER TABLE users ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE users ADD COLUMN tokens_quota INTEGER NOT NULL DEFAULT 50000`,
     `ALTER TABLE users ADD COLUMN tokens_reset_at TEXT DEFAULT (datetime('now', 'start of month', '+1 month'))`,
+    // Phase 2 onboarding + digest state
+    `ALTER TABLE users ADD COLUMN onboarded_at TEXT`,
+    `ALTER TABLE users ADD COLUMN last_digest_at TEXT`,
   ];
   for (const sql of alters) {
     try {
@@ -74,6 +77,27 @@ export async function ensureBillingSchema(): Promise<void> {
     } catch {
       /* column already exists */
     }
+  }
+
+  // Enhance events ledger — used by weekly digest to compute "prompts created"
+  // and future "hours saved" telemetry.
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS enhance_events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      prompt_id TEXT REFERENCES prompts(id) ON DELETE SET NULL,
+      tokens_in INTEGER NOT NULL DEFAULT 0,
+      tokens_out INTEGER NOT NULL DEFAULT 0,
+      model TEXT,
+      framework TEXT,
+      language TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  try {
+    await db.queryRun('CREATE INDEX IF NOT EXISTS idx_enhance_events_user_created ON enhance_events(user_id, created_at DESC)');
+  } catch {
+    /* index may already exist */
   }
 }
 

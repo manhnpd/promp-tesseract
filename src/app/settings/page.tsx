@@ -4,6 +4,7 @@ import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { SettingsForm } from '@/components/settings/SettingsForm';
 import { PlanCard } from '@/components/settings/PlanCard';
+import { UsageStats } from '@/components/settings/UsageStats';
 import { getUserPlan } from '@/lib/subscriptions';
 import { hasStripe as stripeEnabled } from '@/lib/subscriptions';
 import { StripeWelcome } from '@/components/settings/StripeWelcome';
@@ -53,6 +54,8 @@ export default async function SettingsPage({
         ) : null}
 
         <div className="mt-8 space-y-6">
+          <UsageStats userId={user.id} />
+
           <PlanCard plan={plan} email={user.email} hasStripe={hasStripe} />
 
           <SettingsForm

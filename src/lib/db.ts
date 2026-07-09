@@ -85,6 +85,149 @@ async function ensureSchema() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`,
       `CREATE INDEX IF NOT EXISTS idx_vietqr_status ON vietqr_payments(status, created_at DESC)`,
+      // Phase 4: AI Assistant chat persistence
+      `CREATE TABLE IF NOT EXISTS chat_threads (
+        id TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        title TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_threads_user_updated ON chat_threads(user_id, updated_at DESC)`,
+      `CREATE TABLE IF NOT EXISTS chat_messages (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('user','assistant','tool','system')),
+        content TEXT NOT NULL,
+        tool_call_id TEXT,
+        tool_name TEXT,
+        tokens_in INTEGER,
+        tokens_out INTEGER,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (thread_id) REFERENCES chat_threads(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_created ON chat_messages(thread_id, created_at)`,
+
+      // Phase 5: Team collaboration schema
+      `CREATE TABLE IF NOT EXISTS teams (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        slug TEXT UNIQUE NOT NULL,
+        owner_id INTEGER NOT NULL,
+        plan TEXT NOT NULL DEFAULT 'team',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS team_members (
+        team_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner','admin','member','viewer')),
+        joined_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (team_id, user_id),
+        FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS team_invites (
+        id TEXT PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','member','viewer')),
+        token TEXT UNIQUE NOT NULL,
+        invited_by INTEGER NOT NULL,
+        expires_at TEXT NOT NULL,
+        accepted_at TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE,
+        FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS prompt_team_shares (
+        prompt_id INTEGER NOT NULL,
+        team_id INTEGER NOT NULL,
+        permission TEXT NOT NULL DEFAULT 'read' CHECK (permission IN ('read','write','admin')),
+        shared_by INTEGER NOT NULL,
+        shared_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (prompt_id, team_id),
+        FOREIGN KEY (prompt_id) REFERENCES prompts(id) ON DELETE CASCADE,
+        FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE,
+        FOREIGN KEY (shared_by) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS prompt_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prompt_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        parent_id INTEGER,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (prompt_id) REFERENCES prompts(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (parent_id) REFERENCES prompt_comments(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_prompt_comments_prompt ON prompt_comments(prompt_id, created_at)`,
+      `CREATE TABLE IF NOT EXISTS prompt_reviews (
+        prompt_id INTEGER NOT NULL,
+        reviewer_id INTEGER NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        body TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (prompt_id, reviewer_id),
+        FOREIGN KEY (prompt_id) REFERENCES prompts(id) ON DELETE CASCADE,
+        FOREIGN KEY (reviewer_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+
+      // Phase 6: Marketplace schema
+      `CREATE TABLE IF NOT EXISTS stripe_connect_accounts (
+        user_id INTEGER PRIMARY KEY,
+        stripe_account_id TEXT UNIQUE NOT NULL,
+        charges_enabled INTEGER NOT NULL DEFAULT 0,
+        payouts_enabled INTEGER NOT NULL DEFAULT 0,
+        details_submitted INTEGER NOT NULL DEFAULT 0,
+        country TEXT,
+        default_currency TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS marketplace_listings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        seller_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        prompt_body TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'general',
+        tags TEXT NOT NULL DEFAULT '[]',
+        price_cents INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'usd',
+        status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','unlisted','removed')),
+        preview_lines INTEGER NOT NULL DEFAULT 5,
+        view_count INTEGER NOT NULL DEFAULT 0,
+        purchase_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now')),
+        published_at TEXT,
+        FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_marketplace_listings_status_published ON marketplace_listings(status, published_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_marketplace_listings_category ON marketplace_listings(category, status)`,
+      `CREATE TABLE IF NOT EXISTS marketplace_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        listing_id INTEGER NOT NULL,
+        buyer_id INTEGER NOT NULL,
+        seller_id INTEGER NOT NULL,
+        stripe_payment_intent_id TEXT UNIQUE NOT NULL,
+        amount_cents INTEGER NOT NULL,
+        platform_fee_cents INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','succeeded','refunded','failed')),
+        license_granted_at TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (listing_id) REFERENCES marketplace_listings(id),
+        FOREIGN KEY (buyer_id) REFERENCES users(id),
+        FOREIGN KEY (seller_id) REFERENCES users(id)
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_buyer ON marketplace_sales(buyer_id, created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_seller ON marketplace_sales(seller_id, created_at DESC)`,
     ],
     'write',
   );

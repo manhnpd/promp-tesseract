@@ -1,11 +1,14 @@
-lư  import Link from 'next/link';
+import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { AccountMenu } from '@/components/auth/AccountMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
+import { dataGetUser } from '@/lib/data';
 
-export function Header() {
+export async function Header() {
+  const user = await dataGetUser();
+
   return (
     <header className="sticky top-0 z-40 w-full border-b-0 bg-background">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
@@ -16,23 +19,24 @@ export function Header() {
           <span className="hidden sm:inline">Prompt Optimizer</span>
         </Link>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
+          <Link href="/chat" className="inline-flex items-center gap-1 hover:text-foreground transition">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            AI Chat
+          </Link>
+          <Link href="/templates" className="hover:text-foreground transition">
+            Templates
+          </Link>
           <Link href="/gallery" className="hover:text-foreground transition">
             Gallery
           </Link>
+          <Link href="/marketplace" className="hover:text-foreground transition">
+            Market
+          </Link>
+          <Link href="/teams" className="hover:text-foreground transition">
+            Teams
+          </Link>
           <Link href="/batch" className="hover:text-foreground transition">
             Batch
-          </Link>
-          <Link href="/prompts/image" className="hover:text-foreground transition">
-            Image
-          </Link>
-          <Link href="/prompts/chain" className="hover:text-foreground transition">
-            Chain
-          </Link>
-          <Link href="/for/marketers" className="hover:text-foreground transition">
-            Marketing
-          </Link>
-          <Link href="/for/developers" className="hover:text-foreground transition">
-            Dev
           </Link>
         </nav>
         <div className="flex items-center gap-2">
@@ -45,7 +49,7 @@ export function Header() {
           <div className="hidden md:block">
             <AccountMenu />
           </div>
-          <MobileMenu />
+          <MobileMenu user={user ? { id: user.id, email: user.email, name: user.name } : null} />
         </div>
       </div>
     </header>

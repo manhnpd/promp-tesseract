@@ -25,6 +25,12 @@ const DEFAULT_LANGUAGE = 'vi' as const;
 const DEFAULT_GRANULARITY = 'moderate' as const;
 const MAX_INPUT_CHARS = 4_000;
 
+function cryptoRandomId(): string {
+  // 96 bits of entropy — collision-safe for a per-user ledger
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
@@ -168,6 +174,27 @@ export async function POST(req: NextRequest) {
   };
 
   setCached(cacheK, response);
+
+  // 7.5 Fire-and-forget ledger write — feeds weekly digest "tokens used this
+  // week" + future "hours saved" telemetry. Never blocks the enhance response.
+  if (user) {
+    const uid = Number(user.id);
+    void import('@/lib/db').then(({ queryRun }) =>
+      queryRun(
+        `INSERT INTO enhance_events (id, user_id, tokens_in, tokens_out, model, framework, language)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cryptoRandomId(),
+          String(uid),
+          result.inputTokens,
+          result.outputTokens,
+          String(result.model ?? 'gemini-flash'),
+          String(body.framework ?? DEFAULT_FRAMEWORK),
+          String(body.language ?? DEFAULT_LANGUAGE),
+        ],
+      ).catch((err) => console.error('[enhance_events] write failed:', err)),
+    );
+  }
 
   // 8. Consume tokens for authenticated users. Cache HIT path doesn't consume.
   let tokenHeaders: Record<string, string> = {};

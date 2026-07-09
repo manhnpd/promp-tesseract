@@ -1,4 +1,4 @@
-# Database ERD — Mermaid Diagrams
+gửi# Database ERD — Mermaid Diagrams
 
 > **Source of truth** for Prompt Optimizer's data model. Generated from `src/lib/db.ts`, `src/lib/subscriptions.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`.
 > **Last updated:** 2026-07-07 · **Status:** Live · **DB engine:** libSQL / Turso (SQLite-compatible)
@@ -12,11 +12,11 @@ Mức tổng quan — phù hợp để present cho stakeholders và onboard dev 
 ```mermaid
 erDiagram
     USERS ||--o{ PROMPTS : "owns"
-    USERS ||--o{ TAGS : "creates"
+    USERS ||--o{ TAGS : "creates"t
     USERS ||--o{ FOLDERS : "creates"
     USERS ||--o| SUBSCRIPTIONS : "has"
     USERS ||--o{ VIETQR_PAYMENTS : "initiates"
-    USERS ||--o{ AUDIT_LOG : "performs"
+    USERS ||--o{ AUDIT_LOG : "performs"![alt text](image.png)
     USERS ||--o{ PROMPTS : "publishes (is_public)"
     PROMPTS ||--o{ PROMPT_TAGS : "tagged"
     TAGS ||--o{ PROMPT_TAGS : "applied"

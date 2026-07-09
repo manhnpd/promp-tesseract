@@ -1,6 +1,21 @@
+import { cookies } from 'next/headers';
 import { Sparkles, Zap, ShieldCheck, Globe } from 'lucide-react';
+import { HeroTryItCTA } from './HeroTryItCTA';
+import { HeroVariant } from './HeroVariant';
+import { AB_COOKIE, AB_VARIANTS, isAbVariant } from '@/lib/ab';
 
-export function Hero() {
+export async function Hero() {
+  // Server-side read of variant cookie (set by middleware on first visit).
+  // Falls back to a random pick if cookie is missing (e.g. middleware skipped).
+  const cookieStore = await cookies();
+  const cookieVal = cookieStore.get(AB_COOKIE)?.value;
+  let variant: (typeof AB_VARIANTS)[number];
+  if (isAbVariant(cookieVal)) {
+    variant = cookieVal;
+  } else {
+    variant = AB_VARIANTS[Math.floor(Math.random() * AB_VARIANTS.length)];
+  }
+
   return (
     <section className="relative overflow-hidden border-b border-border/40">
       {/* Decorative gradient blur */}
@@ -30,6 +45,10 @@ export function Hero() {
             <strong>ChatGPT</strong> hay <strong>Gemini</strong>. Giải thích từng
             thay đổi để bạn học cách viết prompt tốt hơn.
           </p>
+
+          {/* Variant A drops the sample CTAs entirely (no <HeroTryItCTA /> here);
+              B reuses them; C shows a quality-score showcase. */}
+          {variant === 'B' ? <HeroTryItCTA /> : <HeroVariant variant={variant} />}
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">

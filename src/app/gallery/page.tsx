@@ -6,6 +6,7 @@ import { listTrending } from '@/lib/community-queries';
 import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { TagPills } from '@/components/prompts/TagPills';
+import { Thumbnail } from '@/components/gallery/Thumbnail';
 
 // Bust build-time static cache: gallery content changes whenever a user
 // publishes a prompt, so we re-query Turso on every request.
@@ -60,17 +61,23 @@ export default async function GalleryPage() {
                   <Link
                     key={p.id}
                     href={`/gallery/${p.id}`}
-                    className="rounded-xl border border-border bg-card/60 p-3 hover:border-primary/40 hover:shadow"
+                    className="group overflow-hidden rounded-xl border border-border bg-card/60 hover:border-primary/40 hover:shadow-lg"
                   >
-                    <div className="line-clamp-3 text-xs">{p.original}</div>
-                    {trendingTags.length > 0 ? (
-                      <div className="mt-2">
-                        <TagPills tags={trendingTags} size="sm" clickable={false} />
+                    <Thumbnail
+                      id={p.id}
+                      firstLine={(p.enhanced ?? p.original ?? '').split('\n')[0]}
+                    />
+                    <div className="p-3">
+                      <div className="line-clamp-2 text-xs">{p.original}</div>
+                      {trendingTags.length > 0 ? (
+                        <div className="mt-2">
+                          <TagPills tags={trendingTags} size="sm" clickable={false} />
+                        </div>
+                      ) : null}
+                      <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>👁 {p.view_count}</span>
+                        <span className="text-rose-500">❤ {p.like_count}</span>
                       </div>
-                    ) : null}
-                    <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
-                      <span>👁 {p.view_count}</span>
-                      <span className="text-rose-500">❤ {p.like_count}</span>
                     </div>
                   </Link>
                 );
@@ -98,25 +105,31 @@ export default async function GalleryPage() {
                 <Link
                   key={String(r.id)}
                   href={`/gallery/${r.id}`}
-                  className="group rounded-2xl border border-border bg-card/60 p-5 transition hover:border-primary/40 hover:shadow-lg"
+                  className="group overflow-hidden rounded-2xl border border-border bg-card/60 transition hover:border-primary/40 hover:shadow-lg"
                 >
-                  <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                    <span><RelativeTime from={r.created_at} /></span>
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
-                      {avg}/100
-                    </span>
-                  </div>
-                  <div className="line-clamp-4 text-sm text-foreground/90 group-hover:text-foreground">
-                    {r.enhanced}
-                  </div>
-                  {cardTags.length > 0 ? (
-                    <div className="mt-3">
-                      <TagPills tags={cardTags} size="sm" clickable={false} />
+                  <Thumbnail
+                    id={r.id}
+                    firstLine={(r.enhanced ?? '').split('\n')[0]}
+                  />
+                  <div className="p-5">
+                    <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                      <span><RelativeTime from={r.created_at} /></span>
+                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
+                        {avg}/100
+                      </span>
                     </div>
-                  ) : null}
-                  <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="line-clamp-1">{r.original}</span>
-                    <span>👁 {r.view_count}</span>
+                    <div className="line-clamp-3 text-sm text-foreground/90 group-hover:text-foreground">
+                      {r.enhanced}
+                    </div>
+                    {cardTags.length > 0 ? (
+                      <div className="mt-3">
+                        <TagPills tags={cardTags} size="sm" clickable={false} />
+                      </div>
+                    ) : null}
+                    <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="line-clamp-1">{r.original}</span>
+                      <span>👁 {r.view_count}</span>
+                    </div>
                   </div>
                 </Link>
               );

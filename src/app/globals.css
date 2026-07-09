@@ -394,3 +394,23 @@ body {
   0%, 100% { opacity: 0.55; }
   50%      { opacity: 1; }
 }
+
+/* ==========================================================================
+   Mobile menu nav items — staggered fade + slide in.
+   Uses `both` fill-mode so the item stays at its starting state until the
+   delayed keyframe kicks in (prevents flash of fully-visible content).
+   Paused under prefers-reduced-motion via the media query at the bottom
+   of this file (see below).
+   ========================================================================= */
+@keyframes mobile-nav-in {
+  0%   { opacity: 0; transform: translateX(20px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="mobile-nav-in"] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
