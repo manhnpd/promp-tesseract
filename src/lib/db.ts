@@ -88,29 +88,6 @@ async function ensureSchema() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`,
       `CREATE INDEX IF NOT EXISTS idx_vietqr_status ON vietqr_payments(status, created_at DESC)`,
-      // Phase 4: AI Assistant chat persistence
-      `CREATE TABLE IF NOT EXISTS chat_threads (
-        id TEXT PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        title TEXT,
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now')),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_chat_threads_user_updated ON chat_threads(user_id, updated_at DESC)`,
-      `CREATE TABLE IF NOT EXISTS chat_messages (
-        id TEXT PRIMARY KEY,
-        thread_id TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('user','assistant','tool','system')),
-        content TEXT NOT NULL,
-        tool_call_id TEXT,
-        tool_name TEXT,
-        tokens_in INTEGER,
-        tokens_out INTEGER,
-        created_at TEXT DEFAULT (datetime('now')),
-        FOREIGN KEY (thread_id) REFERENCES chat_threads(id) ON DELETE CASCADE
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_created ON chat_messages(thread_id, created_at)`,
 
       // Phase 5: Team collaboration schema
       `CREATE TABLE IF NOT EXISTS teams (

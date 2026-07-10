@@ -60,10 +60,6 @@ export async function Header() {
           <span className="hidden sm:inline">Prompt Optimizer</span>
         </Link>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
-          <Link href="/chat" className="inline-flex items-center gap-1 hover:text-foreground transition">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            AI Chat
-          </Link>
           <Link href="/templates" className="hover:text-foreground transition">
             Templates
           </Link>

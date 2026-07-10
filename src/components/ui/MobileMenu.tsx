@@ -28,7 +28,6 @@ interface LinkDef {
 }
 
 const LINKS: LinkDef[] = [
-  { href: '/chat', label: 'AI Chat', icon: Sparkles, accent: true, keywords: ['assistant', 'streaming', 'gemini'] },
   { href: '/templates', label: 'Templates', icon: null, keywords: ['mẫu', 'thư viện', '24'] },
   { href: '/gallery', label: 'Gallery', icon: null, keywords: ['công khai', 'community'] },
   { href: '/marketplace', label: 'Marketplace', icon: null, keywords: ['mua', 'bán', 'seller'] },
