@@ -8,6 +8,7 @@ import { getLikeCount, userLikesSet } from '@/lib/community-queries';
 import { getPromptTags } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { DiffView } from '@/components/enhance/DiffView';
+import { CommentSection } from "@/components/prompts/CommentSection";
 import { ExplainPanel } from '@/components/enhance/ExplainPanel';
 import { QualityScore } from '@/components/enhance/QualityScore';
 import { TestButton } from '@/components/enhance/TestButton';
@@ -143,6 +144,10 @@ export default async function GalleryDetail({ params }: PageProps) {
         <div className="mt-8 rounded-2xl border border-border bg-card/40 p-4">
           <h3 className="mb-2 font-semibold">Test prompt này</h3>
           <TestButton prompt={row.enhanced} />
+        </div>
+
+        <div className="mt-8">
+          <CommentSection promptId={numeric} />
         </div>
       </main>
       <Footer />
