@@ -16,7 +16,7 @@ const RefundSchema = z.object({
 });
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 /**
@@ -28,8 +28,9 @@ interface Params {
  *
  * Auth: requires ADMIN_EMAILS or isAdminUser() check.
  */
-export async function POST(req: NextRequest, { params }: Params) {
-  const saleId = Number(params.id);
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const saleId = Number(id);
   if (!Number.isFinite(saleId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }

@@ -13,7 +13,7 @@ import { SePayButton } from '@/components/marketplace/SePayButton';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 function formatPrice(cents: number, currency: string): string {
@@ -24,7 +24,7 @@ function formatPrice(cents: number, currency: string): string {
 
 export default async function ListingDetailPage({ params }: Params) {
   const user = await dataGetUser();
-  const listingId = Number(params.id);
+  const listingId = Number((await params).id);
   if (!Number.isFinite(listingId)) notFound();
 
   // Anyone can see published listings; owners see their own regardless of status

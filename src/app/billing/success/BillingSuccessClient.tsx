@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
-import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
 
 type Status = 'polling' | 'success' | 'timeout' | 'unauthenticated';
 
@@ -16,7 +14,7 @@ interface MeResponse {
   };
 }
 
-export function BillingSuccessContent() {
+export function BillingSuccessClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id');
@@ -74,9 +72,7 @@ export function BillingSuccessContent() {
   }, [sessionId]);
 
   return (
-    <>
-      <Header />
-      <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center">
+    <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center">
         {status === 'polling' && (
           <>
             <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -158,7 +154,5 @@ export function BillingSuccessContent() {
           </>
         )}
       </main>
-      <Footer />
-    </>
   );
 }

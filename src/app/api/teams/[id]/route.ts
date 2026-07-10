@@ -6,11 +6,11 @@ import { canManageTeam, getTeamMembership, type TeamRole } from '@/lib/teams/acl
 export const runtime = 'nodejs';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export async function GET(_req: NextRequest, { params }: Params) {
-  const teamId = Number(params.id);
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const teamId = Number((await params).id);
   if (!Number.isFinite(teamId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }

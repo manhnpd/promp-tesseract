@@ -10,7 +10,7 @@ export const maxDuration = 30;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 /**
@@ -23,8 +23,8 @@ interface Params {
  * Webhook at /api/marketplace/webhook handles `payment_intent.succeeded`
  * to mark the sale `succeeded` and grant the license.
  */
-export async function POST(_req: NextRequest, { params }: Params) {
-  const listingId = Number(params.id);
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const listingId = Number((await params).id);
   if (!Number.isFinite(listingId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }

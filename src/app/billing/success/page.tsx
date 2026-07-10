@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
-import { BillingSuccessContent } from './BillingSuccessContent';
+import { BillingSuccessClient } from './BillingSuccessClient';
 
 export const dynamic = 'force-dynamic';
 
 export default function BillingSuccessPage() {
   return (
     <Suspense fallback={<BillingSuccessLoading />}>
-      <BillingSuccessContent />
+      <BillingSuccessClient />
     </Suspense>
   );
 }

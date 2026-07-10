@@ -1,13 +1,54 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { getIronSession } from 'iron-session';
 import { Sparkles } from 'lucide-react';
 import { AccountMenu } from '@/components/auth/AccountMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
-import { dataGetUser } from '@/lib/data';
+
+// Inline iron-session usage here so this server component does NOT pull in
+// `@/lib/data` (which transitively imports `node:fs` via `db.ts`). Turbopack
+// was incorrectly bundling `@/lib/data` into the client chunk for `error.tsx`
+// and the layout, which caused the production build to fail. This file
+// only needs the signed-in user's id/email/name, which is fully in the
+// iron-session cookie.
+
+const SESSION_PASSWORD =
+  process.env.SESSION_PASSWORD ??
+  'dev-only-change-me-in-production-please-32chars-min!!';
+
+const sessionOptions = {
+  password: SESSION_PASSWORD,
+  cookieName: 'po_session',
+  cookieOptions: {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  },
+};
+
+interface MiniSession {
+  userId?: number;
+  email?: string;
+  name?: string;
+}
+
+async function getCurrentUser() {
+  const c = await cookies();
+  const session = await getIronSession<MiniSession>(c, sessionOptions);
+  if (!session.userId || !session.email) return null;
+  return {
+    id: String(session.userId),
+    email: session.email,
+    name: session.name ?? null,
+  };
+}
 
 export async function Header() {
-  const user = await dataGetUser();
+  const user = await getCurrentUser();
 
   return (
     <header className="sticky top-0 z-40 w-full border-b-0 bg-background">

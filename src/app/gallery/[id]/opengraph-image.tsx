@@ -1,7 +1,11 @@
 import { ImageResponse } from 'next/og';
 import { dataGetPrompt } from '@/lib/data';
 
-export const runtime = 'edge';
+// Phase 3: we use `nodejs` runtime (not edge) because dataGetListing pulls in
+// the libSQL DB client which uses node:fs/node:path. Edge runtime doesn't
+// support those Node APIs. nodejs gives us ~250-500ms response time which
+// is acceptable for a one-off OG image render.
+export const runtime = 'nodejs';
 export const alt = 'Prompt Optimizer · Gallery';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
@@ -31,8 +35,8 @@ function truncate(s: string, n: number): string {
  * OG image for a public gallery prompt. Picked up automatically by
  * Twitter/LinkedIn/Slack/Facebook when sharing /gallery/[id].
  */
-export default async function Image({ params }: { params: { id: string } }) {
-  const id = Number(params.id);
+export default async function Image({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
   const prompt = isFinite(id) ? await dataGetPrompt(id, false) : null;
 
   // Fallback if prompt not found
@@ -49,7 +53,7 @@ export default async function Image({ params }: { params: { id: string } }) {
     return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   })();
 
-  const idx = hash(params.id) % GRADIENTS.length;
+  const idx = hash((await params).id) % GRADIENTS.length;
   const g = GRADIENTS[idx];
   const gradient = `linear-gradient(135deg, ${g.from} 0%, ${g.via} 50%, ${g.to} 100%)`;
 

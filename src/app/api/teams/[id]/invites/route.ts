@@ -13,7 +13,7 @@ const InviteSchema = z.object({
 });
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 const INVITE_TTL_DAYS = 7;
@@ -31,8 +31,8 @@ function newToken(): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function POST(req: NextRequest, { params }: Params) {
-  const teamId = Number(params.id);
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const teamId = Number((await params).id);
   if (!Number.isFinite(teamId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }

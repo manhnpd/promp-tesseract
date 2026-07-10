@@ -14,13 +14,13 @@ export const metadata = {
 };
 
 interface Params {
-  params: { token: string };
+  params: Promise<{ token: string }>;
 }
 
 export default async function InvitePage({ params }: Params) {
   const user = await dataGetUser();
   if (!user) {
-    redirect(`/login?next=/invite/${params.token}`);
+    redirect(`/login?next=/invite/${(await params).token}`);
   }
 
   const invite = await queryOne<{
@@ -40,7 +40,7 @@ export default async function InvitePage({ params }: Params) {
      JOIN teams t ON t.id = i.team_id
      JOIN users u ON u.id = i.invited_by
      WHERE i.token = ?`,
-    [params.token],
+    [(await params).token],
   );
 
   if (!invite) {
@@ -88,7 +88,7 @@ export default async function InvitePage({ params }: Params) {
               Lời mời này dành cho <strong>{invite.email}</strong>. Bạn đang đăng nhập với email khác. Đăng xuất và đăng nhập lại bằng đúng email.
             </div>
           ) : (
-            <AcceptInviteForm token={params.token} teamId={invite.team_slug} teamName={invite.team_name} />
+            <AcceptInviteForm token={(await params).token} teamId={invite.team_slug} teamName={invite.team_name} />
           )}
 
           <p className="mt-4 text-xs text-muted-foreground">

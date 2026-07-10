@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 const AcceptSchema = z.object({ token: z.string().min(10) });
 
 interface Params {
-  params: { token: string };
+  params: Promise<{ token: string }>;
 }
 
 /**
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   // Token in URL must match token in body (defense in depth)
-  if (parsed.data.token !== params.token) {
+  if (parsed.data.token !== (await params).token) {
     return NextResponse.json({ error: 'token_mismatch' }, { status: 400 });
   }
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     accepted_at: string | null;
   }>(
     `SELECT * FROM team_invites WHERE token = ?`,
-    [params.token],
+    [(await params).token],
   );
   if (!invite) return NextResponse.json({ error: 'invite_not_found' }, { status: 404 });
   if (invite.accepted_at) return NextResponse.json({ error: 'already_accepted' }, { status: 409 });
@@ -93,7 +93,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
      JOIN teams t ON t.id = i.team_id
      JOIN users u ON u.id = i.invited_by
      WHERE i.token = ?`,
-    [params.token],
+    [(await params).token],
   );
   if (!invite) return NextResponse.json({ error: 'invite_not_found' }, { status: 404 });
 

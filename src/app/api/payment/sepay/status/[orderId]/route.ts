@@ -10,8 +10,8 @@ export const runtime = 'nodejs';
  * Returns current sale status so the modal can update from "Đang chờ"
  * to "Thành công" / "Thất bại" once SePay's webhook fires.
  */
-export async function GET(_req: NextRequest, { params }: { params: { orderId: string } }) {
-  const sale = await dataGetSaleBySepayOrderId(params.orderId);
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
+  const sale = await dataGetSaleBySepayOrderId((await params).orderId);
   if (!sale) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }

@@ -1,13 +1,15 @@
 /**
  * Unified data layer — uses Turso (libSQL) if configured, else local SQLite file.
  * Same calling convention either way.
+ *
+ * bcryptjs is no longer statically imported here (it was only used by
+ * `dataSignUp` and `dataSignIn`, which are now `await import`-ed). The
+ * build was failing because static `import { hashPassword }` from
+ * `auth-utils` was pulling bcryptjs into a client chunk that Turbopack was
+ * building for `error.tsx` and the layout.
  */
 
 import { dbBackend, db, queryAll, queryOne, queryRun } from '@/lib/db';
-import {
-  hashPassword as _hash,
-  verifyPassword as _verify,
-} from '@/lib/auth-utils';
 
 export const isSupabaseConfigured = () => false; // legacy name kept for compatibility
 export { dbBackend };
@@ -51,10 +53,10 @@ export async function dataSignUp(args: {
     );
     if (existing) return { user: null, error: 'Email đã được sử dụng.' };
 
-    const password_hash = await _hash(args.password);
-    const created = await (
-      await import('@/lib/auth-utils')
-    ).createUser(normalized, password_hash, args.name);
+    // bcryptjs only — dynamic-import so this file stays out of client bundles
+    const { hashPassword, createUser } = await import('@/lib/auth-utils');
+    const password_hash = await hashPassword(args.password);
+    const created = await createUser(normalized, password_hash, args.name);
 
     return {
       user: {
@@ -75,9 +77,8 @@ export async function dataSignIn(args: {
 }): Promise<{ user: UserMe; error: string | null }> {
   await db.ready();
   try {
-    const user = await (
-      await import('@/lib/auth-utils')
-    ).findUserByEmail(args.email);
+    const { findUserByEmail, verifyPassword } = await import('@/lib/auth-utils');
+    const user = await findUserByEmail(args.email);
     if (!user) return { user: null, error: 'Email hoặc mật khẩu không đúng.' };
 
     const row = await queryOne<{ password_hash: string }>(
@@ -85,7 +86,7 @@ export async function dataSignIn(args: {
       [user.id],
     );
     if (!row) return { user: null, error: 'Email hoặc mật khẩu không đúng.' };
-    const valid = await _verify(args.password, row.password_hash);
+    const valid = await verifyPassword(args.password, row.password_hash);
     if (!valid) return { user: null, error: 'Email hoặc mật khẩu không đúng.' };
 
     return {

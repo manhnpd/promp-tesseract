@@ -1,6 +1,4 @@
 import { createClient, type Client, type InArgs, type Value } from '@libsql/client';
-import path from 'node:path';
-import fs from 'node:fs';
 
 /**
  * Database client. Uses Turso (libSQL) if configured via env, otherwise local SQLite file.
@@ -8,37 +6,42 @@ import fs from 'node:fs';
  * - Local dev (default): `file:./data/app.db`
  * - Turso cloud: `TURSO_DATABASE_URL=libsql://...` + `TURSO_AUTH_TOKEN=...`
  *
- * SQL interface is identical regardless of backend.
+ * `node:fs` and `node:path` are lazy-imported only when the local SQLite
+ * branch is hit (Turso path is pure HTTP). This keeps the module safe to
+ * tree-shake into server-only bundles that get pulled into client chunks
+ * via shared layouts / error boundaries.
  */
 
 const TURSO_URL = process.env.TURSO_DATABASE_URL;
 const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN;
-
-const DB_DIR = path.join(process.cwd(), 'data');
-const LOCAL_PATH = path.join(DB_DIR, 'app.db');
 
 declare global {
   // eslint-disable-next-line no-var
   var __db__: Client | undefined;
 }
 
-function buildClient(): Client {
+async function buildClient(): Promise<Client> {
   if (TURSO_URL) {
     return createClient({ url: TURSO_URL, authToken: TURSO_TOKEN });
   }
-  if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+  // Local SQLite: lazy-load Node-only modules
+  const path = (await import('node:path')).default;
+  const { existsSync, mkdirSync } = await import('node:fs');
+  const DB_DIR = path.join(process.cwd(), 'data');
+  const LOCAL_PATH = path.join(DB_DIR, 'app.db');
+  if (!existsSync(DB_DIR)) mkdirSync(DB_DIR, { recursive: true });
   return createClient({ url: `file:${LOCAL_PATH}` });
 }
 
-function getClient(): Client {
+async function getClient(): Promise<Client> {
   if (!global.__db__) {
-    global.__db__ = buildClient();
+    global.__db__ = await buildClient();
   }
   return global.__db__;
 }
 
 async function ensureSchema() {
-  const c = getClient();
+  const c = await getClient();
   await c.batch(
     [
       `CREATE TABLE IF NOT EXISTS users (
@@ -255,7 +258,7 @@ async function ensureSchema() {
  * the CREATE TABLE in ensureSchema).
  */
 export async function ensureVnpaySchema(): Promise<void> {
-  const c = getClient();
+  const c = await getClient();
   const alters = [
     `ALTER TABLE marketplace_sales ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'stripe'`,
     `ALTER TABLE marketplace_sales ADD COLUMN vnpay_txn_ref TEXT`,
@@ -289,13 +292,13 @@ export interface QueryRow {
 }
 
 export async function queryOne<T = QueryRow>(sql: string, args: InArgs = []): Promise<T | null> {
-  const r = await getClient().execute({ sql, args });
+  const r = await (await getClient()).execute({ sql, args });
   const row = r.rows[0];
   return (row ? (row as unknown as T) : null);
 }
 
 export async function queryAll<T = QueryRow>(sql: string, args: InArgs = []): Promise<T[]> {
-  const r = await getClient().execute({ sql, args });
+  const r = await (await getClient()).execute({ sql, args });
   return r.rows as unknown as T[];
 }
 
@@ -303,7 +306,7 @@ export async function queryRun(
   sql: string,
   args: InArgs = [],
 ): Promise<{ lastInsertRowid: number; changes: number }> {
-  const r = await getClient().execute({ sql, args });
+  const r = await (await getClient()).execute({ sql, args });
   return {
     lastInsertRowid: Number(r.lastInsertRowid ?? 0),
     changes: Number(r.rowsAffected ?? 0),

@@ -12,11 +12,11 @@ const CommentSchema = z.object({
 });
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export async function GET(_req: NextRequest, { params }: Params) {
-  const promptId = Number(params.id);
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const promptId = Number((await params).id);
   if (!Number.isFinite(promptId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }
@@ -55,8 +55,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return NextResponse.json({ comments });
 }
 
-export async function POST(req: NextRequest, { params }: Params) {
-  const promptId = Number(params.id);
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const promptId = Number((await params).id);
   if (!Number.isFinite(promptId)) {
     return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
   }

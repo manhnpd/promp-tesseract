@@ -12,11 +12,11 @@ import { RelativeTime } from '@/components/ui/RelativeTime';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export default async function TeamDetailPage({ params }: Params) {
-  const teamId = Number(params.id);
+  const teamId = Number((await params).id);
   if (!Number.isFinite(teamId)) notFound();
 
   const user = await dataGetUser();
