@@ -78,12 +78,18 @@ export async function POST(req: NextRequest) {
   }
 
   const { name } = parsed.data;
-  const slug = parsed.data.slug || slugify(name);
-
-  // Check slug uniqueness
-  const existing = await queryOne<{ id: number }>(`SELECT id FROM teams WHERE slug = ?`, [slug]);
-  if (existing) {
-    return NextResponse.json({ error: 'slug_taken', message: 'Slug đã được dùng.' }, { status: 409 });
+  const baseSlug = parsed.data.slug || slugify(name);
+  let slug = baseSlug;
+  let suffix = 2;
+  while (await queryOne<{ id: number }>(`SELECT id FROM teams WHERE slug = ?`, [slug])) {
+    slug = `${baseSlug}-${suffix}`;
+    suffix += 1;
+    if (suffix > 100) {
+      return NextResponse.json(
+        { error: 'slug_unavailable', message: 'Không tìm được slug trống, thử tên khác.' },
+        { status: 409 },
+      );
+    }
   }
 
   const result = await queryRun(
