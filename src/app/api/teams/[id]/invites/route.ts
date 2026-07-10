@@ -128,5 +128,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
   }
 
-  return NextResponse.json({ id, email: normalizedEmail, role, expiresAt });
+  return NextResponse.json({ id, email: normalizedEmail, role, expiresAt, token });
 }
