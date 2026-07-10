@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  if (!isAdminUser(user.email)) {
+  if (!(await isAdminUser(user))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
