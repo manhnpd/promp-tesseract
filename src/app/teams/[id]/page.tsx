@@ -5,7 +5,7 @@ import { MemberActionsMenu } from '@/components/teams/MemberActionsMenu';
 import { CancelInviteButton } from '@/components/teams/CancelInviteButton';
 import { ActivityFeed } from '@/components/teams/ActivityFeed';
 import { listTeamActivity } from '@/lib/teams/activity';
-import { ensureVnpaySchema } from '@/lib/subscriptions';
+import { ensureVnpaySchema } from "@/lib/db";
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
