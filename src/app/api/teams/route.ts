@@ -9,7 +9,15 @@ export const runtime = 'nodejs';
 
 const CreateTeamSchema = z.object({
   name: z.string().min(1).max(80),
-  slug: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/, 'chỉ chữ thường, số, dấu -'),
+  // slug is optional — when omitted, we auto-derive it from `name`.
+  // Keeps the client simple and ensures a single source of truth for
+  // the slug format.
+  slug: z
+    .string()
+    .min(2)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/, 'chỉ chữ thường, số, dấu -')
+    .optional(),
 });
 
 function slugify(name: string): string {
