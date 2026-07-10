@@ -140,6 +140,8 @@ async function ensureSchema() {
         body TEXT NOT NULL,
         parent_id INTEGER,
         created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT,
+        deleted_at TEXT,
         FOREIGN KEY (prompt_id) REFERENCES prompts(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (parent_id) REFERENCES prompt_comments(id) ON DELETE CASCADE
@@ -250,6 +252,9 @@ export async function ensureVnpaySchema(): Promise<void> {
     `ALTER TABLE marketplace_sales ADD COLUMN refund_id TEXT`,
     `ALTER TABLE marketplace_sales ADD COLUMN refunded_at TEXT`,
     `ALTER TABLE marketplace_sales ADD COLUMN refund_reason TEXT`,
+    // Comment edit/delete support
+    `ALTER TABLE prompt_comments ADD COLUMN updated_at TEXT`,
+    `ALTER TABLE prompt_comments ADD COLUMN deleted_at TEXT`,
   ];
   for (const sql of alters) {
     try {

@@ -1,6 +1,10 @@
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Users, Mail, Clock } from 'lucide-react';
+import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon } from 'lucide-react';
+import { MemberActionsMenu } from '@/components/teams/MemberActionsMenu';
+import { CancelInviteButton } from '@/components/teams/CancelInviteButton';
+import { ActivityFeed } from '@/components/teams/ActivityFeed';
+import { listTeamActivity } from '@/lib/teams/activity';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
@@ -79,6 +83,8 @@ export default async function TeamDetailPage({ params }: Params) {
     [teamId],
   );
 
+  const activity = await listTeamActivity(teamId, 50);
+
   const canManage = membership.role === 'owner' || membership.role === 'admin';
 
   return (
@@ -103,6 +109,15 @@ export default async function TeamDetailPage({ params }: Params) {
           <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
             {membership.role}
           </span>
+          {canManage ? (
+            <Link
+              href={`/teams/${teamId}/settings`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-secondary"
+            >
+              <SettingsIcon className="h-3.5 w-3.5" />
+              Cài đặt
+            </Link>
+          ) : null}
         </header>
 
         {/* Members */}
@@ -118,12 +133,18 @@ export default async function TeamDetailPage({ params }: Params) {
                   <div className="text-sm font-medium">{m.name ?? m.email}</div>
                   <div className="truncate text-xs text-muted-foreground">{m.email}</div>
                 </div>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-                  {m.role}
-                </span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
                   <RelativeTime from={m.joined_at} />
                 </span>
+                <MemberActionsMenu
+                  teamId={teamId}
+                  userId={m.user_id}
+                  userName={m.name}
+                  currentRole={m.role}
+                  canManage={canManage}
+                  isSelf={Number(m.user_id) === Number(user.id)}
+                  isOwner={membership.role === 'owner'}
+                />
               </li>
             ))}
           </ul>
@@ -147,6 +168,7 @@ export default async function TeamDetailPage({ params }: Params) {
                     <Clock className="mr-1 inline h-3 w-3" />
                     hết hạn <RelativeTime from={inv.expires_at} />
                   </span>
+                  <CancelInviteButton teamId={teamId} inviteId={inv.id} email={inv.email} />
                 </li>
               ))}
             </ul>
@@ -181,6 +203,12 @@ export default async function TeamDetailPage({ params }: Params) {
               ))}
             </ul>
           )}
+        </section>
+
+        {/* Activity feed */}
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Hoạt động gần đây</h2>
+          <ActivityFeed events={activity} />
         </section>
       </main>
       <Footer />
