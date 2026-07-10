@@ -58,6 +58,7 @@ export async function GET() {
       subscription: {
         status: account.subscription_status,
         currentPeriodEnd: account.current_period_end,
+        paymentFailedCount: account.payment_failed_count,
       },
     },
   });

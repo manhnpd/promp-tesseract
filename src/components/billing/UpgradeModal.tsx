@@ -56,8 +56,7 @@ const PLAN_CARDS: Array<{
 
 /**
  * Modal triggered when user hits token_quota_exceeded or anonymous rate limit.
- * Shows plan options inline + 1-click checkout (Stripe → mock → VietQR fallback
- * chain handled in UpgradeButton — we re-use the same fetch sequence here).
+ * Shows plan options inline + 1-click checkout (Stripe → VietQR fallback).
  */
 export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props) {
   const [loading, setLoading] = useState<Plan | null>(null);
@@ -67,7 +66,7 @@ export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props
   async function checkout(plan: Exclude<Plan, 'free'>) {
     setLoading(plan);
     try {
-      // 1. Stripe
+      // 1. Stripe (primary)
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -87,44 +86,29 @@ export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props
         return;
       }
 
-      // 2. Stripe unavailable → mock gateway
+      // 2. Stripe unavailable → VietQR (bank transfer for Vietnamese users)
       if (
         body.error === 'stripe_not_configured' ||
         body.error === 'price_not_configured' ||
         res.status === 503
       ) {
-        const mockRes = await fetch('/api/billing/mock-checkout', {
+        const vqrRes = await fetch('/api/billing/vietqr-checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ plan }),
         });
-        const mockBody = (await mockRes.json().catch(() => ({}))) as {
+        const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
           sessionId?: string;
           error?: string;
         };
-        if (mockRes.ok && mockBody.sessionId) {
-          router.push(`/billing/mock-pay?session_id=${mockBody.sessionId}&plan=${plan}`);
+        if (vqrRes.ok && vqrBody.sessionId) {
+          router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
           return;
         }
-        // 3. Mock disabled → VietQR
-        if (mockBody.error === 'mock_payment_disabled' || mockRes.status === 403) {
-          const vqrRes = await fetch('/api/billing/vietqr-checkout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan }),
-          });
-          const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
-            sessionId?: string;
-            error?: string;
-          };
-          if (vqrRes.ok && vqrBody.sessionId) {
-            router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
-            return;
-          }
-        }
+        // 3. Both unavailable
         toast.error(
           'Thanh toán chưa sẵn sàng',
-          'Stripe, Mock, và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app.',
+          'Stripe và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app để bật thanh toán.',
         );
         return;
       }

@@ -69,6 +69,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
           seller_net_cents: String(sellerNetCents),
         },
         receipt_email: buyer.email,
+        // Phase 5: Stripe Tax — auto-calculates VAT/GST based on customer address.
+        // The buyer enters their billing address in the Payment Element form,
+        // and Stripe Tax computes + adds tax to the charge.
+        automatic_tax: { enabled: true },
       },
       // Idempotency key prevents double-charge on retry
       { idempotencyKey: `purchase:${listing.id}:${buyer.id}` },
@@ -83,10 +87,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
       listingId: listing.id,
       buyerId: Number(buyer.id),
       sellerId: listing.seller_id,
-      stripePaymentIntentId: paymentIntent.id,
       amountCents: listing.price_cents,
       platformFeeCents,
       currency: listing.currency,
+      paymentMethod: 'stripe',
+      stripePaymentIntentId: paymentIntent.id,
     });
 
     return NextResponse.json({

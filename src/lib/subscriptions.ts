@@ -36,6 +36,9 @@ export interface UserAccount {
   tokens_reset_at: string;
   subscription_status: Subscription['status'] | null;
   current_period_end: number | null;
+  /** Phase 5: dunning counter. Increments on `invoice.payment_failed`,
+   *  resets on `invoice.payment_succeeded`. */
+  payment_failed_count: number;
 }
 
 /* ====================================================================== */
@@ -56,6 +59,8 @@ export async function ensureBillingSchema(): Promise<void> {
       current_period_end INTEGER,
       stripe_customer_id TEXT,
       stripe_subscription_id TEXT,
+      payment_failed_count INTEGER NOT NULL DEFAULT 0,
+      last_payment_failed_at TEXT,
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
@@ -70,6 +75,9 @@ export async function ensureBillingSchema(): Promise<void> {
     // Phase 2 onboarding + digest state
     `ALTER TABLE users ADD COLUMN onboarded_at TEXT`,
     `ALTER TABLE users ADD COLUMN last_digest_at TEXT`,
+    // Phase 5 — dunning
+    `ALTER TABLE subscriptions ADD COLUMN payment_failed_count INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE subscriptions ADD COLUMN last_payment_failed_at TEXT`,
   ];
   for (const sql of alters) {
     try {
@@ -175,6 +183,38 @@ export async function getSubscription(userId: number): Promise<Subscription | nu
     'SELECT * FROM subscriptions WHERE user_id = ?',
     [userId],
   )) as Subscription | null;
+}
+
+/**
+ * Phase 5 dunning: increment the failed-payment counter for a user.
+ * Called from /api/stripe/webhook on `invoice.payment_failed`.
+ */
+export async function incrementPaymentFailed(userId: number): Promise<void> {
+  await ensureBillingSchema();
+  await queryRun(
+    `UPDATE subscriptions
+        SET payment_failed_count = payment_failed_count + 1,
+            last_payment_failed_at = datetime('now'),
+            updated_at = datetime('now')
+      WHERE user_id = ?`,
+    [userId],
+  );
+}
+
+/**
+ * Phase 5 dunning: reset the failed-payment counter (called when payment
+ * succeeds after a failure streak).
+ */
+export async function resetPaymentFailed(userId: number): Promise<void> {
+  await ensureBillingSchema();
+  await queryRun(
+    `UPDATE subscriptions
+        SET payment_failed_count = 0,
+            last_payment_failed_at = NULL,
+            updated_at = datetime('now')
+      WHERE user_id = ?`,
+    [userId],
+  );
 }
 
 export async function getUserPlan(userId: number): Promise<Plan> {
@@ -337,9 +377,10 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     plan: Plan | null;
     status: Subscription['status'] | null;
     current_period_end: number | null;
+    payment_failed_count: number;
   }>(
     `SELECT u.id, u.email, u.name, u.role, u.tokens_used, u.tokens_quota, u.tokens_reset_at,
-            s.plan, s.status, s.current_period_end
+            s.plan, s.status, s.current_period_end, s.payment_failed_count
        FROM users u
        LEFT JOIN subscriptions s ON s.user_id = u.id
       WHERE u.id = ?`,
@@ -374,5 +415,6 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     tokens_reset_at: row.tokens_reset_at,
     subscription_status: row.status,
     current_period_end: row.current_period_end,
+    payment_failed_count: row.payment_failed_count ?? 0,
   };
 }

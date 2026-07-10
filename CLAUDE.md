@@ -29,7 +29,7 @@ LLM keys (set **at least one** of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE
 
 `DEFAULT_MODEL` selects the preferred provider. Note: the env default and the in-code fallbacks are not perfectly consistent — `provider.ts` falls back to `'gemini-flash'` while `enhance/route.ts` falls back to `'claude-haiku'` if `DEFAULT_MODEL` is unset. Set it explicitly to avoid surprises.
 
-`SESSION_PASSWORD` (32+ chars) is required for `iron-session` in production. `CRON_SECRET` must be set in production for `/api/cron/*` (Bearer-auth; dev calls allowed when unset). `ENABLE_MOCK_PAYMENT` must be `false` in production. See `.env.example` for the full list (`TURSO_DATABASE_URL`, `ADMIN_EMAILS`, optional `UPSTASH_REDIS_REST_URL`/`TOKEN`, `EMAIL_PROVIDER_KEY`, OAuth client IDs/secrets, Stripe keys, VietQR config).
+`SESSION_PASSWORD` (32+ chars) is required for `iron-session` in production. `CRON_SECRET` must be set in production for `/api/cron/*` (Bearer-auth; dev calls allowed when unset). See `.env.example` for the full list (`TURSO_DATABASE_URL`, `ADMIN_EMAILS`, optional `UPSTASH_REDIS_REST_URL`/`TOKEN`, `EMAIL_PROVIDER_KEY`, OAuth client IDs/secrets, Stripe keys, VietQR config).
 
 ## Request flow for `/api/enhance`
 
@@ -84,7 +84,7 @@ These live alongside the enhance pipeline and are easy to miss:
 - **Subscriptions + token quota** (`src/lib/subscriptions.ts`) — plan lookup, monthly quota, idempotent schema migrations. Imported by every AI route via `getUserPlan / getTokenUsage / tryConsumeTokens / dailyLimit`.
 - **AI gate** (`src/lib/ai-gate.ts`) — `enforceModelGate()` decides which model the request may use; called by every AI route before the LLM call.
 - **Cron** (`src/app/api/cron/*`) — protected by `Authorization: Bearer ${CRON_SECRET}`. Routes are unprotected in dev when the secret is unset.
-- **Payments** — Stripe (`/api/stripe/*`) is the real path. `ENABLE_MOCK_PAYMENT=true` swaps in a fake gateway at `/billing/mock-pay` for local demos. VietQR (`ENABLE_VIETQR=true`) renders a Vietnamese bank-transfer QR with admin manual confirmation via `/api/admin/billing/confirm-vietqr`.
+- **Payments** — Stripe (`/api/stripe/*`) is the real path for international cards. VietQR (`ENABLE_VIETQR=true`) is the real Vietnamese bank-transfer fallback for VN users, with admin manual confirmation via `/api/admin/billing/confirm-vietqr`. The mock-payment gateway was removed in Phase Polish — only real payment paths are now available.
 - **OAuth** — Google + GitHub via `src/lib/oauth.ts`; callback routes under `/api/auth/oauth/{google,github}/callback`. Unconfigured providers show a friendly error on click rather than 500-ing.
 - **PWA** — `manifest.webmanifest` plus `ServiceWorkerRegistrar` mounted in `src/app/layout.tsx`. See `src/components/pwa/`.
 - **i18n** — `src/lib/i18n.ts` plus bilingual copy throughout the UI (Vietnamese primary, English secondary). The system prompt for `language: 'vi'` instructs the model to reply in Vietnamese; `language: 'en'` is the only other option (`Language = 'vi' | 'en'`).

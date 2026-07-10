@@ -215,7 +215,17 @@ async function ensureSchema() {
         listing_id INTEGER NOT NULL,
         buyer_id INTEGER NOT NULL,
         seller_id INTEGER NOT NULL,
-        stripe_payment_intent_id TEXT UNIQUE NOT NULL,
+        stripe_payment_intent_id TEXT UNIQUE,
+        payment_method TEXT NOT NULL DEFAULT 'stripe' CHECK (payment_method IN ('stripe','vnpay','momo','sepay','mock')),
+        vnpay_txn_ref TEXT UNIQUE,
+        momo_order_id TEXT UNIQUE,
+        momo_trans_id TEXT,
+        sepay_order_id TEXT UNIQUE,
+        sepay_reference TEXT,
+        disputed_at TEXT,
+        refund_id TEXT,
+        refunded_at TEXT,
+        refund_reason TEXT,
         amount_cents INTEGER NOT NULL,
         platform_fee_cents INTEGER NOT NULL,
         currency TEXT NOT NULL,
@@ -228,9 +238,46 @@ async function ensureSchema() {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_buyer ON marketplace_sales(buyer_id, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_seller ON marketplace_sales(seller_id, created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_vnpay_ref ON marketplace_sales(vnpay_txn_ref)`,
     ],
     'write',
   );
+}
+
+/**
+ * Idempotent migration for existing deployments. Adds the Phase 2 (VNPay)
+ * + Phase 3 (MoMo) columns to `marketplace_sales`. Safe to call on every
+ * request — each ALTER swallows "column already exists" errors. Kept
+ * separate from the batch above because libSQL batch fails atomically.
+ *
+ * Call this from any code path that reads or writes marketplace_sales to
+ * ensure existing DBs are migrated (fresh installs get the columns from
+ * the CREATE TABLE in ensureSchema).
+ */
+export async function ensureVnpaySchema(): Promise<void> {
+  const c = getClient();
+  const alters = [
+    `ALTER TABLE marketplace_sales ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'stripe'`,
+    `ALTER TABLE marketplace_sales ADD COLUMN vnpay_txn_ref TEXT`,
+    // Phase 3 (MoMo)
+    `ALTER TABLE marketplace_sales ADD COLUMN momo_order_id TEXT`,
+    `ALTER TABLE marketplace_sales ADD COLUMN momo_trans_id TEXT`,
+    // Phase 4 (SePay)
+    `ALTER TABLE marketplace_sales ADD COLUMN sepay_order_id TEXT`,
+    `ALTER TABLE marketplace_sales ADD COLUMN sepay_reference TEXT`,
+    // Phase 5 — disputes + dunning (subscriptions table is managed in subscriptions.ts)
+    `ALTER TABLE marketplace_sales ADD COLUMN disputed_at TEXT`,
+    `ALTER TABLE marketplace_sales ADD COLUMN refund_id TEXT`,
+    `ALTER TABLE marketplace_sales ADD COLUMN refunded_at TEXT`,
+    `ALTER TABLE marketplace_sales ADD COLUMN refund_reason TEXT`,
+  ];
+  for (const sql of alters) {
+    try {
+      await c.execute(sql);
+    } catch {
+      // Column already exists — safe to ignore.
+    }
+  }
 }
 
 /* ====================================================================== */

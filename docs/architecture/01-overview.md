@@ -392,7 +392,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 | FR-3.7 | Per-user token limit (atomic UPDATE with WHERE guard) |
 | FR-3.8 | Upgrade flow: Stripe Checkout → success URL → webhook updates plan |
 | FR-3.9 | Upgrade flow: VietQR → admin manually confirms → plan updates |
-| FR-3.10 | Mock upgrade (dev): `/api/billing/upgrade` instantly sets plan when ENABLE_MOCK_PAYMENT=true |
+| FR-3.10 | (Removed) Mock upgrade was removed in favor of real payment only |
 
 #### FR-4: Prompt Library
 

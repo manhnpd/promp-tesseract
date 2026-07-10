@@ -48,6 +48,13 @@ export async function POST(req: NextRequest) {
       success_url: `${process.env.NEXT_PUBLIC_APP_URL}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/pricing`,
       metadata: { userId: String(user.id), plan: parsed.data.plan },
+      // Phase 5: Stripe Tax — auto-calculates VAT/GST for international customers.
+      // Requires Stripe Tax to be enabled in dashboard with origin address set.
+      // Safe to enable in test mode even before full tax setup (rate = 0).
+      automatic_tax: { enabled: true },
+      billing_address_collection: 'required',
+      // Tax ID collection for B2B customers (optional in checkout UI)
+      tax_id_collection: { enabled: true },
     });
     return NextResponse.json({ url: session.url });
   } catch (err) {

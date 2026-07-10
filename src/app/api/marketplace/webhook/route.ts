@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { dataMarkSaleSucceeded } from '@/lib/marketplace/queries';
+import {
+  dataMarkSaleSucceeded,
+  dataMarkSaleDisputed,
+  dataClearSaleDisputed,
+  dataMarkSaleRefunded,
+} from '@/lib/marketplace/queries';
 import { getStripe } from '@/lib/subscriptions';
 import { logAudit } from '@/lib/audit';
+import { queryOne } from '@/lib/db';
 
 export const runtime = 'nodejs';
 
@@ -83,6 +89,96 @@ export async function POST(req: NextRequest) {
             details_submitted: acct.details_submitted,
           },
         }).catch(() => {/* noop */});
+        break;
+      }
+
+      case 'charge.dispute.created': {
+        // Buyer disputed a marketplace charge. Mark sale as disputed so
+        // admin dashboard can review. Seller can be notified separately.
+        const dispute = event.data.object as { id: string; charge?: string | { id?: string } | null; amount?: number; reason?: string };
+        const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+        if (chargeId) {
+          // Find sale by stripe_payment_intent_id (the charge's PI)
+          const charge = await stripe.charges.retrieve(chargeId).catch(() => null);
+          const piId = charge && typeof charge.payment_intent === 'string' ? charge.payment_intent : null;
+          if (piId) {
+            const sale = await queryOne<{ id: number; listing_id: number; buyer_id: number; seller_id: number } | null>(
+              `SELECT id, listing_id, buyer_id, seller_id FROM marketplace_sales WHERE stripe_payment_intent_id = ?`,
+              [piId],
+            );
+            if (sale) {
+              await dataMarkSaleDisputed(Number(sale.id));
+              await logAudit({
+                action: 'marketplace_dispute_opened',
+                targetType: 'system',
+                targetId: String(sale.id),
+                metadata: {
+                  dispute_id: dispute.id,
+                  amount: dispute.amount,
+                  reason: dispute.reason,
+                  buyer_id: sale.buyer_id,
+                  listing_id: sale.listing_id,
+                },
+              }).catch(() => {/* noop */});
+            }
+          }
+        }
+        break;
+      }
+
+      case 'charge.dispute.closed': {
+        // Dispute resolved. If we won, clear the disputed flag. If we lost,
+        // Stripe will have already issued a chargeback — we still clear the
+        // flag since the dispute is no longer active.
+        const dispute = event.data.object as { id: string; charge?: string | { id?: string } | null; status?: string };
+        const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+        if (chargeId) {
+          const charge = await stripe.charges.retrieve(chargeId).catch(() => null);
+          const piId = charge && typeof charge.payment_intent === 'string' ? charge.payment_intent : null;
+          if (piId) {
+            const sale = await queryOne<{ id: number } | null>(
+              `SELECT id FROM marketplace_sales WHERE stripe_payment_intent_id = ?`,
+              [piId],
+            );
+            if (sale) {
+              await dataClearSaleDisputed(Number(sale.id));
+              await logAudit({
+                action: 'marketplace_dispute_closed',
+                targetType: 'system',
+                targetId: String(sale.id),
+                metadata: { dispute_id: dispute.id, status: dispute.status },
+              }).catch(() => {/* noop */});
+            }
+          }
+        }
+        break;
+      }
+
+      case 'charge.refunded': {
+        // Refund happened (could be admin-triggered or Stripe-dashboard).
+        // Idempotently mark the sale refunded.
+        const charge = event.data.object as { id: string; payment_intent?: string | { id?: string } | null; amount_refunded?: number; refunds?: { data?: Array<{ id: string; reason?: string }> } };
+        const piId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+        if (piId) {
+          const sale = await queryOne<{ id: number; amount_cents: number } | null>(
+            `SELECT id, amount_cents FROM marketplace_sales WHERE stripe_payment_intent_id = ?`,
+            [piId],
+          );
+          if (sale) {
+            const latestRefund = charge.refunds?.data?.[0];
+            await dataMarkSaleRefunded(
+              Number(sale.id),
+              latestRefund?.id ?? `auto-${Date.now()}`,
+              latestRefund?.reason ?? 'stripe_dashboard_refund',
+            );
+            await logAudit({
+              action: 'marketplace_sale_refunded_auto',
+              targetType: 'system',
+              targetId: String(sale.id),
+              metadata: { amount_refunded: charge.amount_refunded, amount_cents: sale.amount_cents },
+            }).catch(() => {/* noop */});
+          }
+        }
         break;
       }
       default:

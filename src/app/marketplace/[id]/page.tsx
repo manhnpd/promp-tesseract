@@ -6,6 +6,9 @@ import { Footer } from '@/components/landing/Footer';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
 import { PurchaseButton } from '@/components/marketplace/PurchaseButton';
+import { VNPayButton } from '@/components/marketplace/VNPayButton';
+import { MoMoButton } from '@/components/marketplace/MoMoButton';
+import { SePayButton } from '@/components/marketplace/SePayButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,20 +86,35 @@ export default async function ListingDetailPage({ params }: Params) {
 
           {/* Purchase CTA */}
           {!isOwner ? (
-            <div className="mt-6 rounded-2xl border border-primary/40 bg-primary/5 p-6 text-center">
-              <p className="text-sm text-muted-foreground">
+            <div className="mt-6 rounded-2xl border border-primary/40 bg-primary/5 p-6">
+              <p className="text-center text-sm text-muted-foreground">
                 Mua prompt này để nhận toàn bộ nội dung + quyền sử dụng vĩnh viễn cho mục đích cá nhân & thương mại.
               </p>
-              <div className="mt-4 flex justify-center">
+              <div className="mt-4 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <PurchaseButton
                   listingId={listing.id}
                   priceCents={listing.price_cents}
                   currency={listing.currency}
                 />
+                <VNPayButton
+                  listingId={listing.id}
+                  priceCents={listing.price_cents}
+                  currency={listing.currency}
+                />
+                <MoMoButton
+                  listingId={listing.id}
+                  priceCents={listing.price_cents}
+                  currency={listing.currency}
+                />
+                <SePayButton
+                  listingId={listing.id}
+                  priceCents={listing.price_cents}
+                  currency={listing.currency}
+                />
               </div>
-              <p className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3 w-3" />
-                Thanh toán an toàn qua Stripe. Seller nhận 70% sau phí Stripe.
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                <ShieldCheck className="mr-1 inline h-3 w-3" />
+                Thanh toán an toàn. Stripe (thẻ quốc tế), VNPay/MoMo (ngân hàng/ví VN), SePay (chuyển khoản). Seller nhận 70%.
               </p>
             </div>
           ) : (

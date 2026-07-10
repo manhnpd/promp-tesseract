@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getStripe, setUserPlan, type Plan } from '@/lib/subscriptions';
+import {
+  getStripe,
+  setUserPlan,
+  incrementPaymentFailed,
+  resetPaymentFailed,
+  type Plan,
+} from '@/lib/subscriptions';
 import { db } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -243,12 +249,23 @@ export async function POST(req: NextRequest) {
           // Refresh from Stripe to get the canonical current_period_end and metadata
           const sub = (await stripe.subscriptions.retrieve(subscriptionId)) as unknown as StripeSubscription;
           await applySubscription(sub);
+
+          // Phase 5 dunning: track payment failures per user
+          const userId = extractUserId(sub.metadata);
+          if (Number.isFinite(userId) && userId > 0) {
+            if (event.type === 'invoice.payment_failed') {
+              await incrementPaymentFailed(userId);
+            } else {
+              await resetPaymentFailed(userId);
+            }
+          }
         } else if (event.type === 'invoice.payment_succeeded') {
           // Fallback: one-off invoices can still flip the plan via metadata on the line items.
           const plan = resolvePlanFromInvoice(invoice);
           const userId = extractUserId({ userId: undefined });
           if (plan && Number.isFinite(userId) && userId > 0) {
             await setUserPlan(userId, plan);
+            await resetPaymentFailed(userId);
           }
         }
         break;

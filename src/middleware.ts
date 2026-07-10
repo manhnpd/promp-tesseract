@@ -8,15 +8,20 @@ import { AB_COOKIE, AB_VARIANTS, pickRandomVariant } from '@/lib/ab';
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com",
+  // script-src: Stripe.js loads from js.stripe.com; existing inline/eval kept
+  // for the App Router dev runtime — tighten in production audit follow-up.
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com",
+  "style-src 'self' 'unsafe-inline' https://js.stripe.com",
+  "img-src 'self' data: https: https://*.stripe.com",
+  "font-src 'self' data: https://js.stripe.com",
+  // connect-src: AI providers + Stripe API (PaymentIntents, Connect webhooks).
+  "connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.stripe.com",
+  // frame-src: Stripe Elements iframes (Payment Element, Connect onboarding).
+  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
   "worker-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://hooks.stripe.com",
 ].join('; ');
 
 const PROTECTED_PATHS = ['/settings', '/dashboard', '/batch'];

@@ -53,8 +53,8 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
     );
   }
 
-  // Pro: payment-required flow. Tries Stripe first, falls back to the
-  // mock gateway if Stripe isn't configured and ENABLE_MOCK_PAYMENT=true.
+  // Pro: payment-required flow. Tries Stripe first, falls back to VietQR
+  // (real bank transfer for Vietnamese users) if Stripe isn't configured.
   async function handleClick() {
     setLoading(true);
     try {
@@ -80,65 +80,43 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
         return;
       }
 
-      // Stripe unavailable — try mock gateway (gated by ENABLE_MOCK_PAYMENT)
+      // Stripe unavailable → try VietQR (real bank transfer fallback)
       if (
         body.error === 'stripe_not_configured' ||
         body.error === 'price_not_configured' ||
         res.status === 503
       ) {
-        const mockRes = await fetch('/api/billing/mock-checkout', {
+        const vqrRes = await fetch('/api/billing/vietqr-checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ plan }),
         });
-        const mockBody = (await mockRes.json().catch(() => ({}))) as {
+        const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
           sessionId?: string;
-          plan?: string;
           error?: string;
           message?: string;
         };
-        if (mockRes.ok && mockBody.sessionId) {
-          toast.info('Demo mode', 'Stripe chưa cấu hình — chuyển sang mock gateway.');
-          router.push(`/billing/mock-pay?session_id=${mockBody.sessionId}&plan=${plan}`);
+        if (vqrRes.ok && vqrBody.sessionId) {
+          toast.info(
+            'VietQR',
+            'Stripe chưa cấu hình — chuyển sang thanh toán QR ngân hàng VN.',
+          );
+          router.push(
+            `/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`,
+          );
           return;
         }
-
-        // Mock also unavailable — try VietQR (last resort for Vietnamese users)
-        if (mockBody.error === 'mock_payment_disabled' || mockRes.status === 403) {
-          const vqrRes = await fetch('/api/billing/vietqr-checkout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan }),
-          });
-          const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
-            sessionId?: string;
-            error?: string;
-            message?: string;
-          };
-          if (vqrRes.ok && vqrBody.sessionId) {
-            toast.info(
-              'VietQR',
-              'Stripe + Mock chưa sẵn — chuyển sang thanh toán QR ngân hàng VN.',
-            );
-            router.push(
-              `/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`,
-            );
-            return;
-          }
-          if (
-            vqrBody.error === 'vietqr_disabled' ||
-            vqrBody.error === 'vietqr_misconfigured'
-          ) {
-            toast.error(
-              'Thanh toán chưa sẵn sàng',
-              'Stripe, Mock, và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app.',
-            );
-            return;
-          }
-          throw new Error(vqrBody.message ?? `Lỗi ${vqrRes.status}`);
+        if (
+          vqrBody.error === 'vietqr_disabled' ||
+          vqrBody.error === 'vietqr_misconfigured'
+        ) {
+          toast.error(
+            'Thanh toán chưa sẵn sàng',
+            'Stripe và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app.',
+          );
+          return;
         }
-
-        throw new Error(mockBody.message ?? `Lỗi ${mockRes.status}`);
+        throw new Error(vqrBody.message ?? `Lỗi ${vqrRes.status}`);
       }
 
       throw new Error(body.message ?? `Lỗi ${res.status}`);

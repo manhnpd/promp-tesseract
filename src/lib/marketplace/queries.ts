@@ -45,11 +45,21 @@ export interface MarketplaceSale {
   listing_id: number;
   buyer_id: number;
   seller_id: number;
-  stripe_payment_intent_id: string;
+  payment_method: 'stripe' | 'vnpay' | 'momo' | 'sepay' | 'mock';
+  stripe_payment_intent_id: string | null;
+  vnpay_txn_ref: string | null;
+  momo_order_id: string | null;
+  momo_trans_id: string | null;
+  sepay_order_id: string | null;
+  sepay_reference: string | null;
   amount_cents: number;
   platform_fee_cents: number;
   currency: string;
   status: 'pending' | 'succeeded' | 'refunded' | 'failed';
+  disputed_at: string | null;
+  refund_id: string | null;
+  refunded_at: string | null;
+  refund_reason: string | null;
   license_granted_at: string | null;
   created_at: string;
 }
@@ -291,19 +301,37 @@ export async function dataUpsertConnectAccount(args: {
 }
 
 // Sales
-export async function dataCreateSale(args: {
+export interface CreateSaleArgs {
   listingId: number;
   buyerId: number;
   sellerId: number;
-  stripePaymentIntentId: string;
   amountCents: number;
   platformFeeCents: number;
   currency: string;
-}): Promise<MarketplaceSale> {
+  paymentMethod: 'stripe' | 'vnpay' | 'momo' | 'sepay' | 'mock';
+  stripePaymentIntentId?: string | null;
+  vnpayTxnRef?: string | null;
+  momoOrderId?: string | null;
+  sepayOrderId?: string | null;
+}
+
+export async function dataCreateSale(args: CreateSaleArgs): Promise<MarketplaceSale> {
   const result = await queryRun(
-    `INSERT INTO marketplace_sales (listing_id, buyer_id, seller_id, stripe_payment_intent_id, amount_cents, platform_fee_cents, currency, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-    [args.listingId, args.buyerId, args.sellerId, args.stripePaymentIntentId, args.amountCents, args.platformFeeCents, args.currency],
+    `INSERT INTO marketplace_sales (listing_id, buyer_id, seller_id, stripe_payment_intent_id, payment_method, vnpay_txn_ref, momo_order_id, sepay_order_id, amount_cents, platform_fee_cents, currency, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    [
+      args.listingId,
+      args.buyerId,
+      args.sellerId,
+      args.stripePaymentIntentId ?? null,
+      args.paymentMethod,
+      args.vnpayTxnRef ?? null,
+      args.momoOrderId ?? null,
+      args.sepayOrderId ?? null,
+      args.amountCents,
+      args.platformFeeCents,
+      args.currency,
+    ],
   );
   return (await queryOne<MarketplaceSale>(
     `SELECT * FROM marketplace_sales WHERE id = ?`,
@@ -311,6 +339,9 @@ export async function dataCreateSale(args: {
   ))!;
 }
 
+/**
+ * Mark a Stripe sale as succeeded (called from webhook via PaymentIntent id).
+ */
 export async function dataMarkSaleSucceeded(paymentIntentId: string): Promise<MarketplaceSale | null> {
   await queryRun(
     `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE stripe_payment_intent_id = ?`,
@@ -323,6 +354,208 @@ export async function dataMarkSaleSucceeded(paymentIntentId: string): Promise<Ma
   if (sale) {
     await queryRun(
       `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
+      [sale.listing_id],
+    );
+  }
+  return sale;
+}
+
+/**
+ * Mark a VNPay sale as succeeded (called from IPN via vnp_TxnRef).
+ * Idempotent — re-running on an already-succeeded sale is a no-op.
+ */
+export async function dataMarkVnpaySaleSucceeded(txnRef: string): Promise<MarketplaceSale | null> {
+  const existing = await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  );
+  if (!existing) return null;
+  if (existing.status === 'succeeded') return existing; // idempotent
+  await queryRun(
+    `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  );
+  await queryRun(
+    `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
+    [existing.listing_id],
+  );
+  return (await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  ))!;
+}
+
+/**
+ * Mark a VNPay sale as failed.
+ */
+export async function dataMarkVnpaySaleFailed(txnRef: string, _responseCode?: string): Promise<MarketplaceSale | null> {
+  await queryRun(
+    `UPDATE marketplace_sales SET status = 'failed' WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  );
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  );
+}
+
+export async function dataGetSaleByVnpayTxnRef(txnRef: string): Promise<MarketplaceSale | null> {
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE vnpay_txn_ref = ?`,
+    [txnRef],
+  );
+}
+
+/**
+ * Mark a MoMo sale as succeeded (called from IPN via orderId).
+ * Idempotent — re-running on already-succeeded sale is a no-op.
+ */
+export async function dataMarkMomoSaleSucceeded(
+  orderId: string,
+  transId?: string,
+): Promise<MarketplaceSale | null> {
+  const existing = await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE momo_order_id = ?`,
+    [orderId],
+  );
+  if (!existing) return null;
+  if (existing.status === 'succeeded') return existing;
+  if (transId) {
+    await queryRun(
+      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now'), momo_trans_id = ? WHERE momo_order_id = ?`,
+      [transId, orderId],
+    );
+  } else {
+    await queryRun(
+      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE momo_order_id = ?`,
+      [orderId],
+    );
+  }
+  await queryRun(
+    `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
+    [existing.listing_id],
+  );
+  return (await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE momo_order_id = ?`,
+    [orderId],
+  ))!;
+}
+
+export async function dataMarkMomoSaleFailed(orderId: string, _resultCode?: number): Promise<MarketplaceSale | null> {
+  await queryRun(
+    `UPDATE marketplace_sales SET status = 'failed' WHERE momo_order_id = ?`,
+    [orderId],
+  );
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE momo_order_id = ?`,
+    [orderId],
+  );
+}
+
+export async function dataGetSaleByMomoOrderId(orderId: string): Promise<MarketplaceSale | null> {
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE momo_order_id = ?`,
+    [orderId],
+  );
+}
+
+/**
+ * Mark a SePay sale as succeeded (called from webhook via orderId).
+ * Idempotent.
+ */
+export async function dataMarkSepaySaleSucceeded(
+  orderId: string,
+  reference?: string,
+): Promise<MarketplaceSale | null> {
+  const existing = await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE sepay_order_id = ?`,
+    [orderId],
+  );
+  if (!existing) return null;
+  if (existing.status === 'succeeded') return existing;
+  if (reference) {
+    await queryRun(
+      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now'), sepay_reference = ? WHERE sepay_order_id = ?`,
+      [reference, orderId],
+    );
+  } else {
+    await queryRun(
+      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE sepay_order_id = ?`,
+      [orderId],
+    );
+  }
+  await queryRun(
+    `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
+    [existing.listing_id],
+  );
+  return (await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE sepay_order_id = ?`,
+    [orderId],
+  ))!;
+}
+
+export async function dataMarkSepaySaleFailed(orderId: string): Promise<MarketplaceSale | null> {
+  await queryRun(
+    `UPDATE marketplace_sales SET status = 'failed' WHERE sepay_order_id = ?`,
+    [orderId],
+  );
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE sepay_order_id = ?`,
+    [orderId],
+  );
+}
+
+export async function dataGetSaleBySepayOrderId(orderId: string): Promise<MarketplaceSale | null> {
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE sepay_order_id = ?`,
+    [orderId],
+  );
+}
+
+/**
+ * Mark a sale as disputed (chargeback filed by buyer).
+ * Records the timestamp so the admin can review.
+ */
+export async function dataGetSaleById(saleId: number): Promise<MarketplaceSale | null> {
+  return queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE id = ?`,
+    [saleId],
+  );
+}
+
+export async function dataMarkSaleDisputed(saleId: number): Promise<void> {
+  await queryRun(
+    `UPDATE marketplace_sales SET disputed_at = datetime('now') WHERE id = ?`,
+    [saleId],
+  );
+}
+
+/** Clear disputed flag (when dispute is resolved and we won). */
+export async function dataClearSaleDisputed(saleId: number): Promise<void> {
+  await queryRun(
+    `UPDATE marketplace_sales SET disputed_at = NULL WHERE id = ?`,
+    [saleId],
+  );
+}
+
+/** Mark a sale as refunded (admin-triggered or Stripe automatic). */
+export async function dataMarkSaleRefunded(
+  saleId: number,
+  refundId: string,
+  reason?: string,
+): Promise<MarketplaceSale | null> {
+  await queryRun(
+    `UPDATE marketplace_sales SET status = 'refunded', refund_id = ?, refunded_at = datetime('now'), refund_reason = ? WHERE id = ?`,
+    [refundId, reason ?? null, saleId],
+  );
+  // Decrement purchase count on the listing
+  const sale = await queryOne<MarketplaceSale>(
+    `SELECT * FROM marketplace_sales WHERE id = ?`,
+    [saleId],
+  );
+  if (sale) {
+    await queryRun(
+      `UPDATE marketplace_listings SET purchase_count = MAX(0, purchase_count - 1) WHERE id = ?`,
       [sale.listing_id],
     );
   }

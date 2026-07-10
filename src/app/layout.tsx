@@ -4,6 +4,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 import { CookieConsent } from '@/components/ui/CookieConsent';
 import { QuotaExhaustedBanner } from '@/components/billing/QuotaExhaustedBanner';
+import { PaymentFailedBanner } from '@/components/billing/PaymentFailedBanner';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { ShortcutsHelp } from '@/components/ui/ShortcutsHelp';
 
@@ -93,6 +94,7 @@ export default function RootLayout({
         </div>
         <ToastProvider>
           <ServiceWorkerRegistrar />
+          <PaymentFailedBanner />
           <QuotaExhaustedBanner />
           {children}
           <CookieConsent />

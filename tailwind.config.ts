@@ -61,6 +61,7 @@ const config: Config = {
         'scale-in': 'scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
         'shimmer': 'shimmer 2.4s ease-in-out infinite',
         'slide-in-right': 'slideInRight 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
+        'ripple': 'ripple 600ms ease-out forwards',
       },
       keyframes: {
         gradient: {
@@ -90,6 +91,10 @@ const config: Config = {
         slideInRight: {
           '0%': { transform: 'translateX(100%)', opacity: '0.5' },
           '100%': { transform: 'translateX(0)', opacity: '1' },
+        },
+        ripple: {
+          '0%': { transform: 'scale(0)', opacity: '0.5' },
+          '100%': { transform: 'scale(2.5)', opacity: '0' },
         },
       },
     },
