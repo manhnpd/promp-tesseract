@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { queryRun, queryOne } from '@/lib/db';
 import { canManageTeam } from '@/lib/teams/acl';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, teamInviteEmail } from '@/lib/email';
+import { logAudit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     [id, teamId, normalizedEmail, role, token, Number(user.id), expiresAt],
   );
 
-  // Send invite email (fire-and-forget)
+  // Send invite email (best-effort: log success/failure to audit, don't fail the request)
   const team = await queryOne<{ name: string; slug: string }>(
     `SELECT name, slug FROM teams WHERE id = ?`,
     [teamId],
@@ -87,23 +88,45 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (team) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
     const inviteUrl = `${appUrl}/invite/${token}`;
-    void sendEmail({
-      to: normalizedEmail,
-      subject: `[Prompt Optimizer] ${user.name ?? user.email} mời bạn vào team "${team.name}"`,
-      html: inviteEmailHtml({ inviterName: user.name ?? user.email, teamName: team.name, inviteUrl, role }),
-      text: `${user.name ?? user.email} mời bạn vào team "${team.name}" (${role}). Click để chấp nhận: ${inviteUrl}`,
-    }).catch((err) => console.error('[invite] email failed:', err));
+    const tpl = teamInviteEmail({
+      inviterName: user.name ?? user.email,
+      inviterEmail: user.email,
+      teamName: team.name,
+      teamSlug: team.slug,
+      role,
+      inviteUrl,
+      expiresInDays: INVITE_TTL_DAYS,
+    });
+    void sendEmail({ to: normalizedEmail, subject: tpl.subject, html: tpl.html, text: tpl.text })
+      .then((result) => {
+        // Log success/failure to audit (fire-and-forget)
+        return logAudit({
+          actorId: Number(user.id),
+          actorEmail: user.email,
+          action: 'team_invite_email_sent',
+          targetType: 'system',
+          targetId: String(teamId),
+          metadata: {
+            invite_id: id,
+            invitee_email: normalizedEmail,
+            role,
+            via: result.via,
+            sent: result.sent,
+          },
+        });
+      })
+      .catch((err) => {
+        console.error('[invite] email failed:', err);
+        return logAudit({
+          actorId: Number(user.id),
+          actorEmail: user.email,
+          action: 'team_invite_email_failed',
+          targetType: 'system',
+          targetId: String(teamId),
+          metadata: { invite_id: id, invitee_email: normalizedEmail, error: err instanceof Error ? err.message : String(err) },
+        });
+      });
   }
 
   return NextResponse.json({ id, email: normalizedEmail, role, expiresAt });
-}
-
-function inviteEmailHtml({ inviterName, teamName, inviteUrl, role }: { inviterName: string; teamName: string; inviteUrl: string; role: string }) {
-  return `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
-    <h1 style="color:#7c3aed;">Lời mời vào team</h1>
-    <p><strong>${inviterName}</strong> mời bạn tham gia team <strong>${teamName}</strong> trên Prompt Optimizer với vai trò <strong>${role}</strong>.</p>
-    <p>Vai trò ${role} cho phép bạn ${role === 'admin' ? 'quản lý thành viên và chia sẻ prompt.' : role === 'member' ? 'tạo và chỉnh sửa prompt trong team.' : 'xem prompt chia sẻ trong team.'}</p>
-    <p><a href="${inviteUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Chấp nhận lời mời</a></p>
-    <p style="color:#666;font-size:12px;">Link hết hạn sau ${INVITE_TTL_DAYS} ngày. Nếu không phải bạn, có thể bỏ qua.</p>
-  </div>`;
 }
