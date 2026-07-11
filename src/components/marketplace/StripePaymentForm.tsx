@@ -1,24 +1,31 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
-import { Loader2, ShieldCheck, X } from 'lucide-react';
+import { Loader2, ShieldCheck, X, AlertCircle } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
 // loadStripe is async — memoize at module scope so we share a single Stripe
-// instance across renders (per @stripe/stripe-js docs).
+// instance across renders. Race with an 8s timeout so the UI doesn't hang
+// forever if Stripe.js fails to load.
 let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> {
-  if (!stripePromise) {
-    const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-    if (!key) {
-      // Dev convenience: log but don't crash — the Elements provider below
-      // will fail loudly if Stripe.js can't init.
-      console.warn('[Stripe] NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set');
-    }
-    stripePromise = loadStripe(key ?? 'pk_test_placeholder');
+  if (stripePromise) return stripePromise;
+  const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+  if (!key) {
+    console.error('[Stripe] NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set');
+    return Promise.resolve(null);
   }
+  stripePromise = Promise.race<Promise<Stripe | null>>([
+    loadStripe(key),
+    new Promise<null>((_, reject) =>
+      setTimeout(() => reject(new Error('Stripe.js failed to load in 8s')), 8000),
+    ),
+  ]).catch((err) => {
+    console.error('[Stripe] loadStripe error:', err);
+    return null;
+  });
   return stripePromise;
 }
 
@@ -48,9 +55,68 @@ export function StripePaymentForm({
   amountLabel,
   onClose,
 }: Props) {
+  const [stripe, setStripe] = useState<Stripe | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStripe()
+      .then((s) => {
+        if (cancelled) return;
+        setStripe(s);
+        setLoaded(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : 'Failed to load Stripe');
+        setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // While Stripe.js loads, show a spinner
+  if (!loaded) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // If Stripe failed to load (missing key, network error, etc.), show a clear
+  // error and let the user cancel instead of being stuck in a broken form.
+  if (loadError || !stripe) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <div className="font-medium">Không thể tải Stripe</div>
+            <div className="mt-0.5 text-xs opacity-80">
+              {loadError ?? 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY chưa được cấu hình.'}
+            </div>
+            <div className="mt-1 text-xs opacity-70">
+              Admin: thêm env trên Vercel và redeploy. Hoặc dùng VNPay / MoMo / SePay thay thế.
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary"
+        >
+          Đóng
+        </button>
+      </div>
+    );
+  }
+
   return (
     <Elements
-      stripe={getStripe()}
+      stripe={stripe}
       options={{
         clientSecret,
         appearance: {
@@ -139,10 +205,7 @@ function PaymentFormBody({
       <div className="flex items-center justify-between gap-3 pt-2">
         <button
           type="button"
-          onClick={() => {
-            // Stripe.js handles redirect cleanup; just close our modal.
-            window.location.href = cancelUrl;
-          }}
+          onClick={onClose}
           disabled={submitting}
           className="inline-flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-secondary disabled:opacity-60"
         >

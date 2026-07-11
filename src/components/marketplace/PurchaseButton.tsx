@@ -97,7 +97,6 @@ export function PurchaseButton({ listingId, priceCents, currency }: Props) {
         title="Thanh toán"
         description={`Mua prompt — tổng ${formatPrice(intent?.amountCents ?? priceCents, intent?.currency ?? currency)}`}
         size="md"
-        hideCloseButton
       >
         {intent ? (
           <StripePaymentFormLazy
