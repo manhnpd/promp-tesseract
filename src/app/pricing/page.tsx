@@ -1,13 +1,50 @@
 import Link from 'next/link';
-import { Check, Sparkles, Crown, Building } from 'lucide-react';
+import { Check, Sparkles, Crown, Building, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { UpgradeButton } from '@/components/pricing/UpgradeButton';
+import { dataGetUser } from '@/lib/data';
+import { getUserPlan } from '@/lib/subscriptions';
+import { cn } from '@/lib/utils';
 
 export const metadata = {
   title: 'Pricing · Prompt Optimizer',
   description: 'Các gói giá cho Prompt Optimizer — Free, Pro, Team.',
 };
+
+const FAQS = [
+  {
+    q: 'Gói Free có giới hạn gì?',
+    a: '50.000 token AI mỗi tháng + 15 lượt enhance/ngày, dùng Gemini 2.5 Flash. Quota reset đầu tháng sau.',
+  },
+  {
+    q: 'Pro dùng được Claude Sonnet không?',
+    a: 'Có. Pro & Team có thể chọn model: Claude Haiku 4.5, GPT-4o mini, Gemini 2.5 Flash, hoặc mang API key riêng.',
+  },
+  {
+    q: 'BYOK là gì?',
+    a: 'Bring-Your-Own-Key: paste API key từ Anthropic/OpenAI/Google vào Settings, app sẽ dùng key của bạn với chi phí gốc từ provider.',
+  },
+  {
+    q: 'Có hoàn tiền không?',
+    a: 'Có. Trong 14 ngày đầu, không cần lý do. Liên hệ support@promptoptimizer.app để được hoàn tiền.',
+  },
+  {
+    q: 'Có hỗ trợ VNPay/MoMo không?',
+    a: 'Có. VNPay (chuyển khoản ngân hàng + QR) và MoMo (ví điện tử) đều khả dụng, fallback khi Stripe không khả thi.',
+  },
+  {
+    q: 'Có thể hủy bất cứ lúc nào?',
+    a: 'Có. Hủy trong dashboard — không mất phí, gói vẫn dùng được đến cuối chu kỳ đã trả.',
+  },
+];
+
+const TRUST_BADGES = [
+  { label: 'Stripe', sub: 'Thẻ quốc tế' },
+  { label: 'VNPay', sub: 'Chuyển khoản VN' },
+  { label: 'MoMo', sub: 'Ví điện tử' },
+  { label: 'SePay', sub: 'Ngân hàng API' },
+];
 
 const PLANS = [
   {
@@ -31,7 +68,7 @@ const PLANS = [
       'Lưu tối đa 100 prompts',
       'PWA install',
     ],
-    feature: false,
+    highlight: false,
   },
   {
     key: 'pro' as const,
@@ -47,14 +84,14 @@ const PLANS = [
     features: [
       '1.000.000 token AI / tháng',
       '300 lượt enhance / ngày',
-      'Tất cả LLM (Claude Sonnet, GPT-4o, Gemini Pro)',
+      'Tất cả LLM (Claude, GPT-4o, Gemini Pro)',
       'BYOK — dùng API key riêng của bạn',
       'Export batch (CSV/JSON)',
       'Prompt Chaining không giới hạn',
       'Priority email support',
       'Không quảng cáo',
     ],
-    feature: true,
+    highlight: true,
   },
   {
     key: 'team' as const,
@@ -78,11 +115,14 @@ const PLANS = [
       'Custom branding',
       'SLA 99.9% uptime',
     ],
-    feature: false,
+    highlight: false,
   },
 ];
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const user = await dataGetUser();
+  const currentPlan = user ? await getUserPlan(Number(user.id)) : 'free';
+
   return (
     <>
       <Header />
@@ -90,105 +130,157 @@ export default function PricingPage() {
         <div className="text-center">
           <h1 className="text-4xl font-bold sm:text-5xl">Chọn gói phù hợp với bạn</h1>
           <p className="mt-3 text-muted-foreground">
-            Bắt đầu miễn phí. Nâng cấp bất cứ lúc nào.
+            Bắt đầu miễn phí. Nâng cấp bất cứ lúc nào. Hủy dễ dàng.
           </p>
         </div>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.key}
-              className={`glass rounded-2xl p-6 ${
-                plan.feature
-                  ? 'glass-tint-strong border-primary/60'
-                  : 'glass-tint-soft'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`grid h-10 w-10 place-items-center rounded-lg ${
-                    plan.feature
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-primary/10 text-primary'
-                  }`}
-                >
-                  <plan.icon className="h-5 w-5" />
+          {PLANS.map((plan) => {
+            const isCurrent = user && currentPlan === plan.plan;
+            return (
+              <div
+                key={plan.key}
+                className={cn(
+                  'glass relative rounded-2xl p-6',
+                  plan.highlight
+                    ? 'glass-tint-strong border-primary/60'
+                    : 'glass-tint-soft',
+                )}
+              >
+                {/* Current plan badge */}
+                {isCurrent ? (
+                  <div className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white shadow">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Gói hiện tại
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-3">
+                  <div
+                    className={cn(
+                      'grid h-10 w-10 place-items-center rounded-lg',
+                      plan.highlight
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-primary/10 text-primary',
+                    )}
+                  >
+                    <plan.icon className="h-5 w-5" />
+                  </div>
+                  <h2 className="text-xl font-bold">{plan.name}</h2>
+                  {plan.highlight ? (
+                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
+                      Phổ biến
+                    </span>
+                  ) : null}
                 </div>
-                <h2 className="text-xl font-bold">{plan.name}</h2>
-                {plan.feature ? (
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
-                    Phổ biến
-                  </span>
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="text-4xl font-bold">{plan.price}</span>
+                  <span className="text-sm text-muted-foreground">{plan.period}</span>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
+
+                <div className="mt-4 rounded-lg border border-border bg-secondary px-3 py-2 text-center">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                    Token quota
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-foreground">{plan.quota}</div>
+                </div>
+
+                <ul className="mt-6 space-y-2 text-sm">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {isCurrent ? (
+                  <div className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                    Bạn đang dùng gói này
+                  </div>
+                ) : (
+                  <UpgradeButton
+                    plan={plan.plan}
+                    label={plan.cta}
+                    icon={
+                      plan.key === 'free'
+                        ? 'sparkles'
+                        : plan.key === 'pro'
+                          ? 'crown'
+                          : 'building'
+                    }
+                    href={plan.href}
+                    feature={plan.highlight}
+                    className="mt-6"
+                  />
+                )}
+
+                {user && plan.key !== 'free' && !isCurrent ? (
+                  <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                    Bạn hiện ở gói <strong className="capitalize">{currentPlan}</strong>
+                  </p>
                 ) : null}
               </div>
-              <div className="mt-4 flex items-baseline gap-1">
-                <span className="text-4xl font-bold">{plan.price}</span>
-                <span className="text-sm text-muted-foreground">{plan.period}</span>
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
-
-              <div className="mt-4 rounded-lg border border-border bg-secondary px-3 py-2 text-center">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Token quota
-                </div>
-                <div className="mt-1 text-lg font-semibold text-foreground">{plan.quota}</div>
-              </div>
-
-              <ul className="mt-6 space-y-2 text-sm">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <UpgradeButton
-                plan={plan.plan}
-                label={plan.cta}
-                icon={
-                  plan.key === 'free'
-                    ? 'sparkles'
-                    : plan.key === 'pro'
-                      ? 'crown'
-                      : 'building'
-                }
-                href={plan.href}
-                feature={plan.feature}
-                className="mt-6"
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        <section className="mt-16 rounded-2xl border border-border bg-card/40 p-6 text-center">
-          <h2 className="text-2xl font-bold">Câu hỏi thường gặp</h2>
-          <div className="mt-6 grid gap-6 text-left sm:grid-cols-2">
-            <FAQ q="Gói Free có giới hạn gì?">
-              50.000 token AI mỗi tháng + 15 lượt enhance/ngày, dùng Gemini 2.5 Flash. Quota reset đầu tháng sau.
-            </FAQ>
-            <FAQ q="Pro dùng được Claude Sonnet?">
-              Có. Pro & Team có thể chọn model: Claude Sonnet 5, GPT-4o, Gemini Pro, hoặc mang API key riêng.
-            </FAQ>
-            <FAQ q="BYOK là gì?">
-              Bring-Your-Own-Key: paste API key từ Anthropic/OpenAI/Google vào Settings, app sẽ dùng key của bạn.
-            </FAQ>
-            <FAQ q="Có hoàn tiền không?">
-              Có. Trong 14 ngày đầu, không cần lý do. Liên hệ support@promptoptimizer.app.
-            </FAQ>
+        {/* Trust badges */}
+        <div className="mt-12 rounded-2xl border border-border bg-card/30 p-6">
+          <p className="text-center text-xs uppercase tracking-wider text-muted-foreground">
+            Thanh toán an toàn qua
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {TRUST_BADGES.map((b) => (
+              <div
+                key={b.label}
+                className="flex flex-col items-center justify-center rounded-lg border border-border/60 bg-card/40 py-3"
+              >
+                <span className="text-sm font-semibold text-foreground">{b.label}</span>
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  {b.sub}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* FAQ */}
+        <section className="mt-16">
+          <h2 className="text-center text-2xl font-bold">Câu hỏi thường gặp</h2>
+          <div className="mt-6 space-y-2">
+            {FAQS.map((f, i) => (
+              <FAQItem key={i} q={f.q} a={f.a} />
+            ))}
           </div>
         </section>
+
+        {user ? (
+          <p className="mt-12 text-center text-sm text-muted-foreground">
+            Quản lý subscription của bạn tại{' '}
+            <Link href="/billing" className="font-medium text-primary hover:underline">
+              /billing
+            </Link>
+            .
+          </p>
+        ) : null}
       </main>
       <Footer />
     </>
   );
 }
 
-function FAQ({ q, children }: { q: string; children: React.ReactNode }) {
+function FAQItem({ q, a }: { q: string; a: string }) {
+  // Native <details> for accordion — no JS state needed, works with SSR.
   return (
-    <div>
-      <h3 className="font-semibold">{q}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">{children}</p>
-    </div>
+    <details className="group rounded-2xl border border-border bg-card/40 px-5 py-3 open:bg-card/60">
+      <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-foreground marker:hidden">
+        <span>{q}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <p className="mt-2 text-sm text-muted-foreground">{a}</p>
+    </details>
   );
 }
