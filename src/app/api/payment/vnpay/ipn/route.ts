@@ -6,6 +6,7 @@ import {
   vnpayResponseStatus,
   getVnpayHashSecret,
 } from '@/lib/payment/vnpay';
+import { verifyVnpayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
 
@@ -59,6 +60,30 @@ export async function POST(req: NextRequest) {
     console.warn('[vnpay/ipn] sale not found for txnRef', txnRef);
     // Return 01 to tell VNPay "we don't have this txnRef" — they'll stop retrying
     return NextResponse.json({ RspCode: '01', Message: 'Order not found' }, { status: 200 });
+  }
+
+  // CRITICAL: verify amount matches what we created. Prevents a tampered
+  // IPN from marking a $10 sale as paid for $100. VNPay sends vnp_Amount
+  // as a string × 100 (e.g. "1000000" = 10,000 VND). Our DB stores
+  // amount_cents in the same unit (cents × 100), so 10,000 VND =
+  // 1,000,000 amount_cents. The helper compares in that single unit.
+  if (!verifyVnpayAmount(sale.amount_cents, params.vnp_Amount)) {
+    const receivedAmount = Number(params.vnp_Amount);
+    const expectedAmount = sale.amount_cents;
+    console.error(
+      '[vnpay/ipn] amount mismatch',
+      { txnRef, expectedAmount, receivedAmount },
+    );
+    await logAudit({
+      action: 'vnpay_payment_amount_mismatch',
+      targetType: 'system',
+      targetId: String(sale.id),
+      metadata: { txn_ref: txnRef, expected_amount: expectedAmount, received_amount: receivedAmount },
+    }).catch(() => {/* noop */});
+    return NextResponse.json(
+      { RspCode: '04', Message: 'Amount mismatch' },
+      { status: 200 },
+    );
   }
 
   // Idempotency: if already succeeded (e.g. duplicate IPN), ack and stop

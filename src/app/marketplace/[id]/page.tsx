@@ -9,11 +9,13 @@ import { PurchaseButton } from '@/components/marketplace/PurchaseButton';
 import { VNPayButton } from '@/components/marketplace/VNPayButton';
 import { MoMoButton } from '@/components/marketplace/MoMoButton';
 import { SePayButton } from '@/components/marketplace/SePayButton';
+import { PaymentReturnBanner } from './PaymentReturnBanner';
 
 export const dynamic = 'force-dynamic';
 
-interface Params {
+interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 function formatPrice(cents: number, currency: string): string {
@@ -22,7 +24,7 @@ function formatPrice(cents: number, currency: string): string {
   return `$${amount.toFixed(2)}`;
 }
 
-export default async function ListingDetailPage({ params }: Params) {
+export default async function ListingDetailPage({ params, searchParams }: PageProps) {
   const user = await dataGetUser();
   const listingId = Number((await params).id);
   if (!Number.isFinite(listingId)) notFound();
@@ -33,6 +35,9 @@ export default async function ListingDetailPage({ params }: Params) {
 
   const isOwner = user ? listing.seller_id === Number(user.id) : false;
 
+  // Re-serialized to plain values for the client island boundary.
+  const sp = await searchParams;
+
   return (
     <>
       <Header />
@@ -41,6 +46,8 @@ export default async function ListingDetailPage({ params }: Params) {
           <ArrowLeft className="h-3.5 w-3.5" />
           Marketplace
         </Link>
+
+        <PaymentReturnBanner searchParams={sp} />
 
         <article className="mt-4">
           <header className="rounded-2xl border border-border bg-card/60 p-6">

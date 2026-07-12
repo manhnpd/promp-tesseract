@@ -10,6 +10,7 @@ import {
   getSepayApiKey,
   isSepayConfigured,
 } from '@/lib/payment/sepay';
+import { verifySepayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
 
@@ -64,6 +65,30 @@ export async function POST(req: NextRequest) {
 
   // Idempotency
   if (sale.status === 'succeeded') {
+    return new NextResponse(null, { status: 200 });
+  }
+
+  // CRITICAL: verify amount matches before granting the license.
+  // SePay's webhook body has `amount` in whole VND (e.g. "10000" for a
+  // 10,000 VND listing). Our DB stores cents × 100, so the same listing
+  // is stored as `amount_cents = 1_000_000`. The helper divides by 100
+  // to compare in the same unit. If a tampered webhook claims a higher
+  // amount we reject without marking succeeded.
+  if (!verifySepayAmount(sale.amount_cents, payload.amount)) {
+    const receivedVnd = Number(payload.amount);
+    const expectedVnd = Math.round(sale.amount_cents / 100);
+    console.error(
+      '[sepay/webhook] amount mismatch',
+      { orderId: payload.order_id, expectedVnd, receivedVnd },
+    );
+    await logAudit({
+      action: 'sepay_payment_amount_mismatch',
+      targetType: 'system',
+      targetId: String(sale.id),
+      metadata: { order_id: payload.order_id, expected_vnd: expectedVnd, received_vnd: receivedVnd },
+    }).catch(() => {/* noop */});
+    // SePay doesn't use response codes like VNPay. Just return 200 so it
+    // doesn't retry a bad request.
     return new NextResponse(null, { status: 200 });
   }
 

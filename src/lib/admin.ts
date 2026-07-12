@@ -38,9 +38,3 @@ export async function requireAdmin(): Promise<AdminUser> {
   }
   return u;
 }
-
-export interface AdminUser {
-  id: string;
-  email: string;
-  name: string | null;
-}
