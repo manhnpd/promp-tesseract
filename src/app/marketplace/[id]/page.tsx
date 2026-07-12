@@ -1,14 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Store, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Store, ShieldCheck, ShoppingCart, ChevronRight } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
-import { PurchaseButton } from '@/components/marketplace/PurchaseButton';
-import { VNPayButton } from '@/components/marketplace/VNPayButton';
-import { MoMoButton } from '@/components/marketplace/MoMoButton';
-import { SePayButton } from '@/components/marketplace/SePayButton';
 import { PaymentReturnBanner } from './PaymentReturnBanner';
 
 export const dynamic = 'force-dynamic';
@@ -91,37 +87,23 @@ export default async function ListingDetailPage({ params, searchParams }: PagePr
             </pre>
           </section>
 
-          {/* Purchase CTA */}
+          {/* Purchase CTA — single CTA → /checkout/[id] */}
           {!isOwner ? (
             <div className="mt-6 rounded-2xl border border-primary/40 bg-primary/5 p-6">
               <p className="text-center text-sm text-muted-foreground">
                 Mua prompt này để nhận toàn bộ nội dung + quyền sử dụng vĩnh viễn cho mục đích cá nhân & thương mại.
               </p>
-              <div className="mt-4 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-                <PurchaseButton
-                  listingId={listing.id}
-                  priceCents={listing.price_cents}
-                  currency={listing.currency}
-                />
-                <VNPayButton
-                  listingId={listing.id}
-                  priceCents={listing.price_cents}
-                  currency={listing.currency}
-                />
-                <MoMoButton
-                  listingId={listing.id}
-                  priceCents={listing.price_cents}
-                  currency={listing.currency}
-                />
-                <SePayButton
-                  listingId={listing.id}
-                  priceCents={listing.price_cents}
-                  currency={listing.currency}
-                />
-              </div>
-              <p className="mt-4 text-center text-xs text-muted-foreground">
+              <Link
+                href={`/checkout/${listing.id}`}
+                className="mt-4 inline-flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 sm:w-auto"
+              >
+                <ShoppingCart className="h-5 w-5" />
+                Mua ngay · {formatPrice(listing.price_cents, listing.currency)}
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+              <p className="mt-3 text-center text-xs text-muted-foreground">
                 <ShieldCheck className="mr-1 inline h-3 w-3" />
-                Thanh toán an toàn. Stripe (thẻ quốc tế), VNPay/MoMo (ngân hàng/ví VN), SePay (chuyển khoản). Seller nhận 70%.
+                Thanh toán an toàn qua Stripe (thẻ quốc tế), VNPay/MoMo/SePay (ngân hàng/ví VN). Seller nhận 70%.
               </p>
             </div>
           ) : (
