@@ -11,10 +11,6 @@ const CommentSchema = z.object({
   parentId: z.number().int().positive().optional(),
 });
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const promptId = Number((await params).id);
   if (!Number.isFinite(promptId)) {

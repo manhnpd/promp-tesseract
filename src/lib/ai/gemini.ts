@@ -1,4 +1,3 @@
-import { createClient, type Client, type InArgs, type Value } from '@libsql/client';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { AIModel } from '@/lib/types';
 

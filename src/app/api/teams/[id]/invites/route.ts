@@ -13,10 +13,6 @@ const InviteSchema = z.object({
   role: z.enum(['admin', 'member', 'viewer']).default('member'),
 });
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 const INVITE_TTL_DAYS = 7;
 
 function newToken(): string {

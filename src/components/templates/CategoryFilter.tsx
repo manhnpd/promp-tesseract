@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   active: TemplateCategory | 'all';
-  onChange: (cat: TemplateCategory | 'all') => void;
+  onChange: (_cat: TemplateCategory | 'all') => void;
   /** Show counts next to each category */
   counts?: Partial<Record<TemplateCategory | 'all', number>>;
 }

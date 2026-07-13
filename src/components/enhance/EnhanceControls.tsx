@@ -1,6 +1,5 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type {
   AIModel,
@@ -11,10 +10,10 @@ import type {
   OutputFormat,
   Persona,
 } from '@/lib/types';
-import { Button, Select } from './Select';
+import { Select } from './Select';
 
 interface Props {
-  onChange: (req: Partial<EnhanceRequest>) => void;
+  onChange: (_req: Partial<EnhanceRequest>) => void;
   value: Partial<EnhanceRequest>;
   disabled?: boolean;
 }

@@ -86,7 +86,7 @@ function buildOrder(f: PromptFilters): string {
 
 export async function listPromptsPaginated<T>(
   f: PromptFilters,
-  mapper: (row: Record<string, unknown>) => T,
+  mapper: (_row: Record<string, unknown>) => T,
 ): Promise<PaginatedResult<T>> {
   const { sql: whereSql, args: whereArgs } = buildWhere(f);
   const order = buildOrder(f);

@@ -7,10 +7,6 @@ import { logAudit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const teamId = Number((await params).id);
   if (!Number.isFinite(teamId)) {

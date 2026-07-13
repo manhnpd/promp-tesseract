@@ -241,7 +241,7 @@ function RoleSelect({
   userId: number;
   role: Role;
   busy: boolean;
-  onChange: (next: Role) => void;
+  onChange: (_next: Role) => void;
 }) {
   return (
     <div className="relative inline-flex items-center">

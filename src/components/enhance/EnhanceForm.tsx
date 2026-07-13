@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles, Loader2, AlertTriangle, Save, Check } from 'lucide-react';
+import { Sparkles, Loader2, AlertTriangle, Check } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { Button, Card } from './Select';
 import { EnhanceControls } from './EnhanceControls';
@@ -8,7 +8,7 @@ import { UpgradeModal } from '@/components/billing/UpgradeModal';
 import type { EnhanceRequest, EnhanceResponse } from '@/lib/types';
 
 interface Props {
-  onResult: (r: EnhanceResponse | null) => void;
+  onResult: (_r: EnhanceResponse | null) => void;
   defaultPrompt?: string;
 }
 

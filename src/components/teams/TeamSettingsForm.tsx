@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Save, AlertTriangle, LogOut, UserCog, Trash2, Loader2 } from 'lucide-react';
+import { Save, LogOut, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { Button } from '@/components/enhance/Select';
 import { cn } from '@/lib/utils';
@@ -247,7 +246,7 @@ function Card({
 function Field({
   label,
   hint,
-  disabled,
+  disabled: _disabled,
   children,
 }: {
   label: string;

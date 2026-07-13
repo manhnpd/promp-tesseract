@@ -3,7 +3,7 @@
  * Tokens are opaque random strings with a TTL (default 1h).
  */
 
-import { db, queryAll, queryOne, queryRun } from '@/lib/db';
+import { db, queryOne, queryRun } from '@/lib/db';
 import crypto from 'node:crypto';
 import { findUserByEmail, type UserRow } from '@/lib/auth-utils';
 import { hashPassword } from '@/lib/auth-utils';

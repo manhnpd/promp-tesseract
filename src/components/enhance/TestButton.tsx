@@ -9,7 +9,7 @@ import type { AIModel } from '@/lib/types';
 interface Props {
   prompt: string;
   model?: AIModel;
-  onPromptChange?: (newPrompt: string) => void;
+  onPromptChange?: (_newPrompt: string) => void;
 }
 
 export function TestButton({ prompt, model = 'claude-haiku', onPromptChange }: Props) {

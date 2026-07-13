@@ -15,10 +15,10 @@ interface ToastItem {
 }
 
 interface ToastApi {
-  success: (title: string, message?: string) => void;
-  error: (title: string, message?: string) => void;
-  info: (title: string, message?: string) => void;
-  warning: (title: string, message?: string) => void;
+  success: (_title: string, _message?: string) => void;
+  error: (_title: string, _message?: string) => void;
+  info: (_title: string, _message?: string) => void;
+  warning: (_title: string, _message?: string) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);

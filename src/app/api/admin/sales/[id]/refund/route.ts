@@ -15,10 +15,6 @@ const RefundSchema = z.object({
   amountCents: z.number().int().positive().optional(),
 });
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 /**
  * POST /api/admin/sales/[id]/refund
  *

@@ -12,7 +12,7 @@ interface Props {
   size?: 'sm' | 'md';
 }
 
-export function LikeButton({ promptId, initialCount, initialLiked = false, size = 'sm' }: Props) {
+export function LikeButton({ promptId, initialCount, initialLiked = false, size: _size = 'sm' }: Props) {
   const [liked, setLiked] = useState(initialLiked);
   const [count, setCount] = useState(initialCount);
   const [busy, setBusy] = useState(false);

@@ -30,7 +30,7 @@ describe('signVnpay + verifyVnpaySignature', () => {
 
   it('rejects empty signature', () => {
     const params = { vnp_Amount: '100000' };
-    const sig = signVnpay(params, TEST_SECRET);
+    const _sig = signVnpay(params, TEST_SECRET);
     expect(verifyVnpaySignature({ ...params, vnp_SecureHash: '' }, TEST_SECRET)).toBe(false);
   });
 

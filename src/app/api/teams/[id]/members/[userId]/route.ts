@@ -1,18 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { queryOne, queryRun } from '@/lib/db';
+import { queryRun } from '@/lib/db';
 import {
   canManageTeam,
   getTeamMembership,
   isTeamOwner,
-  type TeamRole,
 } from '@/lib/teams/acl';
 import { logAudit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
-
-const VALID_ROLES: TeamRole[] = ['admin', 'member', 'viewer'];
 
 const UpdateMemberSchema = z.object({
   role: z.enum(['admin', 'member', 'viewer']),

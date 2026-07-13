@@ -135,7 +135,7 @@ export function SavePublishMenu({ result }: Props) {
 
   function downloadAs(format: 'md' | 'json' | 'txt') {
     let content = '';
-    let filename = `prompt-${Date.now()}.${format}`;
+    const filename = `prompt-${Date.now()}.${format}`;
     let mime = 'text/plain';
     if (format === 'md') {
       content = `# ${editedTitle || result.original}\n\n${

@@ -19,7 +19,7 @@ export const maxDuration = 60;
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   // 405 — Vercel Cron uses GET, but our cron uses POST in vercel.json.
   // Surface a hint so accidental GETs don't fail silently.
   return NextResponse.json(

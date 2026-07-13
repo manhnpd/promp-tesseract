@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SavePromptSchema } from '@/lib/schemas';
 import { dataGetUser, dataListMyPrompts, dataListPublicPrompts, dataSavePrompt } from '@/lib/data';
-import { isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 

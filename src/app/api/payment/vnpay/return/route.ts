@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { NextResponse, type NextRequest } from 'next/server';
 import { dataGetSaleByVnpayTxnRef } from '@/lib/marketplace/queries';
 import {
