@@ -58,68 +58,41 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
   async function handleClick() {
     setLoading(true);
     try {
-      const res = await fetch('/api/stripe/checkout', {
+      // Stripe was removed from the codebase (no VN support). Subscription
+      // billing goes through VietQR (admin-confirmed bank transfer) by
+      // default. Future: swap to VNPay/MoMo/SePay when admin enables them.
+      const vqrRes = await fetch('/api/billing/vietqr-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      const body = (await res.json().catch(() => ({}))) as {
-        url?: string;
+      const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
+        sessionId?: string;
         error?: string;
         message?: string;
       };
-
-      if (res.ok && body.url) {
-        window.location.href = body.url;
-        return;
-      }
-
-      if (res.status === 401) {
+      if (vqrRes.status === 401) {
         toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
         router.push(`/login?next=/pricing`);
         return;
       }
-
-      // Stripe unavailable → try VietQR (real bank transfer fallback)
-      if (
-        body.error === 'stripe_not_configured' ||
-        body.error === 'price_not_configured' ||
-        res.status === 503
-      ) {
-        const vqrRes = await fetch('/api/billing/vietqr-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan }),
-        });
-        const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
-          sessionId?: string;
-          error?: string;
-          message?: string;
-        };
-        if (vqrRes.ok && vqrBody.sessionId) {
-          toast.info(
-            'VietQR',
-            'Stripe chưa cấu hình — chuyển sang thanh toán QR ngân hàng VN.',
-          );
-          router.push(
-            `/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`,
-          );
-          return;
-        }
-        if (
-          vqrBody.error === 'vietqr_disabled' ||
-          vqrBody.error === 'vietqr_misconfigured'
-        ) {
-          toast.error(
-            'Thanh toán chưa sẵn sàng',
-            'Stripe và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app.',
-          );
-          return;
-        }
-        throw new Error(vqrBody.message ?? `Lỗi ${vqrRes.status}`);
+      if (vqrRes.ok && vqrBody.sessionId) {
+        router.push(
+          `/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`,
+        );
+        return;
       }
-
-      throw new Error(body.message ?? `Lỗi ${res.status}`);
+      if (
+        vqrBody.error === 'vietqr_disabled' ||
+        vqrBody.error === 'vietqr_misconfigured'
+      ) {
+        toast.error(
+          'Thanh toán chưa sẵn sàng',
+          'VietQR chưa cấu hình. Liên hệ support@promptoptimizer.app.',
+        );
+        return;
+      }
+      throw new Error(vqrBody.message ?? `Lỗi ${vqrRes.status}`);
     } catch (err) {
       toast.error(
         'Không thể kết nối thanh toán',

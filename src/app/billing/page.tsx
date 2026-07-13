@@ -3,19 +3,12 @@ import { redirect } from 'next/navigation';
 import {
   ArrowLeft,
   CreditCard,
-  CheckCircle2,
-  ExternalLink,
   Sparkles,
-  AlertTriangle,
 } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
-import { hasStripe, getUserPlan } from '@/lib/subscriptions';
-import { dataGetConnectAccount } from '@/lib/marketplace/queries';
-import { CancelSubscriptionButton } from '@/components/billing/CancelSubscriptionButton';
-import { StripePortalButton } from '@/components/billing/StripePortalButton';
-import { getStripe } from '@/lib/subscriptions';
+import { getUserPlan } from '@/lib/subscriptions';
 import { cn } from '@/lib/utils';
 
 export const metadata = {
@@ -38,41 +31,6 @@ export default async function BillingPage() {
   const plan = await getUserPlan(Number(user.id));
   const planInfo = PLAN_LABELS[plan];
 
-  // Try to get Stripe subscription data (only for paid plans)
-  let stripeSub: { status: string; currentPeriodEnd: number; cancelAtPeriodEnd: boolean } | null = null;
-  let stripeCustomerId: string | null = null;
-  let hasConnect = false;
-
-  const stripe = getStripe();
-  if (stripe && plan !== 'free') {
-    try {
-      // Look up customer by email — simple heuristic for v1
-      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-      const customer = customers.data[0];
-      if (customer) {
-        stripeCustomerId = customer.id;
-        const subs = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 1 });
-        const sub = subs.data[0];
-        if (sub) {
-          stripeSub = {
-            status: sub.status,
-            currentPeriodEnd: sub.current_period_end,
-            cancelAtPeriodEnd: sub.cancel_at_period_end,
-          };
-        }
-      }
-    } catch {
-      // best-effort; user might not have a Stripe account
-    }
-  }
-
-  try {
-    const connectAccount = await dataGetConnectAccount(Number(user.id));
-    hasConnect = !!connectAccount?.charges_enabled;
-  } catch {
-    // ignore
-  }
-
   return (
     <>
       <Header />
@@ -87,7 +45,8 @@ export default async function BillingPage() {
 
         <h1 className="mt-4 text-3xl font-bold">Quản lý thanh toán</h1>
         <p className="mt-1 text-muted-foreground">
-          Quản lý subscription, cập nhật thẻ, xem lịch sử giao dịch.
+          Subscription hiện quản lý qua VietQR (chuyển khoản ngân hàng VN, admin
+          xác nhận thủ công). Liên hệ support nếu cần thay đổi gói.
         </p>
 
         {/* Current plan */}
@@ -102,58 +61,47 @@ export default async function BillingPage() {
           </div>
           <div className="mt-1 text-sm text-muted-foreground">{planInfo.quota}</div>
 
-          {stripeSub ? (
-            <div className="mt-4 space-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <span>Trạng thái:</span>
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 font-semibold',
-                    stripeSub.status === 'active'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : stripeSub.status === 'past_due'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-secondary text-muted-foreground',
-                  )}
+          {plan !== 'free' ? (
+            <div className="mt-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+              <p>
+                Subscription hiện không thể thay đổi tự động. Liên hệ{' '}
+                <a
+                  href="mailto:support@promptoptimizer.app"
+                  className="text-primary hover:underline"
                 >
-                  {stripeSub.status}
-                </span>
-                {stripeSub.cancelAtPeriodEnd ? (
-                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-300">
-                    Hủy vào cuối kỳ
-                  </span>
-                ) : null}
-              </div>
-              <div>
-                Gia hạn tiếp: {new Date(stripeSub.currentPeriodEnd * 1000).toLocaleDateString('vi-VN')}
-              </div>
+                  support@promptoptimizer.app
+                </a>{' '}
+                để nâng cấp / huỷ / thay đổi billing cycle.
+              </p>
             </div>
           ) : null}
         </section>
 
-        {/* Payment methods */}
+        {/* Payment methods (read-only status, no Stripe) */}
         <section className="mt-8">
-          <h2 className="text-sm font-semibold text-muted-foreground">Phương thức thanh toán</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground">
+            Phương thức thanh toán
+          </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <PaymentMethodCard
-              name="Stripe (thẻ quốc tế)"
-              status="khả dụng"
-              available={hasStripe()}
+              name="VietQR (QR ngân hàng VN)"
+              status="admin xác nhận thủ công"
+              available={!!process.env.VIETQR_ACCOUNT_NO}
             />
             <PaymentMethodCard
-              name="VNPay (chuyển khoản VN)"
-              status="khi Stripe không khả dụng"
-              available={!!process.env.VNPAY_TMN_CODE || false}
+              name="VNPay"
+              status="sắp ra mắt"
+              available={!!process.env.VNPAY_TMN_CODE}
             />
             <PaymentMethodCard
-              name="MoMo (ví điện tử)"
-              status="khi Stripe không khả dụng"
-              available={!!process.env.MOMO_PARTNER_CODE || false}
+              name="MoMo"
+              status="sắp ra mắt"
+              available={!!process.env.MOMO_PARTNER_CODE}
             />
             <PaymentMethodCard
-              name="SePay (ngân hàng API)"
-              status="khi Stripe không khả dụng"
-              available={!!process.env.SEPAY_API_KEY || false}
+              name="SePay"
+              status="sắp ra mắt"
+              available={!!process.env.SEPAY_API_KEY}
             />
           </div>
         </section>
@@ -168,12 +116,12 @@ export default async function BillingPage() {
               Nâng cấp lên Pro để mở khoá thêm tính năng
             </Link>
           ) : (
-            <>
-              {stripeCustomerId && hasStripe() ? (
-                <StripePortalButton customerId={stripeCustomerId} />
-              ) : null}
-              <CancelSubscriptionButton plan={plan} />
-            </>
+            <a
+              href="mailto:support@promptoptimizer.app?subject=Huỷ%20subscription"
+              className="block w-full rounded-lg border border-border bg-card py-3 text-center text-sm font-medium hover:bg-secondary"
+            >
+              Liên hệ huỷ subscription
+            </a>
           )}
 
           <Link
@@ -183,26 +131,6 @@ export default async function BillingPage() {
             So sánh các gói khác
           </Link>
         </section>
-
-        {/* Marketplace seller account */}
-        {plan !== 'free' && hasConnect ? (
-          <section className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6">
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-              Đã kết nối Stripe Connect
-            </div>
-            <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">
-              Bạn có thể bán prompt trên Marketplace và nhận 70% doanh thu.
-            </p>
-            <Link
-              href="/seller"
-              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
-            >
-              Mở Seller Dashboard
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          </section>
-        ) : null}
       </main>
       <Footer />
     </>
@@ -233,7 +161,7 @@ function PaymentMethodCard({
             : 'bg-secondary text-muted-foreground',
         )}
       >
-        {available ? 'Sẵn sàng' : 'Chưa cấu hình'}
+        {available ? 'Sẵn sàng' : 'Sắp ra mắt'}
       </span>
     </div>
   );

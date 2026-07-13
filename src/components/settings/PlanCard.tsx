@@ -1,16 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Crown, Sparkles, Building, CreditCard, Loader2, ExternalLink } from 'lucide-react';
-import { Button, Card } from '@/components/enhance/Select';
-import { useToast } from '@/components/ui/Toast';
+import { Crown, Sparkles, Building } from 'lucide-react';
+import { Card } from '@/components/enhance/Select';
 import Link from 'next/link';
 
 interface Props {
   plan: 'free' | 'pro' | 'team';
-  email: string;
-  /** Stripe configured? If false, show helpful instructions */
-  hasStripe: boolean;
 }
 
 const PLAN_META = {
@@ -19,33 +14,9 @@ const PLAN_META = {
   team: { name: 'Team', icon: Building, price: '$29', limit: '2.000 lượt/ngày' },
 };
 
-export function PlanCard({ plan, hasStripe }: Props) {
-  const [loading, setLoading] = useState(false);
-  const toast = useToast();
+export function PlanCard({ plan }: Props) {
   const meta = PLAN_META[plan];
   const Icon = meta.icon;
-
-  async function manage() {
-    setLoading(true);
-    try {
-      const r = await fetch('/api/billing/portal', { method: 'POST' });
-      const body = await r.json();
-      if (!r.ok) {
-        if (r.status === 401) {
-          toast.warning('Vui lòng đăng nhập');
-          return;
-        }
-        throw new Error(body.message ?? `Lỗi ${r.status}`);
-      }
-      window.location.href = body.url;
-    } catch (err) {
-      toast.error(
-        'Không mở được cổng thanh toán',
-        err instanceof Error ? err.message : 'Liên hệ support',
-      );
-      setLoading(false);
-    }
-  }
 
   return (
     <Card className="p-6">
@@ -75,19 +46,18 @@ export function PlanCard({ plan, hasStripe }: Props) {
           </p>
         ) : (
           <p>
-            Cảm ơn bạn đang dùng gói <strong>{meta.name}</strong>! Quản lý
-            subscription, thay đổi thẻ thanh toán, hoặc huỷ trên Stripe portal.
+            Cảm ơn bạn đang dùng gói <strong>{meta.name}</strong>. Subscription
+            hiện quản lý qua <strong>VietQR</strong> — liên hệ{' '}
+            <a
+              href="mailto:support@promptoptimizer.app"
+              className="text-primary hover:underline"
+            >
+              support@promptoptimizer.app
+            </a>{' '}
+            để thay đổi hoặc huỷ.
           </p>
         )}
       </div>
-
-      {!hasStripe ? (
-        <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-          <strong>⚙ Dev mode:</strong> Stripe chưa được cấu hình. Set{' '}
-          <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_PRICE_PRO</code>,{' '}
-          <code>STRIPE_PRICE_TEAM</code> trong <code>.env.local</code> để enable thanh toán thật.
-        </div>
-      ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {plan === 'free' ? (
@@ -99,15 +69,12 @@ export function PlanCard({ plan, hasStripe }: Props) {
             Nâng cấp Pro
           </Link>
         ) : (
-          <Button onClick={manage} disabled={loading || !hasStripe}>
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CreditCard className="h-4 w-4" />
-            )}
-            Quản lý subscription
-            <ExternalLink className="ml-1 h-3 w-3" />
-          </Button>
+          <Link
+            href="mailto:support@promptoptimizer.app"
+            className="inline-flex h-10 items-center rounded-lg border border-border bg-card px-4 text-sm hover:bg-secondary"
+          >
+            Liên hệ hỗ trợ
+          </Link>
         )}
         <Link
           href="/pricing"
