@@ -74,15 +74,16 @@ export function CheckoutSummary({ listing }: CheckoutSummaryProps) {
       <div className="flex items-start gap-2 rounded-2xl border border-border/60 bg-secondary/30 p-3 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
         <p>
-          Thanh toán an toàn qua Stripe (thẻ quốc tế), VNPay/MoMo (ngân hàng/ví VN) hoặc SePay
-          (chuyển khoản). License vĩnh viễn; truy cập nội dung ngay khi IPN xác nhận.
+          Thanh toán an toàn qua VNPay/MoMo (ngân hàng/ví VN) hoặc SePay
+          (chuyển khoản). Stripe không hỗ trợ merchant tại VN nên đã bỏ. License vĩnh viễn;
+          truy cập nội dung ngay khi IPN xác nhận.
         </p>
       </div>
 
       {listing.currency !== 'vnd' ? (
         <p className={cn('rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300')}>
-          Listing định giá bằng USD. Các cổng VN (VNPay/MoMo/SePay) chỉ hỗ trợ VND — chỉ có thể
-          thanh toán bằng thẻ quốc tế qua Stripe.
+          Listing định giá bằng USD. VNPay/MoMo/SePay chỉ hỗ trợ VND — Stripe đã bỏ vì không hỗ trợ merchant VN.
+          Anh/chị cần liên hệ seller đổi giá sang VND, hoặc admin bật thêm cổng thanh toán USD.
         </p>
       ) : null}
     </aside>

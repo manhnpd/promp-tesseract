@@ -31,7 +31,7 @@ const FAQS = [
   },
   {
     q: 'Có hỗ trợ VNPay/MoMo không?',
-    a: 'Có. VNPay (chuyển khoản ngân hàng + QR) và MoMo (ví điện tử) đều khả dụng, fallback khi Stripe không khả thi.',
+    a: 'Hiện tại subscription thanh toán qua VietQR (chuyển khoản ngân hàng VN — admin xác nhận). Tích hợp VNPay/MoMo/SePay cho subscription sẽ ra sau.',
   },
   {
     q: 'Có thể hủy bất cứ lúc nào?',
@@ -40,10 +40,10 @@ const FAQS = [
 ];
 
 const TRUST_BADGES = [
-  { label: 'Stripe', sub: 'Thẻ quốc tế' },
   { label: 'VNPay', sub: 'Chuyển khoản VN' },
   { label: 'MoMo', sub: 'Ví điện tử' },
   { label: 'SePay', sub: 'Ngân hàng API' },
+  { label: 'VietQR', sub: 'QR ngân hàng' },
 ];
 
 const PLANS = [

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Key } from 'lucide-react';
+import { Key, CheckCircle2, Info } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
@@ -8,8 +8,6 @@ import { PlanCard } from '@/components/settings/PlanCard';
 import { UsageStats } from '@/components/settings/UsageStats';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 import { getUserPlan } from '@/lib/subscriptions';
-import { hasStripe as stripeEnabled } from '@/lib/subscriptions';
-import { StripeWelcome } from '@/components/settings/StripeWelcome';
 
 export const metadata = { title: 'Cài đặt' };
 
@@ -39,7 +37,6 @@ export default async function SettingsPage({
 
   const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
-  const hasStripe = stripeEnabled();
 
   return (
     <>
@@ -48,17 +45,33 @@ export default async function SettingsPage({
         <h1 className="text-3xl font-bold">Cài đặt</h1>
         <p className="mt-1 text-muted-foreground">Quản lý tài khoản, gói và tuỳ chỉnh.</p>
 
-        {params.upgraded === '1' ? <StripeWelcome /> : null}
-        {params.billing === '1' ? (
-          <div className="mt-4 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-sky-700 dark:text-sky-300">
-            Đã mở Stripe customer portal. Nếu có thay đổi gói, vui lòng refresh trang này sau vài giây.
+        {params.upgraded === '1' ? (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="text-sm">
+              <p className="font-semibold">Yêu cầu nâng cấp đã gửi tới admin!</p>
+              <p className="mt-1 text-emerald-700/80 dark:text-emerald-300/80">
+                Thanh toán qua VietQR — chuyển khoản đúng nội dung trong trang QR
+                rồi admin sẽ xác nhận trong vài giờ. Plan sẽ tự động cập nhật khi
+                admin duyệt.
+              </p>
+            </div>
           </div>
         ) : null}
 
         <div className="mt-8 space-y-6">
+          <div className="flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <p>
+              Stripe không hỗ trợ đăng ký merchant tại Việt Nam. Subscription
+              đang dùng VietQR (admin xác nhận thủ công). Chúng tôi sẽ tích hợp
+              VNPay / MoMo / SePay sau.
+            </p>
+          </div>
+
           <UsageStats userId={user.id} />
 
-          <PlanCard plan={plan} email={user.email} hasStripe={hasStripe} />
+          <PlanCard plan={plan} />
 
           <section className="rounded-2xl border border-border bg-card/40 p-6">
             <div className="mb-4 flex items-start justify-between gap-3">

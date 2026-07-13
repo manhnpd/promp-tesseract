@@ -66,49 +66,34 @@ export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props
   async function checkout(plan: Exclude<Plan, 'free'>) {
     setLoading(plan);
     try {
-      // 1. Stripe (primary)
-      const res = await fetch('/api/stripe/checkout', {
+      // Stripe removed — no VN support. Subscription billing goes
+      // through VietQR (admin-confirmed bank transfer).
+      const vqrRes = await fetch('/api/billing/vietqr-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      const body = (await res.json().catch(() => ({}))) as {
-        url?: string;
+      const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
+        sessionId?: string;
         error?: string;
       };
-      if (res.ok && body.url) {
-        window.location.href = body.url;
-        return;
-      }
-      if (res.status === 401) {
+      if (vqrRes.status === 401) {
         toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
         router.push(`/login?next=/pricing`);
         return;
       }
-
-      // 2. Stripe unavailable → VietQR (bank transfer for Vietnamese users)
+      if (vqrRes.ok && vqrBody.sessionId) {
+        router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
+        return;
+      }
+      // VietQR unavailable — show informative error.
       if (
-        body.error === 'stripe_not_configured' ||
-        body.error === 'price_not_configured' ||
-        res.status === 503
+        vqrBody.error === 'vietqr_disabled' ||
+        vqrBody.error === 'vietqr_misconfigured'
       ) {
-        const vqrRes = await fetch('/api/billing/vietqr-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan }),
-        });
-        const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
-          sessionId?: string;
-          error?: string;
-        };
-        if (vqrRes.ok && vqrBody.sessionId) {
-          router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
-          return;
-        }
-        // 3. Both unavailable
         toast.error(
           'Thanh toán chưa sẵn sàng',
-          'Stripe và VietQR đều chưa cấu hình. Liên hệ support@promptoptimizer.app để bật thanh toán.',
+          'VietQR chưa cấu hình. Liên hệ support@promptoptimizer.app để bật thanh toán.',
         );
         return;
       }

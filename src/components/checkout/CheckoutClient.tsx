@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Loader2,
-  CreditCard,
   Banknote,
   Wallet,
   QrCode,
@@ -16,42 +15,29 @@ import type { MarketplaceListing } from '@/lib/marketplace/queries';
 import { CheckoutProviderCard } from './CheckoutProviderCard';
 import { useToast } from '@/components/ui/Toast';
 
-type ProviderId = 'stripe' | 'vnpay' | 'momo' | 'sepay';
+type ProviderId = 'vnpay' | 'momo' | 'sepay';
 
 interface CheckoutClientProps {
   listing: MarketplaceListing;
   isLoggedIn: boolean;
 }
 
+// Stripe removed from the picker — VN-only support. Adding international
+// card payments back later will need a non-Stripe provider since Stripe
+// doesn't onboard VN merchants.
 const PROVIDERS: Array<{
   id: ProviderId;
   label: string;
   sublabel: string;
   bullets: string[];
-  icon: typeof CreditCard;
+  icon: typeof Banknote;
   endpoint: string;
   /** Field on the JSON response that contains the redirect URL. */
-  redirectField: 'url' | 'paymentUrl' | 'payUrl' | 'checkoutUrl';
+  redirectField: 'paymentUrl' | 'payUrl' | 'checkoutUrl';
   accent: { ring: string; bg: string; text: string; badgeBg: string };
   /** Whether this provider supports the listing's currency. */
   supportsCurrency: (_currency: string) => boolean;
 }> = [
-  {
-    id: 'stripe',
-    label: 'Stripe',
-    sublabel: 'Thẻ quốc tế (Visa, Mastercard, Amex)',
-    bullets: ['Visa', 'Mastercard', 'Apple Pay'],
-    icon: CreditCard,
-    endpoint: '/api/payment/stripe/create',
-    redirectField: 'url',
-    accent: {
-      ring: 'border-primary',
-      bg: 'bg-primary/10',
-      text: 'text-primary',
-      badgeBg: 'bg-primary',
-    },
-    supportsCurrency: (_currency) => true,
-  },
   {
     id: 'vnpay',
     label: 'VNPay',
@@ -111,12 +97,12 @@ const PROVIDERS: Array<{
  *  4. Errors: Toast.
  *
  * No new API routes; this component is a thin UX wrapper around the existing
- * POST /api/payment/{stripe,vnpay,momo,sepay}/create endpoints.
+ * POST /api/payment/{vnpay,momo,sepay}/create endpoints.
  */
 export function CheckoutClient({ listing, isLoggedIn }: CheckoutClientProps) {
   const router = useRouter();
   const toast = useToast();
-  const [provider, setProvider] = useState<ProviderId>('stripe');
+  const [provider, setProvider] = useState<ProviderId>('vnpay');
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
 
