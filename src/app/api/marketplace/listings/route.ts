@@ -6,6 +6,7 @@ import {
   dataListPublishedListings,
   dataListSellerListings,
   dataGetConnectAccount,
+  dataUpdateListing,
 } from '@/lib/marketplace/queries';
 import { isValidPrice } from '@/lib/marketplace/fee';
 
@@ -20,6 +21,7 @@ const CreateListingSchema = z.object({
   priceCents: z.number().int().positive(),
   currency: z.enum(['usd', 'vnd']).default('usd'),
   previewLines: z.number().int().min(1).max(20).default(5),
+  status: z.enum(['draft', 'published']).default('draft'),
 });
 
 export async function GET(req: NextRequest) {
@@ -113,6 +115,14 @@ export async function POST(req: NextRequest) {
       currency: parsed.data.currency,
       previewLines: parsed.data.previewLines,
     });
+    // If seller opted to publish at creation time, flip the status.
+    if (parsed.data.status === 'published' && listing.id) {
+      await dataUpdateListing({
+        id: listing.id,
+        sellerId: Number(user.id),
+        patch: { status: 'published' },
+      });
+    }
     return NextResponse.json({ listing });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Create listing failed';

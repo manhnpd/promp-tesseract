@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   RotateCcw,
   ChevronDown,
+  Save,
 } from 'lucide-react';
 import { Card } from '@/components/enhance/Select';
 import { useToast } from '@/components/ui/Toast';
@@ -41,6 +42,29 @@ interface FormState {
   priceWhole: number;
   currency: Currency;
   previewLines: number;
+  /** Listing publication state. Only meaningful in edit mode — create always starts as draft. */
+  status: 'draft' | 'published' | 'unlisted';
+}
+
+/** Optional pre-populated state for edit mode. */
+export interface ListingInitialState {
+  id: number;
+  title: string;
+  description: string;
+  promptBody: string;
+  category: Category;
+  tags: string[];
+  priceCents: number;
+  currency: Currency;
+  previewLines: number;
+  status: 'draft' | 'published' | 'unlisted';
+}
+
+interface FormProps {
+  /** 'create' (default) shows the new-listing flow; 'edit' shows the edit flow. */
+  mode?: 'create' | 'edit';
+  /** Existing listing values when editing. */
+  initial?: ListingInitialState;
 }
 
 const PII_EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
@@ -62,6 +86,21 @@ function emptyForm(): FormState {
     priceWhole: 5,
     currency: 'usd',
     previewLines: 5,
+    status: 'draft',
+  };
+}
+
+function initialToForm(initial: ListingInitialState): FormState {
+  return {
+    title: initial.title,
+    description: initial.description,
+    promptBody: initial.promptBody,
+    category: (initial.category as Category) ?? 'general',
+    tags: initial.tags,
+    priceWhole: initial.priceCents / 100,
+    currency: (initial.currency as Currency) ?? 'usd',
+    previewLines: initial.previewLines,
+    status: initial.status,
   };
 }
 
@@ -73,26 +112,35 @@ function formatPricePreview(whole: number, currency: Currency): string {
   return `$${whole.toFixed(2)}`;
 }
 
-export function NewListingForm() {
+export function NewListingForm({ mode = 'create', initial }: FormProps = {}) {
   const router = useRouter();
   const toast = useToast();
-  const [form, setForm] = useState<FormState>(emptyForm);
+  // localStorage autosave only in create mode — in edit mode we don't want
+  // a stale snapshot from a previous session leaking into the live listing.
+  const isEdit = mode === 'edit' && Boolean(initial);
+  const [form, setForm] = useState<FormState>(() =>
+    isEdit && initial ? initialToForm(initial) : emptyForm(),
+  );
   const [loading, setLoading] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const [hasDraft, setHasDraft] = useState(false);
 
-  // — localStorage autosave (writes on any field change, debounced)
+  // — localStorage autosave (writes on any field change, debounced).
+  // Skipped entirely in edit mode — a stale snapshot would clobber the
+  // user's current work when they reopen the page.
   useEffect(() => {
+    if (isEdit) return;
     try {
       const raw = window.localStorage.getItem(AUTOSAVE_KEY);
       if (raw) setHasDraft(true);
     } catch {
       /* localStorage unavailable */
     }
-  }, []);
+  }, [isEdit]);
 
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    if (isEdit) return;
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     // Skip persistence while the form is in its pristine/empty state so we
     // don't ship a useless draft snapshot for users who haven't typed.
@@ -114,7 +162,7 @@ export function NewListingForm() {
         /* noop */
       }
     }, AUTOSAVE_DELAY_MS);
-  }, [form]);
+  }, [form, isEdit]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -171,7 +219,12 @@ export function NewListingForm() {
     }
   }
 
-  async function submit(e: React.FormEvent) {
+  /**
+   * Run the submit. `targetStatus` lets the caller pick between "save as
+   * draft" and "publish now" — used by the two-button submit bar in
+   * edit mode. In create mode `targetStatus` defaults to 'draft'.
+   */
+  async function submit(e: React.FormEvent, targetStatus: 'draft' | 'published' = 'draft') {
     e.preventDefault();
     if (form.tags.length < 1) {
       toast.error('Thêm ít nhất 1 tag để buyer dễ tìm kiếm');
@@ -186,40 +239,59 @@ export function NewListingForm() {
     }
     setLoading(true);
     try {
-      const res = await fetch('/api/marketplace/listings', {
-        method: 'POST',
+      const payload = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        promptBody: form.promptBody.trim(),
+        category: form.category,
+        tags: form.tags,
+        priceCents: Math.round(form.priceWhole * 100),
+        currency: form.currency,
+        previewLines: form.previewLines,
+        ...(isEdit ? { status: targetStatus } : { status: targetStatus }),
+      };
+      const url = isEdit && initial ? `/api/marketplace/listings/${initial.id}` : '/api/marketplace/listings';
+      const method = isEdit ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: form.title.trim(),
-          description: form.description.trim(),
-          promptBody: form.promptBody.trim(),
-          category: form.category,
-          tags: form.tags,
-          priceCents: Math.round(form.priceWhole * 100),
-          currency: form.currency,
-          previewLines: form.previewLines,
-        }),
+        body: JSON.stringify(payload),
       });
       const body = (await res.json().catch(() => ({}))) as {
-        listing?: { id: number };
+        listing?: { id: number; status?: string };
         message?: string;
         error?: string;
       };
       if (!res.ok) {
         throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
       }
-      // Drop the autosave on success.
+      // Drop autosave on success.
       try {
         window.localStorage.removeItem(AUTOSAVE_KEY);
       } catch {
         /* noop */
       }
-      toast.success('Đã tạo listing (draft)', 'Sau khi review bạn có thể publish từ dashboard.');
-      if (body.listing?.id) router.push(`/marketplace/${body.listing.id}`);
-      else router.push('/seller/listings');
-      router.refresh();
+      if (isEdit) {
+        toast.success(
+          targetStatus === 'published' ? 'Đã lưu + đăng công khai' : 'Đã lưu nháp',
+          'Thay đổi đã có hiệu lực.',
+        );
+        router.push(`/marketplace/${initial?.id ?? body.listing?.id ?? ''}`);
+        router.refresh();
+      } else {
+        toast.success(
+          targetStatus === 'published' ? 'Đã đăng công khai' : 'Đã tạo listing (draft)',
+          'Sau khi review bạn có thể chỉnh sửa từ dashboard.',
+        );
+        if (body.listing?.id) router.push(`/marketplace/${body.listing.id}`);
+        else router.push('/seller/listings');
+        router.refresh();
+      }
     } catch (err) {
-      toast.error('Tạo listing thất bại', err instanceof Error ? err.message : 'Lỗi');
+      toast.error(
+        isEdit ? 'Lưu thất bại' : 'Tạo listing thất bại',
+        err instanceof Error ? err.message : 'Lỗi',
+      );
     } finally {
       setLoading(false);
     }
@@ -512,20 +584,48 @@ export function NewListingForm() {
         </div>
       </div>
 
-      {/* Submit bar — sticky on the bottom for long forms */}
+      {/* Submit bar — sticky on the bottom for long forms.
+          In create mode: one button submits as draft.
+          In edit mode: two buttons — "Lưu nháp" + "Đăng công khai". */}
       <div className="sticky bottom-0 -mx-4 mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <p className="text-xs text-muted-foreground">
-          Listing mới tạo ở trạng thái <strong className="text-foreground">draft</strong>.
-          Sau khi review, publish từ <code className="rounded bg-secondary px-1">/seller/listings</code>.
+          {isEdit ? (
+            <>Đang sửa listing <code className="rounded bg-secondary px-1">#{initial?.id}</code>. Có thể lưu nháp hoặc đăng ngay.</>
+          ) : (
+            <>Listing mới tạo ở trạng thái <strong className="text-foreground">draft</strong>. Sau khi review, publish từ <code className="rounded bg-secondary px-1">/seller/listings</code>.</>
+          )}
         </p>
-        <button
-          type="submit"
-          disabled={loading || hasErrors}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          {loading ? 'Đang tạo…' : 'Tạo listing'}
-        </button>
+        {isEdit ? (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={(e) => submit(e as unknown as React.FormEvent, 'draft')}
+              disabled={loading || hasErrors}
+              className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-semibold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Lưu nháp
+            </button>
+            <button
+              type="button"
+              onClick={(e) => submit(e as unknown as React.FormEvent, 'published')}
+              disabled={loading || hasErrors}
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              Đăng công khai
+            </button>
+          </div>
+        ) : (
+          <button
+            type="submit"
+            disabled={loading || hasErrors}
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {loading ? 'Đang tạo…' : 'Tạo listing'}
+          </button>
+        )}
       </div>
     </form>
   );
