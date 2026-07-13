@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { AuthForm } from '@/components/auth/AuthForms';
 import { AuthShell } from '@/components/auth/AuthShell';
+import { isProviderConfigured } from '@/lib/oauth';
 
 export const metadata = { title: 'Đăng nhập · Prompt Optimizer' };
 
@@ -11,6 +12,12 @@ const BENEFITS = [
 ];
 
 export default function LoginPage() {
+  // Compute provider availability server-side so the OAuth buttons can be
+  // disabled (instead of 503-failing on click) when an env is missing.
+  const providers = {
+    google: isProviderConfigured('google'),
+    github: isProviderConfigured('github'),
+  };
   return (
     <AuthShell
       mode="login"
@@ -19,7 +26,7 @@ export default function LoginPage() {
       benefits={BENEFITS}
     >
       <Suspense>
-        <AuthForm initialMode="login" />
+        <AuthForm initialMode="login" providers={providers} />
       </Suspense>
     </AuthShell>
   );

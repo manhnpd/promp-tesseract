@@ -9,6 +9,7 @@ import {
   EyeOff,
   AlertCircle,
   ArrowRight,
+  Info,
 } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
 import { cn } from '@/lib/utils';
@@ -21,11 +22,43 @@ interface FieldError {
   form?: string;
 }
 
+/** Provider availability — sourced server-side so unconfigured buttons
+ *  are visibly disabled (instead of 503-failing on click). */
+export type OAuthProviders = {
+  google: boolean;
+  github: boolean;
+};
+
 interface Props {
   /** Initial mode controlled by route — /login → 'login', /signup → 'signup' */
   initialMode?: 'login' | 'signup';
-  /** Where to send users when they toggle tabs. */
-  alternateHref?: string;
+  /** Which OAuth providers are configured. Unconfigured ones render disabled. */
+  providers?: OAuthProviders;
+}
+
+/** Maps the OAuth callback `?error=` value to a friendly Vietnamese message.
+ *  Mirror of error codes that `/api/auth/oauth/[provider]/callback/route.ts`
+ *  may emit when redirecting back to the login page. */
+function oauthErrorMessage(code: string | null): string | null {
+  if (!code) return null;
+  // Strip any "oauth_" prefix duplicates or query noise.
+  const c = code.replace(/^oauth_/, '').trim();
+  switch (c) {
+    case 'access_denied':
+      return 'Bạn đã huỷ quyền truy cập trên cổng OAuth. Vui lòng thử lại hoặc dùng email + mật khẩu.';
+    case 'state_mismatch':
+      return 'Phiên OAuth không hợp lệ (state mismatch). Vui lòng thử lại — phiên có thể đã hết hạn.';
+    case 'exchange_failed':
+      return 'Không trao đổi được token với cổng OAuth. Vui lòng thử lại hoặc liên hệ admin.';
+    case 'no_email':
+      return 'Tài khoản OAuth chưa xác minh email. Vui lòng verify trên cổng provider trước.';
+    case 'missing_params':
+      return 'Callback thiếu tham số. Vui lòng thử lại từ đầu.';
+    case 'not_configured':
+      return 'Cổng OAuth chưa được cấu hình trên production. Liên hệ admin để bật.';
+    default:
+      return `Đăng nhập OAuth thất bại (${code}). Vui lòng thử lại.`;
+  }
 }
 
 /**
@@ -33,7 +66,7 @@ interface Props {
  * URL controls initial mode (preserves deep links + back button),
  * but user can switch tabs without navigating.
  */
-export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
+export function AuthForm({ initialMode = 'login', providers }: Props) {
   const router = useRouter();
   const search = useSearchParams();
   // Default after auth: signup -> onboard flow (?), login -> dashboard
@@ -53,6 +86,24 @@ export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
   const [errors, setErrors] = useState<FieldError & { name?: string }>({});
   const [loading, setLoading] = useState(false);
   const [remember, setRemember] = useState(false);
+  /** Tracks which OAuth button was clicked — guards against double-click. */
+  const [pendingProvider, setPendingProvider] = useState<'google' | 'github' | null>(null);
+
+  // Surface OAuth callback errors that the `/[provider]/callback` route
+  // attached as ?error=. We read them once per render and clear the URL
+  // so refresh doesn't keep showing them.
+  const callbackError = oauthErrorMessage(search.get('error'));
+  useEffect(() => {
+    if (callbackError && search.get('error')) {
+      // Replace URL without the `error=` param so the back button doesn't
+      // replay the same toast.
+      const params = new URLSearchParams(search.toString());
+      params.delete('error');
+      const qs = params.toString();
+      router.replace(`/login${qs ? `?${qs}` : ''}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const emailId = useId();
   const passwordId = useId();
@@ -316,10 +367,52 @@ export function AuthForm({ initialMode = 'login', alternateHref }: Props) {
         <div className="flex-1 border-t border-border" />
       </div>
 
+      {/* Callback error banner — surfaces errors that /api/auth/oauth/[provider]/callback
+          redirected back with (e.g. user denied consent, state mismatch). */}
+      {callbackError && !errors.form ? (
+        <div
+          id={formErrorId}
+          role="alert"
+          aria-live="polite"
+          className="mt-5 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{callbackError}</span>
+        </div>
+      ) : null}
+
+      {/* "Both providers unconfigured" info — tells the user that OAuth is
+          intentionally offline until admin sets env vars. */}
+      {providers && !providers.google && !providers.github ? (
+        <div
+          role="status"
+          className="mt-5 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <p>
+            Đăng nhập Google/GitHub đang tạm ngưng. Vui lòng dùng email + mật khẩu hoặc liên hệ admin.
+          </p>
+        </div>
+      ) : null}
+
       {/* OAuth */}
-      <div className="space-y-2">
-        <OAuthButton provider="google">Đăng {isLogin ? 'nhập' : 'ký'} bằng Google</OAuthButton>
-        <OAuthButton provider="github">Đăng {isLogin ? 'nhập' : 'ký'} bằng GitHub</OAuthButton>
+      <div className="mt-5 space-y-2">
+        <OAuthButton
+          provider="google"
+          enabled={providers?.google !== false}
+          pending={pendingProvider === 'google'}
+          onPending={setPendingProvider}
+        >
+          Đăng {isLogin ? 'nhập' : 'ký'} bằng Google
+        </OAuthButton>
+        <OAuthButton
+          provider="github"
+          enabled={providers?.github !== false}
+          pending={pendingProvider === 'github'}
+          onPending={setPendingProvider}
+        >
+          Đăng {isLogin ? 'nhập' : 'ký'} bằng GitHub
+        </OAuthButton>
       </div>
 
       {/* Footer */}
@@ -430,21 +523,74 @@ function Field({
 function OAuthButton({
   provider,
   children,
+  enabled = true,
+  pending = false,
+  onPending,
 }: {
   provider: 'google' | 'github';
   children: React.ReactNode;
+  /** If false, renders as disabled with a "chưa được cấu hình" tooltip. */
+  enabled?: boolean;
+  /** If true, replaces the icon with a spinner and disables the link. */
+  pending?: boolean;
+  /** Caller wires this so only the active provider shows pending.
+   *  The provider value is unused in the body — we only need the set
+   *  effect to flip the button into pending state. */
+  onPending?: (_p: 'google' | 'github' | null) => void;
 }) {
+  const label = provider === 'google' ? 'Google' : 'GitHub';
+
+  if (!enabled) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        title={`${label} chưa được cấu hình. Thêm ${provider.toUpperCase()}_CLIENT_ID + ${provider.toUpperCase()}_CLIENT_SECRET vào Vercel env.`}
+        className="glass glass-sm inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-lg text-sm font-medium text-muted-foreground opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 touch-manipulation"
+      >
+        {provider === 'google' ? (
+          <GoogleIcon className="h-4 w-4 grayscale" />
+        ) : (
+          <GitHubIcon className="h-4 w-4 grayscale" />
+        )}
+        <span>{children}</span>
+        <span className="ml-1 rounded bg-secondary px-1.5 py-0.5 text-[10px] uppercase tracking-wide">
+          Chưa bật
+        </span>
+      </button>
+    );
+  }
+
   return (
     <a
       href={`/api/auth/oauth/${provider}`}
-      className="glass glass-sm inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg text-sm font-medium text-foreground transition-colors hover:bg-white/40 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] touch-manipulation motion-reduce:active:scale-100"
+      onClick={(e) => {
+        // Guard against double-clicks; the link does a full nav so we also
+        // flip the surrounding buttons into pending state.
+        if (pending || onPending === undefined) return;
+        // Allow modifier-click (open in new tab) to bypass the spinner.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        onPending(provider);
+        window.location.href = `/api/auth/oauth/${provider}`;
+      }}
+      aria-busy={pending ? 'true' : undefined}
+      className={cn(
+        'glass glass-sm inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg text-sm font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] touch-manipulation motion-reduce:active:scale-100',
+        pending
+          ? 'pointer-events-none opacity-70'
+          : 'hover:bg-white/40 dark:hover:bg-white/10',
+      )}
     >
-      {provider === 'google' ? (
+      {pending ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      ) : provider === 'google' ? (
         <GoogleIcon className="h-4 w-4" />
       ) : (
         <GitHubIcon className="h-4 w-4" />
       )}
-      <span>{children}</span>
+      <span>{pending ? 'Đang chuyển đến ' + label + '…' : children}</span>
     </a>
   );
 }
