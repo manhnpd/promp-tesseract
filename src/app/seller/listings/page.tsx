@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Plus, ArrowLeft, Store } from 'lucide-react';
+import { Plus, ArrowLeft, Store, Pencil, ExternalLink } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
@@ -88,22 +88,44 @@ export default async function SellerListingsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 sm:flex-col sm:items-end">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      l.status === 'published'
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : l.status === 'draft'
-                          ? 'bg-secondary text-muted-foreground'
-                          : l.status === 'unlisted'
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'bg-red-500/15 text-red-700 dark:text-red-300'
-                    }`}
-                  >
-                    {l.status}
-                  </span>
-                  <span className="text-lg font-bold tabular-nums text-primary">
-                    {formatPrice(l.price_cents)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:justify-end">
+                    {l.status === 'published' ? (
+                      <a
+                        href={`/marketplace/${l.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-secondary"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Xem
+                      </a>
+                    ) : null}
+                    <Link
+                      href={`/seller/listings/${l.id}/edit`}
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-secondary"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      Chỉnh sửa
+                    </Link>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        l.status === 'published'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : l.status === 'draft'
+                            ? 'bg-secondary text-muted-foreground'
+                            : l.status === 'unlisted'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                      }`}
+                    >
+                      {l.status}
+                    </span>
+                    <span className="text-lg font-bold tabular-nums text-primary">
+                      {formatPrice(l.price_cents)}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
