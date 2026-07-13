@@ -97,6 +97,12 @@ export default function DocsPage() {
 
         <section className="mt-12">
           <h2 className="text-2xl font-bold">Endpoints</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Public stable API surface (all require{' '}
+            <code className="rounded bg-secondary px-1">Authorization: Bearer po_live_…</code>
+            ). Nội bộ <code>/api/refine</code>, <code>/api/chain</code>,{' '}
+            <code>/api/batch</code> vẫn cookie-auth — v1 wrappers sẽ ra sau.
+          </p>
           <div className="mt-4 overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-secondary/40 text-xs uppercase text-muted-foreground">
@@ -108,10 +114,6 @@ export default function DocsPage() {
               </thead>
               <tbody>
                 <EndpointRow method="POST" path="/api/v1/enhance" desc="Tối ưu prompt" />
-                <EndpointRow method="POST" path="/api/v1/test" desc="Gửi prompt tới LLM" />
-                <EndpointRow method="POST" path="/api/v1/refine" desc="Magic Refine — cải tiến prompt dựa trên output" />
-                <EndpointRow method="POST" path="/api/v1/image-enhance" desc="Tối ưu prompt tạo ảnh (Midjourney, DALL-E)" />
-                <EndpointRow method="POST" path="/api/v1/chain" desc="Decompose prompt phức tạp thành sub-tasks" />
                 <EndpointRow method="GET" path="/api/v1/keys" desc="Liệt kê API keys của bạn" />
                 <EndpointRow method="POST" path="/api/v1/keys" desc="Tạo API key mới" />
                 <EndpointRow method="DELETE" path="/api/v1/keys?id=1" desc="Thu hồi API key" />
