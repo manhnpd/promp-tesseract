@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import { dataGetUser } from '@/lib/data';
-import { db, queryOne } from '@/lib/db';
-import { setUserPlan, type Plan } from '@/lib/subscriptions';
+import { db } from '@/lib/db';
+import type { Plan } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 

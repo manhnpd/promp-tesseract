@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { db, queryOne } from '@/lib/db';
 import {
   duplicatePrompt,
   ensureTaxonomyTables,

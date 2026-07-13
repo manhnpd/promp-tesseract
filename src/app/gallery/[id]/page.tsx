@@ -19,10 +19,6 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-function safeParse<T>(text: string, fb: T): T {
-  try { return JSON.parse(text) as T; } catch { return fb; }
-}
-
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
   const numeric = Number(id);

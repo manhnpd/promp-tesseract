@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Crown, Sparkles, Building, Loader2, Check } from 'lucide-react';
+import { Sparkles, Building, Loader2, Check } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/enhance/Select';
 import { useToast } from '@/components/ui/Toast';

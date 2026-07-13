@@ -154,7 +154,7 @@ function CommentItem({
   replies: CommentRow[];
   onChanged: () => Promise<void>;
   replyTo: number | null;
-  setReplyTo: (n: number | null) => void;
+  setReplyTo: (_n: number | null) => void;
   currentUserId: number | null;
 }) {
   const toast = useToast();

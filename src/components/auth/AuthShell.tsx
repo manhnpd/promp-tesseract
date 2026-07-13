@@ -29,7 +29,7 @@ interface Props {
  */
 export function AuthShell({
   children,
-  mode,
+  mode: _mode,
   brandTagline = 'PROMPT OPTIMIZER · KHÔNG GIAN LÀM VIỆC PROMPT',
   brandHeadline,
   brandDescription,

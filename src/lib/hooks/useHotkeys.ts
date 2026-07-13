@@ -29,7 +29,7 @@ export interface HotkeyEntry {
   /** Fires even when an input/textarea/contenteditable is focused. Default false. */
   allowInInputs?: boolean;
   /** The action to run when the combination matches. */
-  handler: (e: KeyboardEvent) => void;
+  handler: (_e: KeyboardEvent) => void;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {

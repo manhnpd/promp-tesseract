@@ -4,14 +4,12 @@ import { useState, useRef, useCallback, type DragEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Upload,
   FileText,
   Download,
   Trash2,
   AlertTriangle,
   Loader2,
   Sparkles,
-  Globe,
   Check,
   X,
   FileUp,

@@ -297,7 +297,7 @@ function FilterSelect({
   options,
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (_v: string) => void;
   placeholder: string;
   options: Array<{ value: string; label: string }>;
 }) {

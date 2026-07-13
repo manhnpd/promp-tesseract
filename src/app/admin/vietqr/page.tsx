@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { VietQrClient } from '@/components/admin/VietQrClient';
 

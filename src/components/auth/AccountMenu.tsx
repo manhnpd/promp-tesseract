@@ -93,7 +93,6 @@ export function AccountMenu() {
   }
 
   const showProBadge = user.plan === 'pro' || user.plan === 'team';
-  const showProLink = !showProBadge;
 
   return (
     <div ref={ref} className="relative">

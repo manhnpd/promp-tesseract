@@ -9,10 +9,6 @@ export const maxDuration = 30;
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 /**
  * POST /api/marketplace/listings/[id]/purchase
  *

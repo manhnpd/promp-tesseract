@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { AB_COOKIE, AB_VARIANTS, pickRandomVariant } from '@/lib/ab';
+import { AB_COOKIE, pickRandomVariant } from '@/lib/ab';
 
 /**
  * Adds security headers to every response.

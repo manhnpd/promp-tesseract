@@ -16,7 +16,7 @@ const TURSO_URL = process.env.TURSO_DATABASE_URL;
 const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN;
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __db__: Client | undefined;
 }
 

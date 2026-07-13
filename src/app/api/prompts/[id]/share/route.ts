@@ -11,10 +11,6 @@ const ShareSchema = z.object({
   permission: z.enum(['read', 'write', 'admin']),
 });
 
-interface Params {
-  params: Promise<{ id: string }>;
-}
-
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const promptId = Number((await params).id);
   if (!Number.isFinite(promptId)) {

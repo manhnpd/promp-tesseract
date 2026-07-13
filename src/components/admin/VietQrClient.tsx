@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  Banknote,
   Copy,
 } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
@@ -88,8 +87,6 @@ export function VietQrClient() {
       setConfirmingId(null);
     }
   }
-
-  const pendingCount = filter === 'pending' ? payments.length : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -204,7 +201,7 @@ function PaymentRow({
   payment: Payment;
   onConfirm: () => void;
   confirming: boolean;
-  copyFn: (text: string, label: string) => Promise<void> | void;
+  copyFn: (_text: string, _label: string) => Promise<void> | void;
 }) {
   const expired = new Date(p.expires_at).getTime() < Date.now();
   const confirmed = p.status === 'confirmed';

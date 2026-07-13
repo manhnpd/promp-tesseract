@@ -8,7 +8,7 @@ import {
 import { cacheKey, getCached, setCached } from '@/lib/cache';
 import { detectSensitive, getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
-import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { tryConsumeTokens } from '@/lib/subscriptions';
 import type { Language } from '@/lib/types';
 
 export const runtime = 'nodejs';

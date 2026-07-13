@@ -25,7 +25,7 @@ export interface ClaudeResult {
 
 export async function callClaude(
   msg: ClaudeMessage,
-  model: AIModel = 'claude-haiku',
+  _model: AIModel = 'claude-haiku',
 ): Promise<ClaudeResult> {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('claude_unavailable');

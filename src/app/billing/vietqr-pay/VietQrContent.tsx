@@ -29,7 +29,7 @@ export function VietQrContent() {
   const [accountName, setAccountName] = useState('');
   const [amountVnd, setAmountVnd] = useState(0);
   const [addInfo, setAddInfo] = useState('');
-  const [expiresInSec, setExpiresInSec] = useState(0);
+  const [_expiresInSec, setExpiresInSec] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');

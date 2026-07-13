@@ -277,7 +277,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     // Log and still respond 200 — we don't want Stripe to retry on transient DB errors.
-    // eslint-disable-next-line no-console
+     
     console.error('stripe webhook handler failed', event?.type, err);
   }
 

@@ -13,7 +13,6 @@ import {
 import { Button, Card, Badge } from './Select';
 import { DiffView } from './DiffView';
 import { ExplainPanel } from './ExplainPanel';
-import { QualityScore } from './QualityScore';
 // QualityScore pulls in recharts (~100 KB gz). Lazy-load so the home page
 // doesn't pay the cost upfront — only the user who gets an enhance result
 // does (and they already have full attention).

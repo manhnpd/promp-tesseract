@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Sparkles, Zap, ShieldCheck, Globe } from 'lucide-react';
+import { Zap, ShieldCheck, Globe } from 'lucide-react';
 import { HeroTryItCTA } from './HeroTryItCTA';
 import { HeroVariant } from './HeroVariant';
 import { AB_COOKIE, AB_VARIANTS, isAbVariant } from '@/lib/ab';

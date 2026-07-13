@@ -148,7 +148,7 @@ export default function DocsPage() {
   );
 }
 
-function CodeBlock({ lang, code }: { lang: string; code: string }) {
+function CodeBlock({ lang: _lang, code }: { lang: string; code: string }) {
   return (
     <pre className="mt-3 overflow-x-auto rounded-lg bg-secondary/50 p-4 text-xs leading-relaxed">
       <code>{code}</code>
