@@ -1,61 +1,94 @@
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
-import { listAudit } from '@/lib/audit';
+import {
+  listAuditPaginated,
+  listAuditActionTypes,
+  type AuditFilters,
+} from '@/lib/audit';
+import { AuditClient } from '@/components/admin/AuditClient';
 
 export const metadata = { title: 'Admin · Audit Log' };
 
-export default async function AdminAuditPage() {
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const PAGE_SIZE = 50;
+
+type DateRange = 'all' | '1d' | '7d' | '30d' | '90d';
+const VALID_RANGES = new Set<DateRange>(['all', '1d', '7d', '30d', '90d']);
+
+/**
+ * Compute the rolling-window lower bound for the "range" filter.
+ * Returns undefined when range = "all" (no lower bound).
+ */
+function rangeToSince(range: DateRange): string | undefined {
+  if (range === 'all') return undefined;
+  const days = Number(range.replace('d', ''));
+  if (!Number.isFinite(days)) return undefined;
+  const d = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  return d.toISOString().replace('T', ' ').slice(0, 19);
+}
+
+function asString(v: string | string[] | undefined): string {
+  if (Array.isArray(v)) return v[0] ?? '';
+  return v ?? '';
+}
+
+export default async function AdminAuditPage({ searchParams }: PageProps) {
   return (
     <AdminGuard>
-      <AuditInner />
+      <AuditInner searchParams={searchParams} />
     </AdminGuard>
   );
 }
 
-async function AuditInner() {
+async function AuditInner({ searchParams }: PageProps) {
   const user = await dataGetUser();
   if (!user) return null;
-  const entries = await listAudit(200);
+
+  const sp = await searchParams;
+  const q = asString(sp.q).trim();
+  const action = asString(sp.action).trim();
+  const actor = asString(sp.actor).trim();
+  const rangeRaw = asString(sp.range) || 'all';
+  const range: DateRange = VALID_RANGES.has(rangeRaw as DateRange)
+    ? (rangeRaw as DateRange)
+    : 'all';
+  const page = Math.max(1, Number(asString(sp.page)) || 1);
+
+  const since = rangeToSince(range);
+  const filters: AuditFilters = {
+    search: q || undefined,
+    action: action || undefined,
+    actorEmail: actor || undefined,
+    since,
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  };
+
+  const [{ entries, total }, actionTypes] = await Promise.all([
+    listAuditPaginated(filters),
+    listAuditActionTypes(),
+  ]);
+
   return (
     <AdminShell
       me={{ id: user.id, email: user.email, name: user.name }}
       active="audit"
     >
-      <h2 className="mb-3 text-xl font-bold">Audit log</h2>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Các hành động admin và thao tác quan trọng được ghi lại để truy vết.
-      </p>
-      <div className="space-y-2">
-        {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có log nào.</p>
-        ) : (
-          entries.map((e) => (
-            <div
-              key={e.id}
-              className="rounded-lg border border-border bg-card/50 p-3 text-sm"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs">{e.action}</span>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(e.created_at).toLocaleString('vi-VN')}
-                </span>
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                <span>by </span>
-                <span className="font-mono">{e.actor_email}</span>
-                <span> · {e.target_type}#{e.target_id}</span>
-                {e.ip ? <span> · ip={e.ip}</span> : null}
-              </div>
-              {e.metadata ? (
-                <pre className="mt-1 overflow-x-auto rounded bg-secondary/40 p-2 text-[10px]">
-                  {JSON.stringify(e.metadata)}
-                </pre>
-              ) : null}
-            </div>
-          ))
-        )}
-      </div>
+      <header className="mb-4">
+        <h2 className="text-xl font-bold">Audit log</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Các hành động admin và thao tác quan trọng — filter, search, page và
+          copy từng entry. Mỗi entry được index bởi{' '}
+          <code className="rounded bg-secondary px-1 py-0.5">idx_audit_target</code>{' '}
+          và{' '}
+          <code className="rounded bg-secondary px-1 py-0.5">idx_audit_actor</code>.
+        </p>
+      </header>
+      <AuditClient entries={entries} total={total} actionTypes={actionTypes} />
     </AdminShell>
   );
 }

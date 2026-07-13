@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { AuthForm } from '@/components/auth/AuthForms';
 import { AuthShell } from '@/components/auth/AuthShell';
+import { isProviderConfigured } from '@/lib/oauth';
 
 export const metadata = { title: 'Đăng ký · Prompt Optimizer' };
 
@@ -11,6 +12,10 @@ const BENEFITS = [
 ];
 
 export default function SignupPage() {
+  const providers = {
+    google: isProviderConfigured('google'),
+    github: isProviderConfigured('github'),
+  };
   return (
     <AuthShell
       mode="signup"
@@ -19,7 +24,7 @@ export default function SignupPage() {
       benefits={BENEFITS}
     >
       <Suspense>
-        <AuthForm initialMode="signup" />
+        <AuthForm initialMode="signup" providers={providers} />
       </Suspense>
     </AuthShell>
   );

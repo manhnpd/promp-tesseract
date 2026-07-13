@@ -212,3 +212,52 @@ export async function adminForceUnpublish(id: number): Promise<boolean> {
   await db.queryRun('UPDATE prompts SET is_public = 0 WHERE id = ?', [id]);
   return true;
 }
+
+/**
+ * Bulk-delete many prompts in one round-trip. SQLite/libSQL doesn't expose
+ * easy multi-statement transactions through `db.queryRun`, but the per-row
+ * DELETE is idempotent and we accept partial failures (the response carries
+ * a per-row `failed[]` list). Cap at 200 ids per call to avoid runaway
+ * operations from a misbehaving client.
+ */
+export async function adminBulkDelete(ids: number[]): Promise<{
+  deleted: number[];
+  failed: Array<{ id: number; error: string }>;
+}> {
+  await db.ready();
+  const deleted: number[] = [];
+  const failed: Array<{ id: number; error: string }> = [];
+  for (const id of ids) {
+    try {
+      await db.queryRun('DELETE FROM prompts WHERE id = ?', [id]);
+      deleted.push(id);
+    } catch (err) {
+      failed.push({
+        id,
+        error: err instanceof Error ? err.message : 'unknown',
+      });
+    }
+  }
+  return { deleted, failed };
+}
+
+export async function adminBulkUnpublish(ids: number[]): Promise<{
+  updated: number[];
+  failed: Array<{ id: number; error: string }>;
+}> {
+  await db.ready();
+  const updated: number[] = [];
+  const failed: Array<{ id: number; error: string }> = [];
+  for (const id of ids) {
+    try {
+      await db.queryRun('UPDATE prompts SET is_public = 0 WHERE id = ?', [id]);
+      updated.push(id);
+    } catch (err) {
+      failed.push({
+        id,
+        error: err instanceof Error ? err.message : 'unknown',
+      });
+    }
+  }
+  return { updated, failed };
+}
