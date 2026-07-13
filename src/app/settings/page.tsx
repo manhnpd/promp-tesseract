@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import { Key } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { SettingsForm } from '@/components/settings/SettingsForm';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { UsageStats } from '@/components/settings/UsageStats';
+import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 import { getUserPlan } from '@/lib/subscriptions';
 import { hasStripe as stripeEnabled } from '@/lib/subscriptions';
 import { StripeWelcome } from '@/components/settings/StripeWelcome';
@@ -57,6 +59,26 @@ export default async function SettingsPage({
           <UsageStats userId={user.id} />
 
           <PlanCard plan={plan} email={user.email} hasStripe={hasStripe} />
+
+          <section className="rounded-2xl border border-border bg-card/40 p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold">
+                  <Key className="h-5 w-5 text-primary" />
+                  API Keys
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Dùng API key để gọi Prompt Optimizer từ ứng dụng ngoài.
+                  Xem tài liệu chi tiết tại{' '}
+                  <Link href="/docs/api" className="font-medium text-primary hover:underline">
+                    /docs/api
+                  </Link>
+                  .
+                </p>
+              </div>
+            </div>
+            <ApiKeyManager />
+          </section>
 
           <SettingsForm
             initial={{
