@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
 import type { Template } from '@/data/templates';
+import { addRecentlyUsed } from '@/app/templates/[id]/recently-used';
 
 interface Props {
   template: Template;
@@ -13,7 +14,11 @@ interface Props {
 export function TemplateCard({ template }: Props) {
   const router = useRouter();
 
-  function use() {
+  function use(e?: React.MouseEvent) {
+    // Modifier-click opens the destination in a new tab without recording
+    // a "recent use" — only the explicit click path does.
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+    addRecentlyUsed(template.id);
     router.push(`/?example=${encodeURIComponent(template.prompt)}&autorun=1`);
   }
 
@@ -21,7 +26,11 @@ export function TemplateCard({ template }: Props) {
     <Card className="glass glass-tint-soft flex h-full flex-col overflow-hidden p-0">
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-base font-semibold leading-snug">{template.title}</h3>
+          <h3 className="text-base font-semibold leading-snug">
+            <Link href={`/templates/${template.id}`} className="hover:text-primary">
+              {template.title}
+            </Link>
+          </h3>
           {template.framework ? (
             <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
               {template.framework}
@@ -35,12 +44,14 @@ export function TemplateCard({ template }: Props) {
         {template.tags.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {template.tags.slice(0, 4).map((t) => (
-              <span
+              <Link
                 key={t}
-                className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground"
+                href={`/templates?tag=${encodeURIComponent(t)}`}
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
               >
                 #{t}
-              </span>
+              </Link>
             ))}
           </div>
         ) : null}
@@ -52,7 +63,7 @@ export function TemplateCard({ template }: Props) {
           <ArrowRight className="h-3.5 w-3.5" />
         </Button>
         <Link
-          href={`/templates?preview=${template.id}`}
+          href={`/templates/${template.id}`}
           className="inline-flex h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-secondary"
         >
           Xem trước
