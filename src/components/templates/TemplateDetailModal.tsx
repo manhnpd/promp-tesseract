@@ -58,8 +58,6 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(true);
   const [typedChars, setTypedChars] = useState(0);
-  const [light, setLight] = useState({ x: 50, y: 50 });
-  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -93,21 +91,8 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
     return () => cancelAnimationFrame(raf);
   }, [showPrompt, template.prompt]);
 
-  // Mouse-tracked light source only (3D tilt was removed in
-  // follow-up to PR #23 — the parallax felt gimmicky on small
-  // viewports).
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    function onMove(e: PointerEvent) {
-      const rect = el!.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      setLight({ x: (x / rect.width) * 100, y: (y / rect.height) * 100 });
-    }
-    el.addEventListener('pointermove', onMove);
-    return () => el.removeEventListener('pointermove', onMove);
-  }, []);
+  // (Mouse-tracked light source removed in follow-up to PR #24 —
+  // the moving specular highlight felt distracting.)
 
   function close() {
     if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -207,10 +192,7 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
       {/* The holographic card. (3D tilt-on-hover was removed in
           follow-up; the parallax felt gimmicky on small viewports.) */}
       <div className="relative mx-auto my-8 max-w-6xl p-2">
-        <div
-          ref={cardRef}
-          className="relative cursor-default rounded-2xl animate-docIn"
-        >
+        <div className="relative cursor-default rounded-2xl animate-docIn">
           {/* Spectral iridescent border — multi-layer box-shadow
               gives a "real edge" feel rather than a thin 1px line. */}
           <div
@@ -231,15 +213,7 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
             }}
           />
 
-          <div
-            className="relative overflow-hidden rounded-2xl bg-slate-950/85 text-stone-100 backdrop-blur-2xl"
-            style={{
-              // Mouse-tracked specular highlight — a soft radial
-              // gradient that follows the cursor, painted on top of
-              // everything as a subtle gloss.
-              backgroundImage: `radial-gradient(circle 280px at ${light.x}% ${light.y}%, rgba(255,255,255,0.10), transparent 60%)`,
-            }}
-          >
+          <div className="relative overflow-hidden rounded-2xl bg-slate-950/85 text-stone-100 backdrop-blur-2xl">
             {/* Holographic scan line — thin horizontal iridescent
                 bar that drifts down every 4s. */}
             <div
