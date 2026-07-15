@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { TemplatesBrowser } from '@/components/templates/TemplatesBrowser';
@@ -31,7 +32,27 @@ export default function TemplatesPage() {
         </div>
 
         <div className="mt-8">
-          <TemplatesBrowser />
+          {/*
+            TemplatesBrowser reads useSearchParams() to support
+            ?tag=<x> and ?preview=<id>. Next.js 16 requires the
+            surrounding client subtree to be wrapped in <Suspense>
+            so the page can still SSG. The fallback is a quiet
+            skeleton so the page header doesn't pop.
+          */}
+          <Suspense
+            fallback={
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-48 animate-pulse rounded-2xl border border-border bg-card/30"
+                  />
+                ))}
+              </div>
+            }
+          >
+            <TemplatesBrowser />
+          </Suspense>
         </div>
       </main>
       <Footer />
