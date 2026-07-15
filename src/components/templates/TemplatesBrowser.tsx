@@ -72,8 +72,10 @@ export function TemplatesBrowser({ initialCategory }: { initialCategory?: string
 
   return (
     <div className="space-y-6">
-      {/* Recently used (hidden when empty) */}
-      {recents.length > 0 ? (
+      {/* Recently used (hidden when empty AND when on a category detail
+          page — the parent page already filters by category, no need
+          to also show "you used this before" clutter) */}
+      {recents.length > 0 && !initialCategory ? (
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -121,9 +123,13 @@ export function TemplatesBrowser({ initialCategory }: { initialCategory?: string
         <PreviewHighlight templateId={urlPreview} />
       ) : null}
 
-      {/* Filter bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <CategoryFilter active={cat} onChange={setCat} counts={counts} />
+      {/* Filter bar — category filter is hidden when the parent page
+          already narrowed the list (e.g. /templates?cat=marketing).
+          A single search box is enough on a category detail page. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+        {initialCategory ? null : (
+          <CategoryFilter active={cat} onChange={setCat} counts={counts} />
+        )}
         <input
           type="search"
           value={q}
