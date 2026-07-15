@@ -40,7 +40,7 @@ interface Props {
 
 /**
  * Hologram v2 — real "feels 3D" treatment:
- *   - 3D tilt that follows the mouse (perspective + rotateX/rotateY)
+ *   - (3D tilt-on-hover was tried but felt gimmicky; removed)
  *   - Mouse-tracked light source (a radial highlight at the cursor)
  *   - 3D-looking prompt body that floats in space
  *   - Iridescent spectral edges (box-shadow with multi-color stops)
@@ -58,7 +58,6 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(true);
   const [typedChars, setTypedChars] = useState(0);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [light, setLight] = useState({ x: 50, y: 50 });
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -94,8 +93,9 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
     return () => cancelAnimationFrame(raf);
   }, [showPrompt, template.prompt]);
 
-  // 3D tilt + mouse-tracked light source — both on the same move
-  // listener for efficiency.
+  // Mouse-tracked light source only (3D tilt was removed in
+  // follow-up to PR #23 — the parallax felt gimmicky on small
+  // viewports).
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -103,23 +103,10 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
       const rect = el!.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      // Normalize to 0..1 then to -1..1
-      const nx = (x / rect.width) * 2 - 1;
-      const ny = (y / rect.height) * 2 - 1;
-      // Cap tilt at ±6° so the modal stays readable
-      setTilt({ rx: -ny * 6, ry: nx * 6 });
-      // Light source in % of the card
       setLight({ x: (x / rect.width) * 100, y: (y / rect.height) * 100 });
     }
-    function onLeave() {
-      setTilt({ rx: 0, ry: 0 });
-    }
     el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerleave', onLeave);
-    return () => {
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerleave', onLeave);
-    };
+    return () => el.removeEventListener('pointermove', onMove);
   }, []);
 
   function close() {
@@ -217,20 +204,12 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
         />
       </div>
 
-      {/* The 3D-tilted holographic card. perspective is set on the
-          outer wrapper so the inner card can rotate freely. */}
-      <div
-        className="relative mx-auto my-8 max-w-6xl p-2"
-        style={{ perspective: '1500px' }}
-      >
+      {/* The holographic card. (3D tilt-on-hover was removed in
+          follow-up; the parallax felt gimmicky on small viewports.) */}
+      <div className="relative mx-auto my-8 max-w-6xl p-2">
         <div
           ref={cardRef}
           className="relative cursor-default rounded-2xl animate-docIn"
-          style={{
-            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-            transformStyle: 'preserve-3d',
-            transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
         >
           {/* Spectral iridescent border — multi-layer box-shadow
               gives a "real edge" feel rather than a thin 1px line. */}
