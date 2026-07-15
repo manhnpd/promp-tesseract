@@ -1,8 +1,17 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { TemplatesBrowser } from '@/components/templates/TemplatesBrowser';
+import { CategoryGrid } from '@/components/templates/CategoryGrid';
+import { TEMPLATE_CATEGORIES } from '@/data/templates';
+
+export const dynamic = 'force-dynamic';
+
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
 
 export const metadata = {
   title: 'Templates · Prompt mẫu có sẵn',
@@ -10,7 +19,31 @@ export const metadata = {
     '50+ prompt template được tuyển chọn cho marketing, content, engineering, sales, support, research. Một click để dùng.',
 };
 
-export default function TemplatesPage() {
+function asString(v: string | string[] | undefined): string {
+  if (Array.isArray(v)) return v[0] ?? '';
+  return v ?? '';
+}
+
+/**
+ * Two-level /templates UX:
+ *   - /templates                → category grid (entry point)
+ *   - /templates?cat=marketing  → category detail (prefiltered list)
+ *
+ * The category view is the existing TemplatesBrowser with the category
+ * pill locked to the chosen one; a back link returns to the grid.
+ */
+export default async function TemplatesPage({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  const cat = asString(sp.cat) as
+    | 'marketing'
+    | 'content'
+    | 'engineering'
+    | 'sales'
+    | 'support'
+    | 'research'
+    | '';
+  const validCat = TEMPLATE_CATEGORIES.find((c) => c.id === cat);
+
   return (
     <>
       <Header />
@@ -31,31 +64,57 @@ export default function TemplatesPage() {
           </Link>
         </div>
 
-        <div className="mt-8">
-          {/*
-            TemplatesBrowser reads useSearchParams() to support
-            ?tag=<x> and ?preview=<id>. Next.js 16 requires the
-            surrounding client subtree to be wrapped in <Suspense>
-            so the page can still SSG. The fallback is a quiet
-            skeleton so the page header doesn't pop.
-          */}
-          <Suspense
-            fallback={
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-48 animate-pulse rounded-2xl border border-border bg-card/30"
-                  />
-                ))}
-              </div>
-            }
-          >
-            <TemplatesBrowser />
-          </Suspense>
+        <div className="mt-10">
+          {validCat ? (
+            <CategoryDetail cat={validCat.id} />
+          ) : (
+            <CategoryGrid />
+          )}
         </div>
       </main>
       <Footer />
     </>
+  );
+}
+
+function CategoryDetail({ cat }: { cat: string }) {
+  const meta = TEMPLATE_CATEGORIES.find((c) => c.id === cat);
+  return (
+    <div>
+      <Link
+        href="/templates"
+        className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="h-3 w-3" />
+        Tất cả categories
+      </Link>
+      <header className="mt-3">
+        <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+          {meta?.icon} {meta?.name ?? cat}
+        </p>
+        <h2 className="mt-1 font-serif text-3xl font-light tracking-tight text-foreground sm:text-4xl">
+          {meta?.name ?? cat}
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Tất cả template thuộc {meta?.name ?? cat}. Bấm vào card để xem chi tiết.
+        </p>
+      </header>
+      <div className="mt-8">
+        <Suspense
+          fallback={
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-48 animate-pulse rounded-2xl border border-border bg-card/30"
+                />
+              ))}
+            </div>
+          }
+        >
+          <TemplatesBrowser initialCategory={cat} />
+        </Suspense>
+      </div>
+    </div>
   );
 }

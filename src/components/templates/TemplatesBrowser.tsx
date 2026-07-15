@@ -7,6 +7,7 @@ import { TemplateCard } from './TemplateCard';
 import { CategoryFilter } from './CategoryFilter';
 import {
   TEMPLATES,
+  TEMPLATE_CATEGORIES,
   findTemplate,
   type Template,
   type TemplateCategory,
@@ -16,10 +17,14 @@ import {
   clearRecentlyUsed,
 } from '@/app/templates/[id]/recently-used';
 
-export function TemplatesBrowser() {
+export function TemplatesBrowser({ initialCategory }: { initialCategory?: string } = {}) {
   const router = useRouter();
   const search = useSearchParams();
-  const [cat, setCat] = useState<TemplateCategory | 'all'>('all');
+  const isValidCategory = (v: string): v is TemplateCategory =>
+    TEMPLATE_CATEGORIES.some((c) => c.id === v);
+  const initialCat: TemplateCategory | 'all' =
+    initialCategory && isValidCategory(initialCategory) ? initialCategory : 'all';
+  const [cat, setCat] = useState<TemplateCategory | 'all'>(initialCat);
   const [q, setQ] = useState('');
   const [recentIds, setRecentIds] = useState<string[]>([]);
 
