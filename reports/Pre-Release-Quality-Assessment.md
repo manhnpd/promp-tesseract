@@ -1,6 +1,6 @@
 # Pre-Release Quality Assessment — PrompTesseract
 
-> **Assessment date:** 2026-07-07 · **URL:** https://prompt-optimizer-phi-sandy.vercel.app · **Version:** main (commit mới nhất)
+> **Assessment date:** 2026-07-07 · **URL:** https://promp-tesseract.vercel.app · **Version:** main (commit mới nhất)
 > **Method:** Black-box testing với curl, header inspection, edge case probing. **Not** bao gồm load test chuyên sâu, penetration test, hoặc code review nội bộ.
 
 ---
