@@ -8,7 +8,7 @@ import { OnboardingTour } from '@/components/onboarding/OnboardingTour';
 import type { EnhanceResponse } from '@/lib/types';
 
 const STORAGE_KEY = 'prompt_optimizer_history';
-const ONBOARD_KEY = 'po_onboarded_v1';
+const ONBOARD_KEY = 'pt_onboarded_v1';
 
 interface Props {
   defaultExample?: string;

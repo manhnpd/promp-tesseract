@@ -1,4 +1,4 @@
-# Pre-Release Quality Assessment — Prompt Optimizer
+# Pre-Release Quality Assessment — PrompTesseract
 
 > **Assessment date:** 2026-07-07 · **URL:** https://prompt-optimizer-phi-sandy.vercel.app · **Version:** main (commit mới nhất)
 > **Method:** Black-box testing với curl, header inspection, edge case probing. **Not** bao gồm load test chuyên sâu, penetration test, hoặc code review nội bộ.
@@ -91,7 +91,7 @@ Test thật với input `Viết email chào hàng`:
 ### 2.5. SEO & Discoverability
 
 ```
-✅ <title>Prompt Optimizer — Tối ưu prompt AI trong 1 click</title>
+✅ <title>PrompTesseract — Tối ưu prompt AI trong 1 click</title>
 ✅ name="description", name="keywords", name="author"
 ✅ /robots.txt → 200
 ✅ /sitemap.xml → 200

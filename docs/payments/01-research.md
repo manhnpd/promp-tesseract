@@ -1,7 +1,7 @@
 # Payment Methods Research — Vietnam + International
 
 **Ngày:** 2026-07-10
-**Mục đích:** Đánh giá các cổng thanh toán phù hợp cho Prompt Optimizer, đề xuất lộ trình tích hợp theo từng phase.
+**Mục đích:** Đánh giá các cổng thanh toán phù hợp cho PrompTesseract, đề xuất lộ trình tích hợp theo từng phase.
 
 ---
 
@@ -47,7 +47,7 @@ Sources: [momo.vn pricing](https://momo.vn/business/fees), [zalopay.vn pricing](
 
 ---
 
-## 3. Current state in Prompt Optimizer
+## 3. Current state in PrompTesseract
 
 ### Subscription payments (Pro/Team plans)
 - ✅ `/api/stripe/checkout/route.ts` — creates Stripe Checkout Session, falls back to Mock → VietQR

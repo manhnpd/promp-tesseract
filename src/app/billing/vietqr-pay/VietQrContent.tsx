@@ -262,7 +262,7 @@ export function VietQrContent() {
           <p className="text-xs text-muted-foreground">
             Đã chuyển xong nhưng chưa thấy gói cập nhật?{' '}
             <Link
-              href="mailto:support@promptoptimizer.app"
+              href="mailto:support@promp-tesseract.app"
               className="text-primary hover:underline"
             >
               Liên hệ support

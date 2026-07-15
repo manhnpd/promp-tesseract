@@ -1,5 +1,5 @@
 -- =============================================================
--- Prompt Optimizer - Supabase Schema
+-- PrompTesseract - Supabase Schema
 -- Paste this in Supabase SQL editor (Dashboard > SQL > New query)
 -- =============================================================
 

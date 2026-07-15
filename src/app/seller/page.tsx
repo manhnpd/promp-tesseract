@@ -7,7 +7,7 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetConnectAccount, dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
 
 export const metadata = {
-  title: 'Seller Dashboard · Prompt Optimizer',
+  title: 'Seller Dashboard · PrompTesseract',
 };
 
 export const dynamic = 'force-dynamic';

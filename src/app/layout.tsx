@@ -13,31 +13,31 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: 'Prompt Optimizer — Tối ưu prompt AI trong 1 click',
-    template: '%s | Prompt Optimizer',
+    default: 'PrompTesseract — Tối ưu prompt AI trong 1 click',
+    template: '%s | PrompTesseract',
   },
   description:
     'Paste prompt ngắn → AI viết lại thành prompt production-ready cho ChatGPT, Claude, Gemini. Miễn phí, không cần đăng nhập.',
   keywords: [
     'tối ưu prompt',
-    'prompt optimizer',
+    'promp tesseract',
     'ChatGPT prompt',
     'Claude prompt',
     'CO-STAR framework',
     'prompt engineering',
   ],
-  authors: [{ name: 'Prompt Optimizer' }],
+  authors: [{ name: 'PrompTesseract' }],
   openGraph: {
     type: 'website',
-    title: 'Prompt Optimizer — Biến prompt sơ sài thành prompt xuất sắc',
+    title: 'PrompTesseract — Biến prompt sơ sài thành prompt xuất sắc',
     description:
       'AI-powered prompt enhancer. Hỗ trợ CO-STAR, CRISPE, RISEN. Miễn phí, Việt + Anh.',
     url: APP_URL,
-    siteName: 'Prompt Optimizer',
+    siteName: 'PrompTesseract',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Prompt Optimizer',
+    title: 'PrompTesseract',
     description: 'Biến prompt ngắn thành prompt xuất sắc — miễn phí.',
   },
   robots: { index: true, follow: true },

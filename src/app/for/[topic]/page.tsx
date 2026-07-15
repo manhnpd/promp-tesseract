@@ -20,7 +20,7 @@ const TOPICS: Record<string, TopicContent> = {
     subtitle: 'Biến ý tưởng ngắn thành brief content chi tiết — cho blog, email, social.',
     emoji: '📣',
     intro:
-      'Bạn làm content marketing mà chỉ có vài giây để viết prompt? Paste ý tưởng vào Prompt Optimizer, nhận brief chuẩn cho content writer hoặc AI chỉ trong 5 giây.',
+      'Bạn làm content marketing mà chỉ có vài giây để viết prompt? Paste ý tưởng vào PrompTesseract, nhận brief chuẩn cho content writer hoặc AI chỉ trong 5 giây.',
     benefits: [
       { icon: Target, title: 'Brief rõ ràng', desc: 'Xác định đối tượng, tone, format, CTA — không cần viết lại.' },
       { icon: Sparkles, title: 'A/B testing nhanh', desc: 'Tạo nhiều phiên bản prompt để test hiệu quả.' },
@@ -38,7 +38,7 @@ const TOPICS: Record<string, TopicContent> = {
     subtitle: 'Refactor code, review PR, tạo test case — nhanh hơn với prompt chuẩn.',
     emoji: '🧑‍💻',
     intro:
-      'Prompt tốt cho developer là prompt giúp AI hiểu được stack, code style, edge cases. Prompt Optimizer sinh prompt structure rõ ràng, có ví dụ, có output format.',
+      'Prompt tốt cho developer là prompt giúp AI hiểu được stack, code style, edge cases. PrompTesseract sinh prompt structure rõ ràng, có ví dụ, có output format.',
     benefits: [
       { icon: Code, title: 'Có format rõ ràng', desc: 'Output thành code block, markdown table, hoặc JSON spec.' },
       { icon: BookOpen, title: 'Áp dụng pattern', desc: 'Thêm chain-of-thought, few-shot để có code chính xác hơn.' },
@@ -110,7 +110,7 @@ const TOPICS: Record<string, TopicContent> = {
     subtitle: 'Claude rất mạnh với XML tags — để AI viết prompt tận dụng điều đó.',
     emoji: '🎭',
     intro:
-      'Anthropic Claude phản hồi tốt nhất với prompt có XML structure (instructions, context, examples). Prompt Optimizer biết điều này và áp dụng tự động.',
+      'Anthropic Claude phản hồi tốt nhất với prompt có XML structure (instructions, context, examples). PrompTesseract biết điều này và áp dụng tự động.',
     benefits: [
       { icon: Sparkles, title: 'XML-aware', desc: 'Output prompt có <instructions>, <context>, <example>.' },
       { icon: Target, title: 'Dài hơn ngon hơn', desc: 'Claude xử lý 200K tokens — tận dụng cho context sâu.' },

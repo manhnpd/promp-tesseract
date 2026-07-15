@@ -30,7 +30,7 @@ interface Props {
 export function AuthShell({
   children,
   mode: _mode,
-  brandTagline = 'PROMPT OPTIMIZER · KHÔNG GIAN LÀM VIỆC PROMPT',
+  brandTagline = 'PROMPTESSERACT · KHÔNG GIAN LÀM VIỆC PROMPT',
   brandHeadline,
   brandDescription,
   benefits,
@@ -70,7 +70,7 @@ export function AuthShell({
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/15 backdrop-blur-sm">
                 <Sparkles className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="text-xl font-bold tracking-tight">Prompt Optimizer</span>
+              <span className="text-xl font-bold tracking-tight">PrompTesseract</span>
             </Link>
 
             <p className="mt-4 text-xs font-medium uppercase tracking-wider text-white/70">
@@ -122,7 +122,7 @@ export function AuthShell({
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-primary to-pink-500 text-primary-foreground">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-sm font-bold">Prompt Optimizer</span>
+          <span className="text-sm font-bold">PrompTesseract</span>
         </Link>
       </div>
     </div>

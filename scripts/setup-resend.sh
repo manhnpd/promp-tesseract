@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/setup-resend.sh
 #
-# One-shot Resend setup for the Prompt Optimizer invite email flow.
+# One-shot Resend setup for the PrompTesseract invite email flow.
 # Run this once after `vercel login` to enable real emails on production.
 #
 # What it does:
@@ -41,8 +41,8 @@ if [[ ! "$RESEND_KEY" =~ ^re_ ]]; then
   exit 1
 fi
 
-read -r -p "Email From (default: 'Prompt Optimizer <noreply@resend.dev>'): " EMAIL_FROM
-EMAIL_FROM="${EMAIL_FROM:-Prompt Optimizer <noreply@resend.dev>}"
+read -r -p "Email From (default: 'PrompTesseract <noreply@resend.dev>'): " EMAIL_FROM
+EMAIL_FROM="${EMAIL_FROM:-PrompTesseract <noreply@resend.dev>}"
 
 echo ""
 echo "⏳  setting env vars on Vercel production..."

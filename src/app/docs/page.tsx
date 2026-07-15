@@ -5,8 +5,8 @@ import { Footer } from '@/components/landing/Footer';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 
 export const metadata = {
-  title: 'API Docs · Prompt Optimizer Public API',
-  description: 'REST API documentation for Prompt Optimizer.',
+  title: 'API Docs · PrompTesseract Public API',
+  description: 'REST API documentation for PrompTesseract.',
 };
 
 export default function DocsPage() {
@@ -16,7 +16,7 @@ export default function DocsPage() {
       <main className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
         <h1 className="text-4xl font-bold">Public API Documentation</h1>
         <p className="mt-3 text-muted-foreground">
-          Dùng Prompt Optimizer programmatically qua REST API. Cần API key — tạo ở
+          Dùng PrompTesseract programmatically qua REST API. Cần API key — tạo ở
           dưới.
         </p>
 

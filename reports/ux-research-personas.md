@@ -1,6 +1,6 @@
 # Báo cáo Nghiên cứu Người dùng & Hành trình Trải nghiệm
 
-> **Dự án:** Prompt Optimizer
+> **Dự án:** PrompTesseract
 > **Ngày:** 2026-07-07
 > **Tác giả:** UX Research Assistant
 > **Phương pháp:** Phân tích sản phẩm + mô hình hóa người dùng + hành trình trải nghiệm
@@ -15,7 +15,7 @@
 
 Người dùng AI tools (ChatGPT, Claude, Gemini) viết prompt sơ sài — quá ngắn, thiếu context, không có persona, output format mơ hồ. Kết quả AI trả về cũng sơ sài tương xứng. Hầu hết user không biết về prompt engineering frameworks như CO-STAR, CRISPE, RISEN, APE.
 
-**Prompt Optimizer** giải quyết bằng cách:
+**PrompTesseract** giải quyết bằng cách:
 - Paste prompt thô → AI dùng framework phù hợp viết lại thành prompt production-ready
 - Kèm đánh giá 5 chiều (Clarity, Specificity, Completeness, Structure, Effectiveness)
 - Kèm giải thích từng thay đổi (mỗi change có what + why)
@@ -53,7 +53,7 @@ Người dùng AI tools (ChatGPT, Claude, Gemini) viết prompt sơ sài — qu�
 - "Tôi thấy trên Twitter ai đó nói về CO-STAR framework nhưng không biết áp dụng thế nào."
 - "Đôi khi tôi paste 1 prompt rất ngắn, AI trả lời chuẩn, nhưng tôi không biết cái gì đã thiếu."
 
-**Khi nào Minh sẽ dùng Prompt Optimizer:**
+**Khi nào Minh sẽ dùng PrompTesseract:**
 - Lúc 9:30 AM, khi đang chuẩn bị code, muốn có prompt chuẩn cho 1 task mới
 - Khi đang viết documentation, muốn prompt AI ra output markdown đúng format
 - Lúc debug, khi prompt cũ không hiệu quả, muốn refactor thành framework chuẩn
@@ -64,7 +64,7 @@ Người dùng AI tools (ChatGPT, Claude, Gemini) viết prompt sơ sài — qu�
 - Học prompt engineering qua ví dụ thực tế
 
 **Pains:**
-- Viết prompt dài 5-10 phút → dùng Prompt Optimizer → mất 30 giây
+- Viết prompt dài 5-10 phút → dùng PrompTesseract → mất 30 giây
 - Không biết framework nào phù hợp cho task nào
 - AI output chung chung → phải viết đi viết lại
 
@@ -94,7 +94,7 @@ Người dùng AI tools (ChatGPT, Claude, Gemini) viết prompt sơ sài — qu�
 - "Tôi phải viết prompt rất chi tiết về brand guidelines, target audience mới ra được content ưng"
 - "Mỗi lần viết content mới lại phải setup lại từ đầu"
 
-**Khi nào Linh dùng Prompt Optimizer:**
+**Khi nào Linh dùng PrompTesseract:**
 - Sáng thứ 2, brainstorm content cho tuần
 - Khi viết email marketing cho campaign mới
 - Khi cần tạo 10 social posts về cùng 1 chủ đề
@@ -217,7 +217,7 @@ Người dùng AI tools (ChatGPT, Claude, Gemini) viết prompt sơ sài — qu�
 
 1. **"Magic" moment** — first 3 enhancements phải WOW để user remember
 2. **Quota warning sớm** — báo khi 80% used, không đợi hết 100%
-3. **Email digest weekly** — "Bạn đã tiết kiệm X giờ với Prompt Optimizer"
+3. **Email digest weekly** — "Bạn đã tiết kiệm X giờ với PrompTesseract"
 4. **Public gallery showcase** — feed trending prompts, user được inspired
 
 ---

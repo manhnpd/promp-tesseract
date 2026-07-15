@@ -1,6 +1,6 @@
 gửi# Database ERD — Mermaid Diagrams
 
-> **Source of truth** for Prompt Optimizer's data model. Generated from `src/lib/db.ts`, `src/lib/subscriptions.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`.
+> **Source of truth** for PrompTesseract's data model. Generated from `src/lib/db.ts`, `src/lib/subscriptions.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`.
 > **Last updated:** 2026-07-07 · **Status:** Live · **DB engine:** libSQL / Turso (SQLite-compatible)
 
 ---

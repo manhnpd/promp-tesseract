@@ -6,7 +6,7 @@ import { dataListPublishedListings } from '@/lib/marketplace/queries';
 import { ListingCard } from '@/components/marketplace/ListingCard';
 
 export const metadata = {
-  title: 'Marketplace · Prompt Optimizer',
+  title: 'Marketplace · PrompTesseract',
   description: 'Mua prompt chất lượng cao từ cộng đồng. Thanh toán Stripe an toàn.',
 };
 

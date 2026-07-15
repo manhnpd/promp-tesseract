@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     const checkout = await createSepayCheckout({
       orderId,
       amountVnd,
-      description: `Prompt Optimizer ${listing.title}`,
+      description: `PrompTesseract ${listing.title}`,
       buyerName: buyer.name ?? undefined,
       buyerEmail: buyer.email,
       successUrl: `${APP_URL}/marketplace/${listing.id}?sepay=success`,

@@ -7,7 +7,7 @@ import { dataGetUser } from '@/lib/data';
 import { dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
 
 export const metadata = {
-  title: 'Quản lý Listings · Prompt Optimizer',
+  title: 'Quản lý Listings · PrompTesseract',
 };
 
 export const dynamic = 'force-dynamic';

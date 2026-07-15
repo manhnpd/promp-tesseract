@@ -7,7 +7,7 @@ import { dataGetConnectAccount } from '@/lib/marketplace/queries';
 import { StartOnboardingButton } from '@/components/marketplace/StartOnboardingButton';
 
 export const metadata = {
-  title: 'Seller Onboarding · Prompt Optimizer',
+  title: 'Seller Onboarding · PrompTesseract',
 };
 
 export const dynamic = 'force-dynamic';

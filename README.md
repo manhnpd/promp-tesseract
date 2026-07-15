@@ -1,4 +1,4 @@
-# ✨ Prompt Optimizer
+# ✨ PrompTesseract
 
 > Từ prompt sơ sài → prompt production-ready. Miễn phí, không cần đăng nhập.
 

@@ -4,7 +4,7 @@ export function Footer() {
   return (
     <footer className="glass-frost-bar border-t">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row">
-        <div>© {new Date().getFullYear()} Prompt Optimizer · Làm với ☕ và AI</div>
+        <div>© {new Date().getFullYear()} PrompTesseract · Làm với ☕ và AI</div>
         <div className="flex gap-4">
           <Link href="#features" className="hover:text-foreground">Tính năng</Link>
           <Link href="#how" className="hover:text-foreground">Cách hoạt động</Link>

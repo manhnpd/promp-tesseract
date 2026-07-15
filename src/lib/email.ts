@@ -13,7 +13,7 @@ export function isResendConfigured(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
 
-const FROM_EMAIL = process.env.EMAIL_FROM ?? 'Prompt Optimizer <noreply@promptoptimizer.app>';
+const FROM_EMAIL = process.env.EMAIL_FROM ?? 'PrompTesseract <noreply@promp-tesseract.app>';
 
 export async function sendEmail(args: EmailArgs): Promise<{ sent: boolean; via: 'resend' | 'console'; id?: string }> {
   if (isResendConfigured()) {
@@ -63,28 +63,28 @@ interface EmailTemplate {
 export function welcomeEmail(name: string, locale: 'vi' | 'en' = 'vi'): EmailTemplate {
   if (locale === 'en') {
     return {
-      subject: 'Welcome to Prompt Optimizer!',
-      text: `Hi ${name || 'there'},\n\nThanks for signing up! You can now optimize prompts with AI, save them to your dashboard, and publish to the public Gallery.\n\nGet started: https://promptoptimizer.app\n\n— The Prompt Optimizer team`,
+      subject: 'Welcome to PrompTesseract!',
+      text: `Hi ${name || 'there'},\n\nThanks for signing up! You can now optimize prompts with AI, save them to your dashboard, and publish to the public Gallery.\n\nGet started: https://promp-tesseract.app\n\n— The PrompTesseract team`,
       html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
         <h1 style="color:#7c3aed;">Welcome aboard 🎉</h1>
         <p>Hi ${name || 'there'},</p>
         <p>Thanks for signing up. You can now optimize prompts with AI, save them, and publish to the Gallery.</p>
-        <p><a href="https://promptoptimizer.app" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Open Dashboard</a></p>
+        <p><a href="https://promp-tesseract.app" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Open Dashboard</a></p>
         <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-        <p style="color:#666;font-size:12px;">— The Prompt Optimizer team</p>
+        <p style="color:#666;font-size:12px;">— The PrompTesseract team</p>
       </div>`,
     };
   }
   return {
-    subject: 'Chào mừng bạn đến với Prompt Optimizer!',
-    text: `Xin chào ${name || 'bạn'},\n\nCảm ơn bạn đã đăng ký! Giờ bạn có thể tối ưu prompt với AI, lưu vào Dashboard và đăng công khai lên Gallery.\n\nBắt đầu: https://promptoptimizer.app\n\n— Đội ngũ Prompt Optimizer`,
+    subject: 'Chào mừng bạn đến với PrompTesseract!',
+    text: `Xin chào ${name || 'bạn'},\n\nCảm ơn bạn đã đăng ký! Giờ bạn có thể tối ưu prompt với AI, lưu vào Dashboard và đăng công khai lên Gallery.\n\nBắt đầu: https://promp-tesseract.app\n\n— Đội ngũ PrompTesseract`,
     html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
       <h1 style="color:#7c3aed;">Chào mừng 🎉</h1>
       <p>Xin chào ${name || 'bạn'},</p>
       <p>Cảm ơn bạn đã đăng ký. Bạn có thể tối ưu prompt với AI, lưu vào Dashboard và đăng công khai lên Gallery.</p>
-      <p><a href="https://promptoptimizer.app" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Mở Dashboard</a></p>
+      <p><a href="https://promp-tesseract.app" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Mở Dashboard</a></p>
       <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-      <p style="color:#666;font-size:12px;">— Đội ngũ Prompt Optimizer</p>
+      <p style="color:#666;font-size:12px;">— Đội ngũ PrompTesseract</p>
     </div>`,
   };
 }
@@ -95,7 +95,7 @@ export function passwordResetEmail(
 ): EmailTemplate {
   if (locale === 'en') {
     return {
-      subject: 'Reset your Prompt Optimizer password',
+      subject: 'Reset your PrompTesseract password',
       text: `Click this link to reset your password:\n${resetUrl}\n\nThis link expires in 1 hour.`,
       html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
         <h1 style="color:#7c3aed;">Reset password</h1>
@@ -106,7 +106,7 @@ export function passwordResetEmail(
     };
   }
   return {
-    subject: 'Đặt lại mật khẩu Prompt Optimizer',
+    subject: 'Đặt lại mật khẩu PrompTesseract',
     text: `Click vào link để đặt lại mật khẩu:\n${resetUrl}\n\nLink hết hạn sau 1 giờ.`,
     html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
       <h1 style="color:#7c3aed;">Đặt lại mật khẩu</h1>
@@ -154,14 +154,14 @@ export interface WeeklyDigestStats {
 export function weeklyDigestEmail(
   name: string,
   stats: WeeklyDigestStats,
-  appUrl: string = 'https://promptoptimizer.app',
+  appUrl: string = 'https://promp-tesseract.app',
 ): EmailTemplate {
   const locale = stats.locale ?? 'vi';
   const greeting = name?.trim() ? (locale === 'en' ? `Hi ${name}` : `Xin chào ${name}`) : (locale === 'en' ? 'Hi there' : 'Xin chào bạn');
 
   if (locale === 'en') {
     return {
-      subject: `Your week with Prompt Optimizer — ${stats.promptCount} prompts optimized`,
+      subject: `Your week with PrompTesseract — ${stats.promptCount} prompts optimized`,
       text: [
         greeting,
         '',
@@ -176,7 +176,7 @@ export function weeklyDigestEmail(
         '',
         `${appUrl}/pricing`,
         '',
-        '— The Prompt Optimizer team',
+        '— The PrompTesseract team',
       ].join('\n'),
       html: renderDigestHtml({ greeting, promptCount: stats.promptCount, publicCount: stats.publicCount, tokensUsed: stats.tokensUsed, cta: `${appUrl}/pricing`, appUrl, locale: 'en' }),
     };
@@ -198,7 +198,7 @@ export function weeklyDigestEmail(
       '',
       `${appUrl}/pricing`,
       '',
-      '— Đội ngũ Prompt Optimizer',
+      '— Đội ngũ PrompTesseract',
     ].join('\n'),
     html: renderDigestHtml({ greeting, promptCount: stats.promptCount, publicCount: stats.publicCount, tokensUsed: stats.tokensUsed, cta: `${appUrl}/pricing`, appUrl, locale: 'vi' }),
   };
@@ -268,13 +268,13 @@ export function teamInviteEmail(args: {
 <body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f8fafc;padding:40px 16px;"><tr><td align="center">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,0.08);overflow:hidden;">
-<tr><td style="background:linear-gradient(135deg,#7c3aed 0%,#a855f7 50%,#ec4899 100%);padding:32px 32px 24px;text-align:center;"><div style="display:inline-block;background:rgba(255,255,255,0.2);border-radius:12px;padding:8px 12px;font-weight:700;color:#fff;font-size:18px;letter-spacing:0.5px;">✨ Prompt Optimizer</div></td></tr>
+<tr><td style="background:linear-gradient(135deg,#7c3aed 0%,#a855f7 50%,#ec4899 100%);padding:32px 32px 24px;text-align:center;"><div style="display:inline-block;background:rgba(255,255,255,0.2);border-radius:12px;padding:8px 12px;font-weight:700;color:#fff;font-size:18px;letter-spacing:0.5px;">✨ PrompTesseract</div></td></tr>
 <tr><td style="padding:32px;">
 <h1 style="margin:0 0 8px 0;font-size:24px;font-weight:700;color:#0f172a;">Bạn được mời vào team</h1>
 <p style="margin:0 0 24px 0;font-size:14px;color:#64748b;">Lời mời từ <strong style="color:#0f172a;">${inv(args.inviterName)}</strong></p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:24px;"><tr><td>
 <div style="font-size:18px;font-weight:600;color:#0f172a;margin-bottom:4px;">${inv(args.teamName)}</div>
-<div style="font-size:13px;color:#64748b;margin-bottom:12px;">/${inv(args.teamSlug)} · Prompt Optimizer</div>
+<div style="font-size:13px;color:#64748b;margin-bottom:12px;">/${inv(args.teamSlug)} · PrompTesseract</div>
 <div style="display:inline-block;background:#7c3aed;color:#fff;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;padding:4px 10px;border-radius:999px;">${roleVi}</div>
 <div style="margin-top:10px;font-size:13px;color:#475569;line-height:1.5;">Vai trò này cho phép bạn ${ROLE_DESC[args.role]}.</div>
 </td></tr></table>
@@ -284,14 +284,14 @@ export function teamInviteEmail(args: {
 <p style="margin:0 0 8px 0;font-size:12px;color:#94a3b8;line-height:1.5;">⏰ Lời mời hết hạn sau <strong>${args.expiresInDays} ngày</strong>.</p>
 <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.5;">Không phải bạn? Có thể bỏ qua email này.</p>
 </td></tr></table>
-<p style="margin:16px 0 0 0;text-align:center;font-size:11px;color:#94a3b8;">© 2026 Prompt Optimizer</p>
+<p style="margin:16px 0 0 0;text-align:center;font-size:11px;color:#94a3b8;">© 2026 PrompTesseract</p>
 </td></tr></table>
 </body></html>`;
 
   return {
-    subject: `[Prompt Optimizer] ${args.inviterName} mời bạn vào team "${args.teamName}"`,
+    subject: `[PrompTesseract] ${args.inviterName} mời bạn vào team "${args.teamName}"`,
     text: [
-      `${args.inviterName} mời bạn vào team "${args.teamName}" trên Prompt Optimizer.`,
+      `${args.inviterName} mời bạn vào team "${args.teamName}" trên PrompTesseract.`,
       '',
       `Vai trò: ${roleVi} — ${ROLE_DESC[args.role]}.`,
       '',

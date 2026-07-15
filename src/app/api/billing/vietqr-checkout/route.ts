@@ -90,8 +90,8 @@ export async function POST(req: NextRequest) {
 
   const { plan } = parsed.data;
   const amountVnd = PRICES_VND[plan];
-  const orderCode = `PO${Date.now()}${Math.floor(Math.random() * 100)}`.slice(0, 20);
-  const addInfo = `PromptOptimizer ${plan.toUpperCase()} ${orderCode}`.slice(0, 50);
+  const orderCode = `PT${Date.now()}${Math.floor(Math.random() * 100)}`.slice(0, 20);
+  const addInfo = `PrompTesseract ${plan.toUpperCase()} ${orderCode}`.slice(0, 50);
 
   // Build VietQR EMVCo string (the canonical Vietnamese QR format)
   // Reference: https://github.com/nhtc/VietQR-spec

@@ -1,5 +1,5 @@
 /**
- * Generate "Prompt Optimizer — Báo cáo Trạng thái Dự án" as a real .docx file.
+ * Generate "PrompTesseract — Báo cáo Trạng thái Dự án" as a real .docx file.
  *
  * Usage:
  *   node scripts/generate-status-report.js            # English (default)
@@ -193,13 +193,13 @@ const LANG = args.includes('--vi')
 
 const STRINGS = {
   en: {
-    title: 'Prompt Optimizer — Project Status Report',
+    title: 'PrompTesseract — Project Status Report',
     filename: 'Prompt-Optimizer-Status-Report.docx',
-    desc: 'Cập nhật trạng thái mỗi 2 tuần cho web app Prompt Optimizer',
+    desc: 'Cập nhật trạng thái mỗi 2 tuần cho web app PrompTesseract',
     coverDate: 'July 7, 2026',
     sections: {
       execSummary: '1. Tóm tắt Điều hành',
-      execSummaryBody: 'Prompt Optimizer là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, billing system (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), and Apple-style Liquid Glass UI.',
+      execSummaryBody: 'PrompTesseract là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, billing system (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), and Apple-style Liquid Glass UI.',
       onTrack: 'Trạng thái: ĐÚNG TIẾN ĐỘ',
       onTrackDetail: 'Core features hoàn thành. Subscriptions + payments hoạt động. Glass UI shipped. 60+ commits. Auth OK. OAuth deployed.',
       keyMetrics: '1.1. Số liệu chính',
@@ -426,13 +426,13 @@ const STRINGS = {
     },
   },
   vi: {
-    title: 'Prompt Optimizer — Báo cáo Trạng thái Dự án',
+    title: 'PrompTesseract — Báo cáo Trạng thái Dự án',
       filename: 'Prompt-Optimizer-Bao-Cao-Trang-Thai.docx',
-      desc: 'Cập nhật trạng thái mỗi 2 tuần cho web app Prompt Optimizer',
+      desc: 'Cập nhật trạng thái mỗi 2 tuần cho web app PrompTesseract',
       coverDate: 'Ngày 7 tháng 7 năm 2026',
       sections: {
         execSummary: '1. Tóm tắt Điều hành',
-        execSummaryBody: 'Prompt Optimizer là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, hệ thống thanh toán (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), và giao diện Apple-style Liquid Glass.',
+        execSummaryBody: 'PrompTesseract là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, hệ thống thanh toán (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), và giao diện Apple-style Liquid Glass.',
         onTrack: 'Trạng thái: ĐÚNG TIẾN ĐỘ',
         onTrackDetail: 'Core features hoàn thành. Subscription + payments hoạt động. Glass UI shipped. 60+ commits. Auth OK. OAuth deployed.',
         keyMetrics: '1.1. Số liệu chính',
@@ -689,9 +689,9 @@ const todayDate = new Date();
 const dateStr = todayDate.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const doc = new Document({
-  creator: 'Prompt Optimizer — Project Status Report',
-  title: 'Prompt Optimizer — Project Status Report',
-  description: 'Cập nhật trạng thái mỗi 2 tuần cho web app Prompt Optimizer',
+  creator: 'PrompTesseract — Project Status Report',
+  title: 'PrompTesseract — Project Status Report',
+  description: 'Cập nhật trạng thái mỗi 2 tuần cho web app PrompTesseract',
   styles: {
     default: {
       heading1: {
@@ -735,7 +735,7 @@ const doc = new Document({
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 1200, after: 200 },
-          children: [new TextRun({ text: 'Prompt Optimizer', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
+          children: [new TextRun({ text: 'PrompTesseract', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -756,7 +756,7 @@ const doc = new Document({
         // ---- 1. EXECUTIVE SUMMARY ----
         h1('1. Tóm tắt Điều hành'),
 
-        p('Prompt Optimizer là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, billing system (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), và Apple-style Liquid Glass UI.'),
+        p('PrompTesseract là AI-powered web app giúp người dùng tạo prompt chất lượng cao cho ChatGPT, Claude, Gemini. Sản phẩm đã live tại production với đầy đủ core features, billing system (Stripe + VietQR + Mock), 3 LLM provider với fallback, OAuth (Google + GitHub), và Apple-style Liquid Glass UI.'),
 
         ...callout('Trạng thái: ĐÚNG TIẾN ĐỘ', C.emerald, C.emeraldBg, 'Core features hoàn thành. Subscriptions + payments hoạt động. Glass UI shipped. 60+ commits. Auth OK. OAuth deployed.'),
 

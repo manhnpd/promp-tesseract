@@ -64,7 +64,7 @@ export default async function CheckoutPage({ params }: PageProps) {
         {/* Privacy footnote */}
         <p className="mt-12 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-          Prompt Optimizer không lưu thông tin thẻ. Mọi thanh toán qua cổng được mã hóa TLS và
+          PrompTesseract không lưu thông tin thẻ. Mọi thanh toán qua cổng được mã hóa TLS và
           token hóa; chúng tôi chỉ giữ license + lịch sử giao dịch.
         </p>
       </main>
@@ -74,6 +74,6 @@ export default async function CheckoutPage({ params }: PageProps) {
 }
 
 export const metadata = {
-  title: 'Checkout · Prompt Optimizer',
+  title: 'Checkout · PrompTesseract',
   robots: { index: false, follow: false },
 };

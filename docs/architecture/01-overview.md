@@ -1,4 +1,4 @@
-# Prompt Optimizer — Tài liệu Dự án & Cơ sở dữ liệu
+# PrompTesseract — Tài liệu Dự án & Cơ sở dữ liệu
 
 > **Tác giả:** PM lead · **Ngày:** 2026-07-07 · **Phiên bản:** 1.0
 > **Trạng thái:** Live (production: https://prompt-optimizer-phi-sandy.vercel.app)
@@ -287,7 +287,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 
 **Vấn đề thực tế:** Người dùng AI tools (ChatGPT, Claude, Gemini) thường viết prompt sơ sài — quá ngắn, thiếu context, không có persona, output format mơ hồ. Kết quả AI trả về cũng sơ sài tương xứng. Hầu hết user không biết về prompt engineering frameworks như CO-STAR, CRISPE, RISEN, APE.
 
-**Giải pháp:** Prompt Optimizer là một **prompt compiler** — paste prompt thô vào, AI sẽ dùng framework phù hợp để viết lại thành prompt production-ready, kèm đánh giá 5 chiều (Clarity, Specificity, Completeness, Structure, Effectiveness) và giải thích từng thay đổi.
+**Giải pháp:** PrompTesseract là một **prompt compiler** — paste prompt thô vào, AI sẽ dùng framework phù hợp để viết lại thành prompt production-ready, kèm đánh giá 5 chiều (Clarity, Specificity, Completeness, Structure, Effectiveness) và giải thích từng thay đổi.
 
 **Lợi ích cốt lõi:**
 1. **Tăng chất lượng output AI** — prompt tốt hơn → response tốt hơn → user làm được nhiều việc hơn
@@ -323,7 +323,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 
 ### 2.2. Mô tả Dự án
 
-**Prompt Optimizer** là một AI-powered web app giúp người dùng tạo prompt chất lượng cao cho các AI tools khác (ChatGPT, Claude, Gemini, Midjourney, etc.). Ứng dụng kết hợp:
+**PrompTesseract** là một AI-powered web app giúp người dùng tạo prompt chất lượng cao cho các AI tools khác (ChatGPT, Claude, Gemini, Midjourney, etc.). Ứng dụng kết hợp:
 
 - **4 prompt engineering framework** (CO-STAR, CRISPE, RISEN, APE) — best practices từ cộng đồng prompt engineering
 - **3 LLM provider** (Gemini, Claude, GPT) — fallback tự động nếu 1 provider fail
@@ -554,7 +554,7 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
 
 ```
                            ┌────────────────────────────────────┐
-                           │  Prompt Optimizer System           │
+                           │  PrompTesseract System           │
                            │                                    │
   ┌────────┐                │   ┌──────────────────────────┐   │
   │        │  enhance       │   │  Optimize prompt          │   │

@@ -30,7 +30,7 @@ export function StripeWelcome() {
       <p className="mt-2 text-sm text-emerald-700/80 dark:text-emerald-300/80">
         Thanh toán đã thành công. Bạn có 300 lượt enhance/ngày + truy cập mọi LLM.
         <br />
-        Cám ơn bạn đã ủng hộ Prompt Optimizer! ❤️
+        Cám ơn bạn đã ủng hộ PrompTesseract! ❤️
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Button onClick={dismiss}>

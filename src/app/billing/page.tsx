@@ -12,7 +12,7 @@ import { getUserPlan } from '@/lib/subscriptions';
 import { cn } from '@/lib/utils';
 
 export const metadata = {
-  title: 'Billing · Prompt Optimizer',
+  title: 'Billing · PrompTesseract',
   description: 'Quản lý subscription, thanh toán, lịch sử giao dịch.',
 };
 
@@ -66,10 +66,10 @@ export default async function BillingPage() {
               <p>
                 Subscription hiện không thể thay đổi tự động. Liên hệ{' '}
                 <a
-                  href="mailto:support@promptoptimizer.app"
+                  href="mailto:support@promp-tesseract.app"
                   className="text-primary hover:underline"
                 >
-                  support@promptoptimizer.app
+                  support@promp-tesseract.app
                 </a>{' '}
                 để nâng cấp / huỷ / thay đổi billing cycle.
               </p>
@@ -117,7 +117,7 @@ export default async function BillingPage() {
             </Link>
           ) : (
             <a
-              href="mailto:support@promptoptimizer.app?subject=Huỷ%20subscription"
+              href="mailto:support@promp-tesseract.app?subject=Huỷ%20subscription"
               className="block w-full rounded-lg border border-border bg-card py-3 text-center text-sm font-medium hover:bg-secondary"
             >
               Liên hệ huỷ subscription

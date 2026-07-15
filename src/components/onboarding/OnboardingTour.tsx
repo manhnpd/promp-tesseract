@@ -6,7 +6,7 @@ import { Sparkles } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/enhance/Select';
 
-const STORAGE_KEY = 'po_onboarded_v1';
+const STORAGE_KEY = 'pt_onboarded_v1';
 const TARGET = 3; // number of enhancements to "unlock" the Pro tip
 
 interface Step {
@@ -18,7 +18,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: '👋 Chào mừng bạn!',
-    body: 'Prompt Optimizer giúp bạn biến prompt sơ sài thành prompt production-ready chỉ trong 5 giây. Hãy làm quen 3 bước sau.',
+    body: 'PrompTesseract giúp bạn biến prompt sơ sài thành prompt production-ready chỉ trong 5 giây. Hãy làm quen 3 bước sau.',
   },
   {
     title: '⚡ Thử ngay với ví dụ có sẵn',
@@ -38,7 +38,7 @@ const STEPS: Step[] = [
 
 /**
  * OnboardingTour — a 3-step modal shown to first-time users when ?onboard=1
- * is in the URL and `po_onboarded_v1` is not yet set in localStorage.
+ * is in the URL and `pt_onboarded_v1` is not yet set in localStorage.
  *
  * Persistence: dismiss → set localStorage timestamp; never shows again on
  * the same device. Replay via Settings > "Xem lại hướng dẫn" (future).

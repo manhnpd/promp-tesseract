@@ -22,7 +22,7 @@ interface MeResponse {
   };
 }
 
-const SUPPORT_EMAIL = 'support@promptoptimizer.app';
+const SUPPORT_EMAIL = 'support@promp-tesseract.app';
 
 export function BillingSuccessClient() {
   const router = useRouter();

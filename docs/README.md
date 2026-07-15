@@ -1,6 +1,6 @@
-# Prompt Optimizer — Documentation
+# PrompTesseract — Documentation
 
-> Tài liệu tổng hợp cho dự án Prompt Optimizer.
+> Tài liệu tổng hợp cho dự án PrompTesseract.
 > **Cập nhật:** 2026-07-07 · **Owner:** PM lead + Tech lead
 
 ## Cấu trúc

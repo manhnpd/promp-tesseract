@@ -36,7 +36,7 @@ export function middleware(req: NextRequest) {
 
   if (isProtected) {
     const hasSession =
-      req.cookies.has('po_session') ||
+      req.cookies.has('pt_session') ||
       Array.from(req.cookies.getAll()).some((c) => c.name.includes('-auth-token'));
     if (!hasSession) {
       const url = req.nextUrl.clone();

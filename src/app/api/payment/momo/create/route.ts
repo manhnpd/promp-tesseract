@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
       amountVnd,
       orderId,
       requestId,
-      orderInfo: `Prompt Optimizer ${listing.title}`,
+      orderInfo: `PrompTesseract ${listing.title}`,
       returnUrl: `${APP_URL}/api/payment/momo/return`,
       ipnUrl: `${APP_URL}/api/payment/momo/ipn`,
       requestType: parsed.data.requestType,
