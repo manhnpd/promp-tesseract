@@ -754,14 +754,7 @@ function PrimaryButton({
     <button
       type="button"
       onClick={onClick}
-      className="group relative inline-flex items-center gap-2 overflow-hidden rounded-md px-4 py-2 font-mono text-xs uppercase tracking-widest text-slate-900 transition hover:scale-[1.02] active:scale-95"
-      style={{
-        backgroundImage:
-          'linear-gradient(135deg, #ec4899, #f59e0b, #10b981, #06b6d4, #8b5cf6, #ec4899)',
-        backgroundSize: '200% 200%',
-        animation: 'gradientShift 4s linear infinite',
-        boxShadow: '0 4px 24px -4px rgba(139, 92, 246, 0.5)',
-      }}
+      className="group inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/95 px-4 py-2 font-mono text-xs uppercase tracking-widest text-slate-900 transition hover:scale-[1.02] hover:border-white/30 hover:bg-white active:scale-95"
     >
       {children}
     </button>
