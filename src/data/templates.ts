@@ -8,6 +8,8 @@
 export interface Template {
   id: string;
   category: TemplateCategory;
+  /** Optional sub-category (more specific bucket within a main category). */
+  subCategory?: string;
   /** Short label shown on the card */
   title: string;
   /** One-line description */
@@ -36,6 +38,60 @@ export const TEMPLATE_CATEGORIES: Array<{ id: TemplateCategory; name: string; ic
   { id: 'support', name: 'Support', icon: '🎧' },
   { id: 'research', name: 'Research', icon: '🔍' },
 ];
+
+/**
+ * 18 sub-categories — 3 per main category — give templates a more
+ * specific bucket than the top-level 6. Each sub-category has its
+ * own label + tagline. Used by `/templates` to group the card grid
+ * by parent category and to filter by `?sub=` query.
+ */
+export interface SubCategory {
+  id: string;
+  parent: TemplateCategory;
+  label: string;
+  blurb: string;
+}
+
+export const SUB_CATEGORIES: SubCategory[] = [
+  // Marketing
+  { id: 'email-marketing', parent: 'marketing', label: 'Email Marketing', blurb: 'Cold outreach, welcome sequence, abandoned cart.' },
+  { id: 'social-media', parent: 'marketing', label: 'Social Media', blurb: 'LinkedIn, Twitter, TikTok, Instagram.' },
+  { id: 'paid-ads', parent: 'marketing', label: 'Paid Ads', blurb: 'Facebook, Google Search, retargeting copy.' },
+
+  // Content
+  { id: 'blog-articles', parent: 'content', label: 'Blog & Articles', blurb: 'SEO posts, listicles, how-to guides.' },
+  { id: 'video-podcast', parent: 'content', label: 'Video & Podcast', blurb: 'YouTube tutorial, TikTok hook, podcast show notes.' },
+  { id: 'newsletters', parent: 'content', label: 'Newsletters', blurb: 'Weekly digest, product update, re-engagement.' },
+
+  // Engineering
+  { id: 'code-review', parent: 'engineering', label: 'Code Review', blurb: 'PR feedback, refactor plan, migration plan.' },
+  { id: 'documentation', parent: 'engineering', label: 'Documentation', blurb: 'README, API reference, onboarding guide.' },
+  { id: 'incidents', parent: 'engineering', label: 'Incidents & Bugs', blurb: 'Bug report, postmortem, incident comms.' },
+
+  // Sales
+  { id: 'cold-outreach', parent: 'sales', label: 'Cold Outreach', blurb: 'Cold email, cold call, LinkedIn request.' },
+  { id: 'demos-pitches', parent: 'sales', label: 'Demos & Pitches', blurb: 'Demo script, follow-up, discovery questions.' },
+  { id: 'closing', parent: 'sales', label: 'Closing', blurb: 'Proposal, objection handling, renewal.' },
+
+  // Research
+  { id: 'user-research', parent: 'research', label: 'User Research', blurb: 'Interviews, usability tests, surveys.' },
+  { id: 'market-analysis', parent: 'research', label: 'Market Analysis', blurb: 'Competitive, sizing, personas.' },
+  { id: 'data-reporting', parent: 'research', label: 'Data & Reporting', blurb: 'A/B analysis, reports, VoC.' },
+
+  // Support
+  { id: 'customer-tickets', parent: 'support', label: 'Customer Tickets', blurb: 'Bug replies, refunds, feature triage.' },
+  { id: 'kb-docs', parent: 'support', label: 'KB & Docs', blurb: 'KB articles, FAQs, troubleshooting.' },
+  { id: 'support-ops', parent: 'support', label: 'Operations', blurb: 'SLA responses, process docs, health score.' },
+];
+
+export function templatesByCategory(cat?: TemplateCategory): Template[] {
+  if (!cat || cat === ('all' as TemplateCategory)) return TEMPLATES;
+  return TEMPLATES.filter((t) => t.category === cat);
+}
+
+export function templatesBySubCategory(subId: string): Template[] {
+  return TEMPLATES.filter((t) => t.subCategory === subId);
+}
 
 export const TEMPLATES: Template[] = [
   // ── Marketing ───────────────────────────────────────────
@@ -924,11 +980,6 @@ export const TEMPLATES: Template[] = [
     tags: ['support', 'SLA'],
   },
 ];
-
-export function templatesByCategory(cat?: TemplateCategory): Template[] {
-  if (!cat || cat === ('all' as TemplateCategory)) return TEMPLATES;
-  return TEMPLATES.filter((t) => t.category === cat);
-}
 
 export function findTemplate(id: string): Template | undefined {
   return TEMPLATES.find((t) => t.id === id);
