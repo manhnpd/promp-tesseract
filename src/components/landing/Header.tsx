@@ -20,7 +20,7 @@ const SESSION_PASSWORD =
 
 const sessionOptions = {
   password: SESSION_PASSWORD,
-  cookieName: 'po_session',
+  cookieName: 'pt_session',
   cookieOptions: {
     httpOnly: true,
     sameSite: 'lax' as const,
@@ -57,7 +57,7 @@ export async function Header() {
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Sparkles className="h-4 w-4" />
           </span>
-          <span className="hidden sm:inline">Prompt Optimizer</span>
+          <span className="hidden sm:inline">PrompTesseract</span>
         </Link>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
           <Link href="/templates" className="hover:text-foreground transition">

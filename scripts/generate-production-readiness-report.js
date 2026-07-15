@@ -1,5 +1,5 @@
 /**
- * Generate "Prompt Optimizer — Production Readiness Audit" as a real .docx file.
+ * Generate "PrompTesseract — Production Readiness Audit" as a real .docx file.
  *
  * Usage:
  *   node scripts/generate-production-readiness-report.js
@@ -226,9 +226,9 @@ const todayDate = new Date();
 const dateStr = todayDate.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const doc = new Document({
-  creator: 'Prompt Optimizer — Production Readiness Audit',
-  title: 'Prompt Optimizer — Production Readiness Audit',
-  description: 'Đánh giá mức độ sẵn sàng phát hành cho Prompt Optimizer',
+  creator: 'PrompTesseract — Production Readiness Audit',
+  title: 'PrompTesseract — Production Readiness Audit',
+  description: 'Đánh giá mức độ sẵn sàng phát hành cho PrompTesseract',
   styles: {
     default: {
       heading1: {
@@ -272,7 +272,7 @@ const doc = new Document({
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 1200, after: 200 },
-          children: [new TextRun({ text: 'Prompt Optimizer', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
+          children: [new TextRun({ text: 'PrompTesseract', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -568,7 +568,7 @@ const doc = new Document({
         h2('8.1. Vấn đề theo mức ưu tiên'),
 
         priorityHeader('🔴', 'Cao', 5),
-        bullet('/privacy stub-level, không GDPR/CCPA. Thiếu: data processors (Turso, Stripe, Resend, Upstash chưa liệt kê), cookies enumeration (po_session, 30-day, cookie_consent_v1), user rights (GDPR Art. 15-22), lawful basis, retention period, children\'s privacy, international transfers, DPO/contact email thực'),
+        bullet('/privacy stub-level, không GDPR/CCPA. Thiếu: data processors (Turso, Stripe, Resend, Upstash chưa liệt kê), cookies enumeration (pt_session, 30-day, cookie_consent_v1), user rights (GDPR Art. 15-22), lawful basis, retention period, children\'s privacy, international transfers, DPO/contact email thực'),
         bullet('/terms stub-level. Thiếu account termination, refund policy (pricing claim 14-day refund nhưng terms không nói), acceptable use detail, SLA commitment (pricing claim 99.9% không khớp), auto-renewal, IP/DMCA, governing law, dispute resolution'),
         bullet('Không có LICENSE file dù README claim MIT'),
         bullet('SESSION_PASSWORD fallback ở prod (xem Security 🔴 #2) — bất kỳ ai cũng forge session nếu deploy quên env'),

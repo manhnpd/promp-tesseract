@@ -6,7 +6,7 @@ import { dataGetConnectAccount } from '@/lib/marketplace/queries';
 import { NewListingForm } from '@/components/marketplace/NewListingForm';
 
 export const metadata = {
-  title: 'Tạo listing · Prompt Optimizer Marketplace',
+  title: 'Tạo listing · PrompTesseract Marketplace',
 };
 
 export const dynamic = 'force-dynamic';

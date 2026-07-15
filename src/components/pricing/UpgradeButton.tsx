@@ -44,7 +44,7 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
   if (plan === 'team') {
     return (
       <Link
-        href={href ?? 'mailto:sales@promptoptimizer.app?subject=Team%20plan%20inquiry'}
+        href={href ?? 'mailto:sales@promp-tesseract.app?subject=Team%20plan%20inquiry'}
         className={`inline-flex h-11 w-full items-center justify-center rounded-lg font-medium border border-border bg-card hover:bg-secondary ${className ?? ''}`}
       >
         <Icon className="mr-2 h-4 w-4" />
@@ -88,7 +88,7 @@ export function UpgradeButton({ plan, label, icon, href, className, feature }: P
       ) {
         toast.error(
           'Thanh toán chưa sẵn sàng',
-          'VietQR chưa cấu hình. Liên hệ support@promptoptimizer.app.',
+          'VietQR chưa cấu hình. Liên hệ support@promp-tesseract.app.',
         );
         return;
       }

@@ -93,7 +93,7 @@ export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props
       ) {
         toast.error(
           'Thanh toán chưa sẵn sàng',
-          'VietQR chưa cấu hình. Liên hệ support@promptoptimizer.app để bật thanh toán.',
+          'VietQR chưa cấu hình. Liên hệ support@promp-tesseract.app để bật thanh toán.',
         );
         return;
       }

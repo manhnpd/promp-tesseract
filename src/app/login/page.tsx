@@ -3,7 +3,7 @@ import { AuthForm } from '@/components/auth/AuthForms';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { isProviderConfigured } from '@/lib/oauth';
 
-export const metadata = { title: 'Đăng nhập · Prompt Optimizer' };
+export const metadata = { title: 'Đăng nhập · PrompTesseract' };
 
 const BENEFITS = [
   { text: 'Hơn 1.000 gợi ý đã được kiểm chứng qua thực chiến' },

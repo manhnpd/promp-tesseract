@@ -19,7 +19,7 @@ const SESSION_PASSWORD =
 
 const sessionOptions: SessionOptions = {
   password: SESSION_PASSWORD,
-  cookieName: 'po_session',
+  cookieName: 'pt_session',
   cookieOptions: {
     httpOnly: true,
     sameSite: 'lax',

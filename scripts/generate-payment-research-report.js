@@ -1,5 +1,5 @@
 /**
- * Generate "Prompt Optimizer — Payment Methods Research" as a real .docx file.
+ * Generate "PrompTesseract — Payment Methods Research" as a real .docx file.
  *
  * Usage:
  *   node scripts/generate-payment-research-report.js
@@ -171,9 +171,9 @@ const todayDate = new Date();
 const dateStr = todayDate.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const doc = new Document({
-  creator: 'Prompt Optimizer — Payment Methods Research',
+  creator: 'PrompTesseract — Payment Methods Research',
   title: 'Payment Methods Research',
-  description: 'Đánh giá các cổng thanh toán phù hợp cho Prompt Optimizer — Stripe, VNPay, MoMo, ZaloPay, SePay.',
+  description: 'Đánh giá các cổng thanh toán phù hợp cho PrompTesseract — Stripe, VNPay, MoMo, ZaloPay, SePay.',
   styles: {
     default: {
       heading1: { run: { size: 36, bold: true, color: C.primary, font: 'Calibri' }, paragraph: { spacing: { before: 400, after: 200 } } },
@@ -198,7 +198,7 @@ const doc = new Document({
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 1200, after: 200 },
-          children: [new TextRun({ text: 'Prompt Optimizer', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
+          children: [new TextRun({ text: 'PrompTesseract', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -244,7 +244,7 @@ const doc = new Document({
 
         // ---- 2. GATEWAY COMPARISON ----
         h1('2. Gateway Comparison'),
-        p('Bảng so sánh các cổng thanh toán khả thi cho Prompt Optimizer. Cột "Đã có" đánh dấu trạng thái hiện tại trong repo.', { italic: true, color: C.zinc, size: 20 }),
+        p('Bảng so sánh các cổng thanh toán khả thi cho PrompTesseract. Cột "Đã có" đánh dấu trạng thái hiện tại trong repo.', { italic: true, color: C.zinc, size: 20 }),
 
         spacer(),
 
@@ -268,7 +268,7 @@ const doc = new Document({
         new Paragraph({ children: [new PageBreak()] }),
 
         // ---- 3. CURRENT STATE ----
-        h1('3. Current State trong Prompt Optimizer'),
+        h1('3. Current State trong PrompTesseract'),
 
         h2('Subscription payments (Pro/Team)'),
         bullet('/api/stripe/checkout — tạo Stripe Checkout Session, fallback Mock → VietQR'),

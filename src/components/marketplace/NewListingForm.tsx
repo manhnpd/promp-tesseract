@@ -73,7 +73,7 @@ const MAX_TAGS = 10;
 const TITLE_MAX = 120;
 const DESC_MAX = 2000;
 const BODY_MAX = 20_000;
-const AUTOSAVE_KEY = 'po_new_listing_draft_v1';
+const AUTOSAVE_KEY = 'pt_new_listing_draft_v1';
 const AUTOSAVE_DELAY_MS = 600;
 
 function emptyForm(): FormState {

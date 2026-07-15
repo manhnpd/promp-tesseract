@@ -8,7 +8,7 @@ export default function AboutPage() {
     <>
       <Header />
       <main className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
-        <h1 className="text-3xl font-bold sm:text-4xl">Về Prompt Optimizer</h1>
+        <h1 className="text-3xl font-bold sm:text-4xl">Về PrompTesseract</h1>
         <p className="mt-3 text-muted-foreground">
           Công cụ AI giúp biến prompt ngắn thành prompt production-ready, áp dụng các
           framework nổi tiếng như <strong>CO-STAR</strong>, <strong>CRISPE</strong>,{' '}
@@ -19,7 +19,7 @@ export default function AboutPage() {
         <h2 className="mt-10 text-2xl font-semibold">Triết lý</h2>
         <p className="mt-2 text-muted-foreground">
           Chúng tôi tin rằng viết prompt tốt là kỹ năng quan trọng nhất khi dùng AI.
-          Prompt Optimizer không chỉ đưa cho bạn prompt đã được tối ưu — nó còn{' '}
+          PrompTesseract không chỉ đưa cho bạn prompt đã được tối ưu — nó còn{' '}
           <strong>giải thích vì sao</strong>, để bạn học được cách viết.
         </p>
 

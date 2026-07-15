@@ -11,7 +11,7 @@ import { setUserPlan } from '@/lib/subscriptions';
  * Flow:
  *   1. User pays via bank transfer (QR code on /billing/vietqr-pay)
  *   2. Admin sees the money in bank app, notes the addInfo code
- *      (e.g. "PromptOptimizer PRO PO123456789")
+ *      (e.g. "PrompTesseract PRO PT123456789")
  *   3. Admin opens /admin/vietqr → finds pending row → clicks "Xác nhận"
  *      OR admin calls this API directly with the addInfo code
  *   4. Plan is upgraded, payment marked confirmed

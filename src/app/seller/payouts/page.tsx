@@ -8,7 +8,7 @@ import { dataListSalesForSeller, dataSellerEarnings } from '@/lib/marketplace/qu
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const metadata = {
-  title: 'Payouts · Prompt Optimizer',
+  title: 'Payouts · PrompTesseract',
 };
 
 export const dynamic = 'force-dynamic';

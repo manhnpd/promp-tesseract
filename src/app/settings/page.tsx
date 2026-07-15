@@ -81,7 +81,7 @@ export default async function SettingsPage({
                   API Keys
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Dùng API key để gọi Prompt Optimizer từ ứng dụng ngoài.
+                  Dùng API key để gọi PrompTesseract từ ứng dụng ngoài.
                   Xem tài liệu chi tiết tại{' '}
                   <Link href="/docs/api" className="font-medium text-primary hover:underline">
                     /docs/api

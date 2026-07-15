@@ -1,5 +1,5 @@
 /**
- * Generate "Prompt Optimizer — Payment Page Setup Research" as .docx.
+ * Generate "PrompTesseract — Payment Page Setup Research" as .docx.
  *
  * Output: reports/Payment-Page-Setup-Research-2026-07-11.docx
  *
@@ -7,7 +7,7 @@
  * - Stripe Checkout vs Payment Element vs Custom
  * - Vietnam PSP landscape (VNPay, MoMo, SePay)
  * - Multi-currency strategy
- * - Implementation recommendation for Prompt Optimizer
+ * - Implementation recommendation for PrompTesseract
  * - Migration path
  * - Compliance checklist
  */
@@ -155,9 +155,9 @@ const todayDate = new Date();
 const dateStr = todayDate.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const doc = new Document({
-  creator: 'Prompt Optimizer — Payment Page Setup Research',
+  creator: 'PrompTesseract — Payment Page Setup Research',
   title: 'Payment Page Setup Research',
-  description: 'Nghiên cứu + đề xuất cho payment page của Prompt Optimizer — VN-focused, multi-PSP, Stripe-first.',
+  description: 'Nghiên cứu + đề xuất cho payment page của PrompTesseract — VN-focused, multi-PSP, Stripe-first.',
   styles: {
     default: {
       heading1: { run: { size: 36, bold: true, color: C.primary, font: 'Calibri' }, paragraph: { spacing: { before: 400, after: 200 } } },
@@ -181,7 +181,7 @@ const doc = new Document({
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 1200, after: 200 },
-          children: [new TextRun({ text: 'Prompt Optimizer', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
+          children: [new TextRun({ text: 'PrompTesseract', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -207,7 +207,7 @@ const doc = new Document({
 
         // 1. Payment integration approaches
         h1('1. So sánh 3 cách tích hợp Stripe'),
-        p('Stripe cung cấp 3 approach chính cho SaaS payment. So sánh để chọn approach phù hợp với Prompt Optimizer.'),
+        p('Stripe cung cấp 3 approach chính cho SaaS payment. So sánh để chọn approach phù hợp với PrompTesseract.'),
 
         table(
           ['Tiêu chí', 'Stripe Checkout', 'Payment Element', 'Custom Page'],
@@ -293,7 +293,7 @@ const doc = new Document({
 
         h2('3.1. Pricing multi-currency'),
 
-        p('Prompt Optimizer nên support 2 currencies chính:'),
+        p('PrompTesseract nên support 2 currencies chính:'),
         table(
           ['Currency', 'Display', 'Provider', 'Use case'],
           [
@@ -320,7 +320,7 @@ const doc = new Document({
         new Paragraph({ children: [new PageBreak()] }),
 
         // 4. Implementation recommendation
-        h1('4. Implementation cho Prompt Optimizer'),
+        h1('4. Implementation cho PrompTesseract'),
 
         h2('4.1. Recommend approach'),
 
@@ -491,7 +491,7 @@ const doc = new Document({
         new Paragraph({ children: [new PageBreak()] }),
 
         // 8. Implementation plan
-        h1('8. Implementation Plan cho Prompt Optimizer'),
+        h1('8. Implementation Plan cho PrompTesseract'),
 
         h2('8.1. Status hiện tại (Phase 1 đã có)'),
 

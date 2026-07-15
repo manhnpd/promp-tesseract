@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: PageProps) {
   const decoded = decodeURIComponent(email);
   return {
     title: `Hồ sơ ${decoded}`,
-    description: `Các prompt công khai của ${decoded} trên Prompt Optimizer.`,
+    description: `Các prompt công khai của ${decoded} trên PrompTesseract.`,
   };
 }
 

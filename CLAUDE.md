@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Prompt Optimizer** — Next.js 16 app (React 19, App Router, TypeScript, Tailwind) that takes a short user prompt, sends it to an LLM, and rewrites it as a production-ready prompt using one of four frameworks (CO-STAR / CRISPE / RISEN / APE) plus an `auto` mode. Result includes a 5-dimension quality score, a visual diff, per-change explanations, and a "test against model" button.
+**PrompTesseract** — Next.js 16 app (React 19, App Router, TypeScript, Tailwind) that takes a short user prompt, sends it to an LLM, and rewrites it as a production-ready prompt using one of four frameworks (CO-STAR / CRISPE / RISEN / APE) plus an `auto` mode. Result includes a 5-dimension quality score, a visual diff, per-change explanations, and a "test against model" button.
 
 UI copy is bilingual (Vietnamese primary, English secondary). Tailwind theme is HSL-CSS-variable based with a dark-mode toggle (`darkMode: 'class'` in `tailwind.config.ts`). `<html lang="vi">`.
 
@@ -64,7 +64,7 @@ Two coexisting paths; do not mix:
 
 - **Local / Turso (libSQL)** — `src/lib/db.ts`. If `TURSO_DATABASE_URL` is set, uses libSQL; otherwise creates `./data/app.db` (gitignored) and auto-runs schema on first call (`ensureSchema` / `ensureBillingSchema`). Exports `queryOne / queryAll / queryRun`. Default backend.
 - **Supabase** — `supabase/schema.sql` is the full Postgres schema with RLS policies and an `on_auth_user_created` trigger that mirrors `auth.users` → `public.profiles`. Used for the hosted auth + gallery features.
-- **Session** — `iron-session` (`src/lib/auth.ts`, cookie `po_session`, 30-day TTL). `requireUser()` throws — wrap server components/routes that need auth.
+- **Session** — `iron-session` (`src/lib/auth.ts`, cookie `pt_session`, 30-day TTL). `requireUser()` throws — wrap server components/routes that need auth.
 
 User-facing reads/writes go through `src/lib/data.ts` (`dataGetUser`, etc.) so the two backends stay swappable.
 
@@ -75,7 +75,7 @@ Edge middleware applies CSP, HSTS, X-Frame-Options, etc., to every response, and
 - Pages: `/settings`, `/dashboard`, `/batch` (and subpaths)
 - API prefixes: `/api/prompts/private`, `/api/v1/keys`
 
-Unauthenticated requests redirect to `/login?next=<path>`. Detection looks for either a `po_session` cookie or any `-auth-token` cookie (Supabase pattern). The CSP `connect-src` is locked to Anthropic + OpenAI + Google Gemini hosts — any new provider needs an explicit allowlist entry here.
+Unauthenticated requests redirect to `/login?next=<path>`. Detection looks for either a `pt_session` cookie or any `-auth-token` cookie (Supabase pattern). The CSP `connect-src` is locked to Anthropic + OpenAI + Google Gemini hosts — any new provider needs an explicit allowlist entry here.
 
 ## Subsystems worth knowing
 

@@ -1,5 +1,5 @@
 /**
- * Generate "Prompt Optimizer — Báo cáo Tối ưu / Hiệu năng / Kiểm thử" as
+ * Generate "PrompTesseract — Báo cáo Tối ưu / Hiệu năng / Kiểm thử" as
  * a real .docx file. Toàn bộ nội dung tiếng Việt.
  *
  * Usage:
@@ -164,7 +164,7 @@ const todayDate = new Date();
 const dateStr = todayDate.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const doc = new Document({
-  creator: 'Prompt Optimizer — Báo cáo Tối ưu / Hiệu năng / Kiểm thử',
+  creator: 'PrompTesseract — Báo cáo Tối ưu / Hiệu năng / Kiểm thử',
   title: 'Báo cáo Tối ưu / Hiệu năng / Kiểm thử',
   description: 'Hạ tầng kiểm thử (52 unit test), tối ưu hiệu năng (dynamic imports), trạng thái loading cho các route quan trọng.',
   styles: {
@@ -191,7 +191,7 @@ const doc = new Document({
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 1200, after: 200 },
-          children: [new TextRun({ text: 'Prompt Optimizer', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
+          children: [new TextRun({ text: 'PrompTesseract', bold: true, size: 56, color: C.primary, font: 'Calibri' })],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,

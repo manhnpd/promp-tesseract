@@ -167,7 +167,7 @@ export async function exchangeCodeForUser(
   const userRes = await fetch(cfg.userInfoUrl, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      'User-Agent': 'PromptOptimizer',
+      'User-Agent': 'PrompTesseract',
     },
   });
   if (!userRes.ok) throw new Error(`GitHub userinfo failed: ${userRes.status}`);
@@ -184,7 +184,7 @@ export async function exchangeCodeForUser(
     const emailsRes = await fetch('https://api.github.com/user/emails', {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'User-Agent': 'PromptOptimizer',
+        'User-Agent': 'PrompTesseract',
       },
     });
     if (emailsRes.ok) {

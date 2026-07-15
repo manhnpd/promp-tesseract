@@ -71,7 +71,7 @@ function renderEmail(args: {
       <a href="${dashboardUrl}" style="display:inline-block;padding:12px 24px;background:#f3f4f6;color:#111;border-radius:8px;text-decoration:none;">Mở Dashboard</a>
     </p>
     <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-    <p style="color:#666;font-size:12px;">Email tự động từ Prompt Optimizer. Bạn nhận được thông báo này vì đang sử dụng tài khoản trên hệ thống của chúng tôi.</p>
+    <p style="color:#666;font-size:12px;">Email tự động từ PrompTesseract. Bạn nhận được thông báo này vì đang sử dụng tài khoản trên hệ thống của chúng tôi.</p>
   </div>`;
 
   const text =
@@ -79,7 +79,7 @@ function renderEmail(args: {
     `Bạn đã dùng ${fmt(used)} / ${fmt(quota)} token (khoảng ${pct}%) trong tháng này, còn ${fmt(remaining)} token cho đến khi reset.\n\n` +
     `Quota của bạn sẽ reset sau ${daysUntilReset} ngày.\n\n` +
     `Nếu sắp hết quota, hãy nâng cấp: ${upgradeUrl}\n` +
-    `Dashboard: ${dashboardUrl}\n\n— Prompt Optimizer`;
+    `Dashboard: ${dashboardUrl}\n\n— PrompTesseract`;
 
   return { subject, html, text };
 }

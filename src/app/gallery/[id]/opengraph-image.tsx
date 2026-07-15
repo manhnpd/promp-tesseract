@@ -6,7 +6,7 @@ import { dataGetPrompt } from '@/lib/data';
 // support those Node APIs. nodejs gives us ~250-500ms response time which
 // is acceptable for a one-off OG image render.
 export const runtime = 'nodejs';
-export const alt = 'Prompt Optimizer · Gallery';
+export const alt = 'PrompTesseract · Gallery';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 // Cache for 1 day; revalidate hourly in dev
@@ -42,7 +42,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   // Fallback if prompt not found
   const title = prompt
     ? truncate((prompt.enhanced ?? prompt.original ?? '').split('\n')[0], 120)
-    : 'Prompt · Prompt Optimizer';
+    : 'Prompt · PrompTesseract';
   const tagline = prompt?.framework
     ? `Framework: ${prompt.framework.toUpperCase()}`
     : 'AI-optimized prompt';
@@ -87,7 +87,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <span style={{ display: 'flex', width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
             ✨
           </span>
-          Prompt Optimizer
+          PrompTesseract
         </div>
 
         {/* Main title */}
@@ -157,7 +157,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-              promptoptimizer.app
+              promp-tesseract.app
             </div>
           )}
         </div>

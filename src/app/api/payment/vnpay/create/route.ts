@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
 
     const paymentUrl = buildVnpayPaymentUrl({
       amountVnd,
-      orderInfo: `Prompt Optimizer ${listing.title}`,
+      orderInfo: `PrompTesseract ${listing.title}`,
       txnRef,
       returnUrl: `${APP_URL}/api/payment/vnpay/return`,
       ipnUrl: `${APP_URL}/api/payment/vnpay/ipn`,

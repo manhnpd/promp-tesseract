@@ -10,7 +10,7 @@ export default function TermsPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <h1 className="text-3xl font-bold sm:text-4xl">Điều khoản sử dụng</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Bằng việc sử dụng Prompt Optimizer, bạn đồng ý với các điều khoản sau.
+          Bằng việc sử dụng PrompTesseract, bạn đồng ý với các điều khoản sau.
         </p>
 
         <Section title="Sử dụng hợp lệ">
@@ -29,7 +29,7 @@ export default function TermsPage() {
         </Section>
 
         <Section title="Giới hạn trách nhiệm">
-          Prompt Optimizer không chịu trách nhiệm cho thiệt hại phát sinh từ việc sử
+          PrompTesseract không chịu trách nhiệm cho thiệt hại phát sinh từ việc sử
           dụng dịch vụ.
         </Section>
 

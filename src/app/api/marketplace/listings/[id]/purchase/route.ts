@@ -56,7 +56,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         currency: listing.currency,
         application_fee_amount: platformFeeCents,
         transfer_data: { destination: sellerAccount.stripe_account_id },
-        description: `Prompt Optimizer · ${listing.title}`,
+        description: `PrompTesseract · ${listing.title}`,
         metadata: {
           listing_id: String(listing.id),
           seller_id: String(listing.seller_id),

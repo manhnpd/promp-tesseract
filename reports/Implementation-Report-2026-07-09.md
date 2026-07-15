@@ -47,7 +47,7 @@ Mục đích: build shared blocks 1 lần, dùng cho mọi phase sau.
 | `src/components/landing/HeroTryItCTA.tsx` | **NEW** | 3 sample-prompt CTAs → scroll + prefill + autorun |
 | `src/components/landing/Hero.tsx` | modified | Mount `<HeroTryItCTA>` (server component) |
 | `src/components/enhance/EnhanceForm.tsx` | modified | Dark-mode classes (`bg-background text-foreground placeholder:text-muted-foreground`), `aria-label`, listens for `po:tryit` event for autorun |
-| `src/components/EnhanceWorkspace.tsx` | modified | Added `id="enhance-workspace"` anchor + `autorun` + `onboard` props + po_onboarded_v1 localStorage gate |
+| `src/components/EnhanceWorkspace.tsx` | modified | Added `id="enhance-workspace"` anchor + `autorun` + `onboard` props + pt_onboarded_v1 localStorage gate |
 | `src/app/page.tsx` | modified | Accept `?onboard`, `?autorun`, `?example`, `?template` query params |
 | `src/components/auth/AuthForms.tsx` | modified | `?onboard=1` flag → default signup redirect to `/?onboard=1&example=...&autorun=1` |
 | `src/components/enhance/MagicRefine.tsx` | modified | Replace `<pre>` (lines 63-66) with `<DiffView original={enhancedPrompt} enhanced={improved} />` |
@@ -75,7 +75,7 @@ Mục đích: build shared blocks 1 lần, dùng cho mọi phase sau.
 ### Onboarding tour
 | File | Vai trò |
 |---|---|
-| `src/components/onboarding/OnboardingTour.tsx` (**NEW**) | 3-step Modal tour (welcome → try it → save), dot indicators, dismiss persists in `po_onboarded_v1` localStorage |
+| `src/components/onboarding/OnboardingTour.tsx` (**NEW**) | 3-step Modal tour (welcome → try it → save), dot indicators, dismiss persists in `pt_onboarded_v1` localStorage |
 | `src/components/EnhanceWorkspace.tsx` | Mount `<OnboardingTour>` when `onboard && autorun` |
 | `src/app/api/auth/me/route.ts` | Extend return with `createdAt`, `onboardedAt`, `enhancementsCount` |
 
@@ -276,7 +276,7 @@ Mục đích: build shared blocks 1 lần, dùng cho mọi phase sau.
 | A/B testing | Custom cookie + audit_log | Zero deps, GDPR-friendly, no third-party data |
 | Marketplace payments | Stripe Connect Express | Full control, no MoR markup; destination charges atomic |
 | Templates storage | Hardcoded `src/data/templates.ts` | Fastest iteration; promote to DB at >100 entries |
-| Onboarding persistence | `?onboard=1` + `po_onboarded_v1` localStorage | Idempotent, dismissible, replayable |
+| Onboarding persistence | `?onboard=1` + `pt_onboarded_v1` localStorage | Idempotent, dismissible, replayable |
 | Cron auth | Bearer `CRON_SECRET` | Matches existing quota-warning pattern |
 
 ---

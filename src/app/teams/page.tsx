@@ -8,7 +8,7 @@ import { queryAll } from '@/lib/db';
 import { CreateTeamForm } from '@/components/teams/CreateTeamForm';
 
 export const metadata = {
-  title: 'Teams · Prompt Optimizer',
+  title: 'Teams · PrompTesseract',
   description: 'Tạo team, mời thành viên, chia sẻ prompt và cộng tác.',
 };
 

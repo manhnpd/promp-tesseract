@@ -10,7 +10,7 @@ import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: 'Lời mời team · Prompt Optimizer',
+  title: 'Lời mời team · PrompTesseract',
 };
 
 interface Params {

@@ -1,5 +1,5 @@
 /**
- * Service Worker for Prompt Optimizer.
+ * Service Worker for PrompTesseract.
  * Strategy:
  *   - /api/* → Network first (don't cache dynamic responses)
  *   - /static, _next/static → Cache first
@@ -7,7 +7,7 @@
  *   - 404/500 → Try cache
  */
 
-const CACHE_NAME = 'prompt-optimizer-v1';
+const CACHE_NAME = 'promp-tesseract-v1';
 const STATIC_CACHE = 'static-v1';
 
 const PRECACHE_URLS = [

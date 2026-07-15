@@ -8,8 +8,8 @@ import { getUserPlan } from '@/lib/subscriptions';
 import { cn } from '@/lib/utils';
 
 export const metadata = {
-  title: 'Pricing · Prompt Optimizer',
-  description: 'Các gói giá cho Prompt Optimizer — Free, Pro, Team.',
+  title: 'Pricing · PrompTesseract',
+  description: 'Các gói giá cho PrompTesseract — Free, Pro, Team.',
 };
 
 const FAQS = [
@@ -27,7 +27,7 @@ const FAQS = [
   },
   {
     q: 'Có hoàn tiền không?',
-    a: 'Có. Trong 14 ngày đầu, không cần lý do. Liên hệ support@promptoptimizer.app để được hoàn tiền.',
+    a: 'Có. Trong 14 ngày đầu, không cần lý do. Liên hệ support@promp-tesseract.app để được hoàn tiền.',
   },
   {
     q: 'Có hỗ trợ VNPay/MoMo không?',

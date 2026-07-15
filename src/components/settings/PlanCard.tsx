@@ -49,10 +49,10 @@ export function PlanCard({ plan }: Props) {
             Cảm ơn bạn đang dùng gói <strong>{meta.name}</strong>. Subscription
             hiện quản lý qua <strong>VietQR</strong> — liên hệ{' '}
             <a
-              href="mailto:support@promptoptimizer.app"
+              href="mailto:support@promp-tesseract.app"
               className="text-primary hover:underline"
             >
-              support@promptoptimizer.app
+              support@promp-tesseract.app
             </a>{' '}
             để thay đổi hoặc huỷ.
           </p>
@@ -70,7 +70,7 @@ export function PlanCard({ plan }: Props) {
           </Link>
         ) : (
           <Link
-            href="mailto:support@promptoptimizer.app"
+            href="mailto:support@promp-tesseract.app"
             className="inline-flex h-10 items-center rounded-lg border border-border bg-card px-4 text-sm hover:bg-secondary"
           >
             Liên hệ hỗ trợ
