@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import { findTemplate, TEMPLATES, type Template } from '@/data/templates';
 import { TemplateDetailModal } from '@/components/templates/TemplateDetailModal';
+import { dataGetUser } from '@/lib/data';
+import { getUserPlan } from '@/lib/subscriptions';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +30,16 @@ export default async function TemplateDetailPage({ params }: PageProps) {
     (t) => t.id !== template.id && t.category === template.category,
   ).slice(0, 3);
 
+  // PRO gate: anyone can browse, but only PRO/Team can "use" the template.
+  // Auth state: 'anonymous' | 'free' | 'pro' — drives the CTA inside the
+  // modal (Dùng ngay vs Đăng nhập vs Nâng cấp PRO).
+  const user = await dataGetUser();
+  let authState: 'anonymous' | 'free' | 'pro' = 'anonymous';
+  if (user) {
+    const plan = await getUserPlan(Number(user.id));
+    authState = plan === 'pro' || plan === 'team' ? 'pro' : 'free';
+  }
+
   // Heuristic metrics — promote to a real analytics column later if we
   // start tracking per-template usage in DB.
   const tokens = Math.max(80, Math.round(template.prompt.length / 4));
@@ -44,6 +56,7 @@ export default async function TemplateDetailPage({ params }: PageProps) {
       template={template}
       related={related}
       stats={{ tokens, variables, characters, testedWith }}
+      authState={authState}
     />
   );
 }

@@ -33,10 +33,13 @@ interface Stats {
   testedWith: Array<{ name: string; available: boolean }>;
 }
 
+type AuthState = 'anonymous' | 'free' | 'pro';
+
 interface Props {
   template: Template;
   related: Template[];
   stats: Stats;
+  authState: AuthState;
 }
 
 /**
@@ -47,7 +50,7 @@ interface Props {
  * ESC closes. Click outside (backdrop) closes. The X button closes
  * explicitly.
  */
-export function TemplateDetailModal({ template, related, stats }: Props) {
+export function TemplateDetailModal({ template, related, stats, authState }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [copied, setCopied] = useState(false);
@@ -90,6 +93,10 @@ export function TemplateDetailModal({ template, related, stats }: Props) {
   }
 
   function use() {
+    // PRO-only: free / anonymous users should never reach this — the
+    // button itself is replaced with a "Sign in" or "Upgrade" CTA in
+    // the render below. Defensive guard anyway.
+    if (authState !== 'pro') return;
     addRecentlyUsed(template.id);
     router.push(`/?example=${encodeURIComponent(template.prompt)}&autorun=1`);
   }
@@ -296,23 +303,56 @@ export function TemplateDetailModal({ template, related, stats }: Props) {
               </Link>
             </div>
 
-            {/* Try it instantly */}
+            {/* Try it instantly — CTA changes per authState */}
             <div className="rounded-2xl border border-violet-400/30 bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 p-5">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-white/50">
-                Dùng ngay
+                {authState === 'pro' ? 'Dùng ngay' : 'Mở khoá với PRO'}
               </p>
-              <p className="mt-2 text-sm text-white/80">
-                Mở khoá prompt đầy đủ và gửi thẳng vào Playgroud.
-              </p>
-              <button
-                type="button"
-                onClick={use}
-                className="mt-3 inline-flex items-center gap-2 rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                Dùng ngay
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              {authState === 'pro' ? (
+                <>
+                  <p className="mt-2 text-sm text-white/80">
+                    Mở khoá prompt đầy đủ và gửi thẳng vào Playgroud.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={use}
+                    className="mt-3 inline-flex items-center gap-2 rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Dùng ngay
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : authState === 'anonymous' ? (
+                <>
+                  <p className="mt-2 text-sm text-white/80">
+                    Đăng nhập để mở khoá prompt và gửi thẳng vào Playgroud.
+                  </p>
+                  <Link
+                    href={`/login?next=/templates/${template.id}`}
+                    className="mt-3 inline-flex items-center gap-2 rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Đăng nhập để dùng
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 text-sm text-white/80">
+                    Templates chỉ dành cho gói <strong className="text-white">PRO</strong>.
+                    Nâng cấp để mở khoá prompt đầy đủ và dùng trong Playgroud.
+                  </p>
+                  <Link
+                    href="/pricing"
+                    className="mt-3 inline-flex items-center gap-2 rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Nâng cấp PRO
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </>
+              )}
             </div>
 
             {/* Related templates */}
