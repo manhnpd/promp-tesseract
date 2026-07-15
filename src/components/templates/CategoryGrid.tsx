@@ -14,15 +14,12 @@ import { TEMPLATES } from '@/data/templates';
 import { cn } from '@/lib/utils';
 
 /**
- * Editorial-list layout for the category index. Each category is a
- * wide row with:
- *   - Large 01-06 number in display serif
- *   - Category name + title (display serif, big)
- *   - Description + example tags (body sans)
- *   - Count badge + arrow on the right
+ * Each category is a distinct rectangular card — clear borders,
+ * category-tinted background, big number + title + content + tags
+ * + arrow. Hover: card lifts + colored border glow.
  *
- * Single column (full-width rows) rather than the previous 3x2 grid.
- * Hover: background tint + arrow nudges right + number color shift.
+ * Per-category gradient identity is consistent with the rest of
+ * the modal: each category has its own color pair.
  */
 
 const CATEGORY_META: Array<{
@@ -31,7 +28,11 @@ const CATEGORY_META: Array<{
   title: string;
   blurb: string;
   icon: LucideIcon;
+  borderColor: string;
+  bgTint: string;
+  iconBg: string;
   textColor: string;
+  numColor: string;
   exampleTags: string[];
 }> = [
   {
@@ -40,7 +41,11 @@ const CATEGORY_META: Array<{
     title: 'Tiếp thị',
     blurb: 'Email chào hàng, Facebook ad, Twitter thread, case study SEO, webinar promo, bài PR.',
     icon: Megaphone,
+    borderColor: 'border-cyan-500/40 hover:border-cyan-400',
+    bgTint: 'bg-cyan-500/[0.04] hover:bg-cyan-500/[0.08]',
+    iconBg: 'bg-cyan-500/15 border-cyan-400/40',
     textColor: 'text-cyan-300',
+    numColor: 'text-cyan-400',
     exampleTags: ['email', 'SEO', 'cold-outreach'],
   },
   {
@@ -49,7 +54,11 @@ const CATEGORY_META: Array<{
     title: 'Nội dung',
     blurb: 'Blog SEO, LinkedIn carousel, YouTube script, podcast show notes, Twitter thread, ebook chapter.',
     icon: PenTool,
+    borderColor: 'border-emerald-500/40 hover:border-emerald-400',
+    bgTint: 'bg-emerald-500/[0.04] hover:bg-emerald-500/[0.08]',
+    iconBg: 'bg-emerald-500/15 border-emerald-400/40',
     textColor: 'text-emerald-300',
+    numColor: 'text-emerald-400',
     exampleTags: ['blog', 'youtube', 'linkedin'],
   },
   {
@@ -58,7 +67,11 @@ const CATEGORY_META: Array<{
     title: 'Kỹ thuật',
     blurb: 'Code review, PR description, bug report, ADR, refactor plan, blameless postmortem, SQL query explain.',
     icon: Code2,
+    borderColor: 'border-orange-500/40 hover:border-orange-400',
+    bgTint: 'bg-orange-500/[0.04] hover:bg-orange-500/[0.08]',
+    iconBg: 'bg-orange-500/15 border-orange-400/40',
     textColor: 'text-orange-300',
+    numColor: 'text-orange-400',
     exampleTags: ['PR', 'refactor', 'ADR'],
   },
   {
@@ -67,7 +80,11 @@ const CATEGORY_META: Array<{
     title: 'Bán hàng',
     blurb: 'Cold call, demo script, follow-up sequence, proposal email, win-back, ROI calculator, objection handling.',
     icon: Briefcase,
+    borderColor: 'border-rose-500/40 hover:border-rose-400',
+    bgTint: 'bg-rose-500/[0.04] hover:bg-rose-500/[0.08]',
+    iconBg: 'bg-rose-500/15 border-rose-400/40',
     textColor: 'text-rose-300',
+    numColor: 'text-rose-400',
     exampleTags: ['cold-call', 'demo', 'objection'],
   },
   {
@@ -76,7 +93,11 @@ const CATEGORY_META: Array<{
     title: 'Nghiên cứu',
     blurb: 'User interview, JTBD analysis, market sizing, competitor matrix, usability test, survey analysis.',
     icon: Search,
+    borderColor: 'border-teal-500/40 hover:border-teal-400',
+    bgTint: 'bg-teal-500/[0.04] hover:bg-teal-500/[0.08]',
+    iconBg: 'bg-teal-500/15 border-teal-400/40',
     textColor: 'text-teal-300',
+    numColor: 'text-teal-400',
     exampleTags: ['persona', 'JTBD', 'survey'],
   },
   {
@@ -85,7 +106,11 @@ const CATEGORY_META: Array<{
     title: 'Hỗ trợ',
     blurb: 'Ticket reply, knowledge base, escalation email, feature request triage, SLA breach response, VoC report.',
     icon: Headphones,
+    borderColor: 'border-violet-500/40 hover:border-violet-400',
+    bgTint: 'bg-violet-500/[0.04] hover:bg-violet-500/[0.08]',
+    iconBg: 'bg-violet-500/15 border-violet-400/40',
     textColor: 'text-violet-300',
+    numColor: 'text-violet-400',
     exampleTags: ['ticket', 'SLA', 'escalation'],
   },
 ];
@@ -101,8 +126,8 @@ function countByCategory(): Record<string, number> {
 export function CategoryGrid() {
   const counts = countByCategory();
   return (
-    <div className="space-y-8">
-      <header className="border-b border-white/10 pb-8">
+    <div className="space-y-6">
+      <header>
         <p className="font-mono text-[10px] uppercase tracking-widest text-white/40">
           Thư viện
         </p>
@@ -115,92 +140,113 @@ export function CategoryGrid() {
         </p>
       </header>
 
-      <ol className="divide-y divide-white/10">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
         {CATEGORY_META.map((c, i) => {
           const count = counts[c.id] ?? 0;
           const Icon = c.icon;
           const num = String(i + 1).padStart(2, '0');
           return (
-            <li key={c.id}>
-              <Link
-                href={`/templates?cat=${c.id}`}
+            <Link
+              key={c.id}
+              href={`/templates?cat=${c.id}`}
+              className={cn(
+                'group relative flex flex-col gap-4 overflow-hidden rounded-xl border-2 p-6 transition-all duration-300',
+                'hover:-translate-y-1',
+                c.borderColor,
+                c.bgTint,
+              )}
+            >
+              {/* Top edge accent bar (category color) */}
+              <div
                 className={cn(
-                  'group relative grid grid-cols-[auto_1fr_auto] items-start gap-6 px-3 py-8 transition-colors duration-300',
-                  'hover:bg-white/[0.02]',
+                  'pointer-events-none absolute inset-x-0 top-0 h-1 transition-opacity duration-300',
+                  c.textColor.replace('text-', 'bg-'),
+                  'opacity-60 group-hover:opacity-100',
                 )}
-              >
-                {/* Big number on the left — display serif, color shift on hover */}
+              />
+              {/* Hover glow — top inset shadow on hover */}
+              <div
+                className={cn(
+                  'pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100',
+                  c.textColor.replace('text-', 'bg-'),
+                  'mix-blend-overlay',
+                )}
+                style={{ filter: 'blur(20px)' }}
+              />
+
+              {/* Top row: number + icon + arrow */}
+              <div className="flex items-start justify-between">
                 <span
                   className={cn(
-                    'font-display text-5xl font-light leading-none tabular-nums transition-colors duration-300',
-                    'text-white/15 group-hover:text-white/30',
-                    c.textColor.replace('text-', 'group-hover:text-'),
+                    'font-display text-4xl font-light leading-none tabular-nums',
+                    c.numColor,
                   )}
                 >
                   {num}
                 </span>
-
-                {/* Center: label + title + blurb + tags */}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Icon
-                      className={cn(
-                        'h-3.5 w-3.5 shrink-0',
-                        c.textColor,
-                      )}
-                    />
-                    <p
-                      className={cn(
-                        'font-mono text-[10px] uppercase tracking-widest',
-                        c.textColor,
-                      )}
-                    >
-                      {c.label}
-                    </p>
-                  </div>
-                  <h3 className="mt-1 font-display text-2xl font-light tracking-tight text-white sm:text-3xl">
-                    {c.title}
-                  </h3>
-                  <p className="mt-1 max-w-xl font-body text-sm leading-relaxed text-white/60">
-                    {c.blurb}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {c.exampleTags.map((t) => (
-                      <span
-                        key={t}
-                        className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-white/60"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
+                <div
+                  className={cn(
+                    'grid h-12 w-12 place-items-center rounded-lg border-2',
+                    c.iconBg,
+                  )}
+                >
+                  <Icon className={cn('h-5 w-5', c.textColor)} />
                 </div>
+              </div>
 
-                {/* Right: count badge + arrow */}
-                <div className="flex flex-col items-end gap-2 pt-1">
-                  <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-white/60">
-                    {count} prompts
+              {/* Eyebrow + title */}
+              <div>
+                <p
+                  className={cn(
+                    'font-mono text-[10px] uppercase tracking-widest',
+                    c.textColor,
+                  )}
+                >
+                  {c.label}
+                </p>
+                <h3 className="mt-1 font-display text-2xl font-light tracking-tight text-white">
+                  {c.title}
+                </h3>
+              </div>
+
+              {/* Blurb */}
+              <p className="font-body text-sm leading-relaxed text-white/70">
+                {c.blurb}
+              </p>
+
+              {/* Tags */}
+              <div className="flex flex-wrap gap-1.5">
+                {c.exampleTags.map((t) => (
+                  <span
+                    key={t}
+                    className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-white/60"
+                  >
+                    {t}
                   </span>
-                  <ArrowUpRight
-                    className={cn(
-                      'h-4 w-4 text-white/40 transition-all duration-300',
-                      'group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5',
-                    )}
-                  />
-                </div>
+                ))}
+              </div>
 
-                {/* Hairline that appears on hover (left side) */}
+              {/* Bottom row: count + arrow nudge */}
+              <div className="mt-auto flex items-center justify-between border-t border-white/5 pt-3">
                 <span
                   className={cn(
-                    'pointer-events-none absolute left-0 top-0 h-full w-px opacity-0 transition-opacity duration-300 group-hover:opacity-100',
-                    c.textColor.replace('text-', 'bg-'),
+                    'font-mono text-[10px] uppercase tracking-widest',
+                    c.textColor,
+                  )}
+                >
+                  {count} prompts
+                </span>
+                <ArrowUpRight
+                  className={cn(
+                    'h-4 w-4 text-white/40 transition-all duration-300',
+                    'group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white',
                   )}
                 />
-              </Link>
-            </li>
+              </div>
+            </Link>
           );
         })}
-      </ol>
+      </div>
     </div>
   );
 }
