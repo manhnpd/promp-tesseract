@@ -57,10 +57,10 @@ echo "🚀  triggering redeploy..."
 
 # Promote the latest production build so new env vars take effect.
 # If the alias doesn't exist yet, just let the next push deploy.
-DEPLOY_URL=$(vercel ls --prod 2>&1 | grep -oE "https://prompt-optimizer-[a-z0-9]+-manhnpds-projects\.vercel\.app" | head -1 || true)
+DEPLOY_URL=$(vercel ls --prod 2>&1 | grep -oE "https://promp-tesseract-[a-z0-9]+-manhnpds-projects\.vercel\.app" | head -1 || true)
 if [[ -n "$DEPLOY_URL" ]]; then
   echo "   promoting existing build $DEPLOY_URL to production alias..."
-  vercel alias set prompt-optimizer-phi-sandy.vercel.app "${DEPLOY_URL#https://}" 2>&1 | tail -1
+  vercel alias set promp-tesseract.vercel.app "${DEPLOY_URL#https://}" 2>&1 | tail -1
 else
   echo "   no existing build found — push a new commit to deploy"
   echo "   (run: git push origin main)"
@@ -70,7 +70,7 @@ echo ""
 echo "🎉  Done!"
 echo ""
 echo "Test it:"
-echo "  1. Open https://prompt-optimizer-phi-sandy.vercel.app/teams/<id>/settings"
+echo "  1. Open https://promp-tesseract.vercel.app/teams/<id>/settings"
 echo "  2. Click 'Mời thành viên'"
 echo "  3. Enter an email + role, click 'Tạo lời mời'"
 echo "  4. Copy the link, send to a colleague OR check the recipient's inbox"

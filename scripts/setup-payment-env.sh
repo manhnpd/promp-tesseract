@@ -142,8 +142,8 @@ vercel env ls production 2>/dev/null | grep -E "STRIPE|VNPAY|MOMO|SEPAY" || echo
 
 echo ""
 echo "🔄  Triggering redeploy so new env vars take effect..."
-LATEST=$(vercel ls --prod | grep -oE "prompt-optimizer-[a-z0-9]+-manhnpds-projects" | head -1)
+LATEST=$(vercel ls --prod | grep -oE "promp-tesseract-[a-z0-9]+-manhnpds-projects" | head -1)
 echo "   Promoting: $LATEST"
-vercel alias set prompt-optimizer-phi-sandy.vercel.app "$LATEST" 2>&1 | tail -1
+vercel alias set promp-tesseract.vercel.app "$LATEST" 2>&1 | tail -1
 echo ""
 echo "🎉  Done! Open /billing to see provider availability."

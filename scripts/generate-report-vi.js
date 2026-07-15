@@ -749,7 +749,7 @@ const doc = new Document({
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: 'Live at: prompt-optimizer-phi-sandy.vercel.app', size: 18, color: C.zinc, font: 'Calibri' })],
+          children: [new TextRun({ text: 'Live at: promp-tesseract.vercel.app', size: 18, color: C.zinc, font: 'Calibri' })],
         }),
         new Paragraph({ children: [new PageBreak()] }),
 
@@ -763,8 +763,8 @@ const doc = new Document({
         h2('1.1. Số liệu chính'),
         table([
           kvRow('Project status', 'Live (production)'),
-          kvRow('Repository', 'github.com/manhnpd/prompt-optimizer'),
-          kvRow('Production URL', 'prompt-optimizer-phi-sandy.vercel.app'),
+          kvRow('Repository', 'github.com/manhnpd/promp-tesseract'),
+          kvRow('Production URL', 'promp-tesseract.vercel.app'),
           kvRow('Total commits', totalCommits),
           kvRow('First commit', firstCommitDate),
           kvRow('Last commit', lastCommitDate),

@@ -1,7 +1,7 @@
 # PrompTesseract — Tài liệu Dự án & Cơ sở dữ liệu
 
 > **Tác giả:** PM lead · **Ngày:** 2026-07-07 · **Phiên bản:** 1.0
-> **Trạng thái:** Live (production: https://prompt-optimizer-phi-sandy.vercel.app)
+> **Trạng thái:** Live (production: https://promp-tesseract.vercel.app)
 > **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 3 · libSQL/Turso · iron-session · Stripe · Google/GitHub OAuth · Gemini 2.5 Flash
 
 ---
