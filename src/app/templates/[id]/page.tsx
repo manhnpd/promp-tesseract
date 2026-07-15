@@ -1,11 +1,6 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
 import { findTemplate, TEMPLATES, type Template } from '@/data/templates';
-import { TemplateCard } from '@/components/templates/TemplateCard';
-import { TemplateActions } from './TemplateActions';
-import { TEMPLATE_CATEGORIES } from '@/data/templates';
+import { TemplateDetailModal } from '@/components/templates/TemplateDetailModal';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,75 +28,22 @@ export default async function TemplateDetailPage({ params }: PageProps) {
     (t) => t.id !== template.id && t.category === template.category,
   ).slice(0, 3);
 
-  const categoryMeta = TEMPLATE_CATEGORIES.find((c) => c.id === template.category);
+  // Heuristic metrics — promote to a real analytics column later if we
+  // start tracking per-template usage in DB.
+  const tokens = Math.max(80, Math.round(template.prompt.length / 4));
+  const variables = (template.prompt.match(/\[[^\]]+\]/g) ?? []).length;
+  const characters = template.prompt.length;
+  const testedWith = [
+    { name: 'Claude', available: true },
+    { name: 'ChatGPT', available: true },
+    { name: 'Gemini', available: true },
+  ];
 
   return (
-    <>
-      <Header />
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:py-14">
-        {/* Breadcrumb */}
-        <Link
-          href="/templates"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          ← Tất cả templates
-        </Link>
-
-        {/* Header */}
-        <header className="mt-3">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 font-semibold uppercase tracking-wide text-primary">
-              {template.framework ?? 'general'}
-            </span>
-            <span className="text-muted-foreground">
-              {categoryMeta?.icon} {categoryMeta?.name ?? template.category}
-            </span>
-          </div>
-          <h1 className="mt-3 text-3xl font-bold sm:text-4xl">{template.title}</h1>
-          <p className="mt-2 text-base text-muted-foreground">{template.blurb}</p>
-        </header>
-
-        {/* Full prompt */}
-        <section className="mt-8 rounded-2xl border border-border bg-card/60 p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Prompt
-            </h2>
-            <TemplateActions template={template} />
-          </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-border/60 bg-secondary/30 p-4 text-sm leading-relaxed text-foreground">
-            {template.prompt}
-          </pre>
-          {template.tags.length > 0 ? (
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {template.tags.map((t) => (
-                <Link
-                  key={t}
-                  href={`/templates?tag=${encodeURIComponent(t)}`}
-                  className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                >
-                  #{t}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-        </section>
-
-        {/* Related */}
-        {related.length > 0 ? (
-          <section className="mt-10">
-            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Template cùng chủ đề
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {related.map((t) => (
-                <TemplateCard key={t.id} template={t} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+    <TemplateDetailModal
+      template={template}
+      related={related}
+      stats={{ tokens, variables, characters, testedWith }}
+    />
   );
 }
