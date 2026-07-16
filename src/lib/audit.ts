@@ -9,7 +9,7 @@ export interface AuditEntry {
   actor_id: number;
   actor_email: string;
   action: string;
-  target_type: 'prompt' | 'user' | 'system';
+  target_type: 'prompt' | 'user' | 'system' | 'template';
   target_id: string;
   metadata: Record<string, unknown> | null;
   ip: string | null;
@@ -43,7 +43,7 @@ export async function logAudit(args: {
   actorId?: number;
   actorEmail?: string;
   action: string;
-  targetType: 'prompt' | 'user' | 'system';
+  targetType: 'prompt' | 'user' | 'system' | 'template';
   targetId?: string | number;
   metadata?: Record<string, unknown>;
   ip?: string;
@@ -74,7 +74,7 @@ export async function listAudit(limit = 100): Promise<AuditEntry[]> {
     actor_id: number;
     actor_email: string;
     action: string;
-    target_type: 'prompt' | 'user' | 'system';
+    target_type: 'prompt' | 'user' | 'system' | 'template';
     target_id: string;
     metadata: string | null;
     ip: string | null;
@@ -167,7 +167,7 @@ export async function listAuditPaginated(filters: AuditFilters): Promise<AuditPa
     actor_id: number;
     actor_email: string;
     action: string;
-    target_type: 'prompt' | 'user' | 'system';
+    target_type: 'prompt' | 'user' | 'system' | 'template';
     target_id: string;
     metadata: string | null;
     ip: string | null;
