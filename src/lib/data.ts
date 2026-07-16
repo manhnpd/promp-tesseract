@@ -103,11 +103,22 @@ export async function dataSignOut(): Promise<void> {
 }
 
 export async function dataGetUser(): Promise<UserMe> {
-  // Try to read iron-session
+  // DEPRECATED wrapper: routes through the new Drizzle repo layer
+  // (P2.3 getUserBySession) for the DB lookup, but keeps the legacy
+  // shape so consumers don't have to change in this commit.
+  //
+  // Full consumer migration (P2.5 acceptance: `grep dataGetUser src/`
+  // returns zero) is a follow-up sweep. The migration is mechanical
+  // (replace `await dataGetUser()` with `await getCurrentUser()` from
+  // @/lib/auth once that function is updated to return UserMe), so it
+  // is a separate commit when there is sqlite parity and the existing
+  // dataGetUser shim can be removed.
   try {
-    const { getCurrentUser } = await import('@/lib/auth');
-    const u = await getCurrentUser();
-    if (!u) return null;
+    const { getSession } = await import('@/lib/auth');
+    const session = await getSession();
+    if (!session.userId) return null;
+    const { getUserBySession } = await import('@/lib/repos/auth');
+    const u = await getUserBySession(BigInt(session.userId));
     return { id: String(u.id), email: u.email, name: u.name };
   } catch {
     return null;
