@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Template } from '@/data/templates';
 import { TEMPLATE_CATEGORIES } from '@/data/templates';
@@ -13,7 +13,6 @@ import { TemplateHeader, type TemplateAuthState } from './TemplateHeader';
 import { trackUse } from '@/lib/templates-analytics';
 import { TemplatePrompt } from './TemplatePrompt';
 import { TemplateRelated } from './TemplateRelated';
-import { useHologramTilt } from './useHologramTilt';
 
 interface TemplateDetailModalProps {
   template: Template;
@@ -30,8 +29,6 @@ export function TemplateDetailModal({
 }: TemplateDetailModalProps) {
   const router = useRouter();
   const toast = useToast();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, light] = useHologramTilt(cardRef);
   const [copied, setCopied] = useState(false);
   const [used, setUsed] = useState(false);
 
@@ -135,16 +132,8 @@ export function TemplateDetailModal({
         />
       </div>
 
-      <div className="relative mx-auto my-8 max-w-6xl p-2" style={{ perspective: '1400px' }}>
-        <div
-          ref={cardRef}
-          className="relative cursor-default rounded-2xl animate-docIn"
-          style={{
-            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-            transformStyle: 'preserve-3d',
-            transition: 'transform 120ms ease-out',
-          }}
-        >
+      <div className="relative mx-auto my-8 max-w-6xl p-2">
+        <div className="relative cursor-default rounded-2xl animate-docIn">
           <div
             className="absolute -inset-px rounded-2xl"
             style={{
@@ -163,12 +152,6 @@ export function TemplateDetailModal({
             }}
           />
           <div className="relative overflow-hidden rounded-2xl bg-slate-950/85 text-stone-100 backdrop-blur-2xl">
-            <div
-              className="pointer-events-none absolute inset-0 z-10 mix-blend-screen"
-              style={{
-                background: `radial-gradient(circle at ${light.x}% ${light.y}%, rgba(255,255,255,0.16), transparent 28%)`,
-              }}
-            />
             <div
               className="pointer-events-none absolute inset-x-0 top-0 h-px"
               style={{

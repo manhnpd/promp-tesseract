@@ -17,11 +17,15 @@ cp .env.example .env.local   # at minimum, set ONE provider API key
 npm run dev            # next dev (port 3000)
 npm run build          # next build
 npm run start          # next start (after build)
-npm run lint           # next lint (ESLint, eslint-config-next 15)
+npm run lint           # eslint . (flat config, eslint.config.mjs, ESLint 9)
 npm run typecheck      # tsc --noEmit
+
+npm test               # vitest run (one-shot)
+npm run test:watch     # vitest (watch mode)
+npm run test:coverage  # vitest run --coverage (v8, covers src/lib/**)
 ```
 
-There is **no test script** in `package.json`. Verify changes by running `npm run typecheck && npm run lint` and exercising the affected route in `npm run dev`.
+Tests use **Vitest** (`vitest.config.ts`), `environment: 'node'`, `@` alias mirrored from tsconfig. Only files matching `src/**/*.test.ts(x)` run; `page.tsx` / `*Page.tsx` are excluded. Existing suites are unit tests over `src/lib/**` (subscriptions, payment/*, teams/acl, templates-*). Run one file with `npx vitest run src/lib/payment/vnpay.test.ts`, or filter by name with `npx vitest run -t "quota"`. `vitest.setup.ts` is the place for global test setup (currently empty). Before committing, run `npm run typecheck && npm run lint && npm test` and exercise the affected route in `npm run dev`.
 
 ## Required environment
 
@@ -84,7 +88,9 @@ These live alongside the enhance pipeline and are easy to miss:
 - **Subscriptions + token quota** (`src/lib/subscriptions.ts`) — plan lookup, monthly quota, idempotent schema migrations. Imported by every AI route via `getUserPlan / getTokenUsage / tryConsumeTokens / dailyLimit`.
 - **AI gate** (`src/lib/ai-gate.ts`) — `enforceModelGate()` decides which model the request may use; called by every AI route before the LLM call.
 - **Cron** (`src/app/api/cron/*`) — protected by `Authorization: Bearer ${CRON_SECRET}`. Routes are unprotected in dev when the secret is unset.
-- **Payments** — Stripe (`/api/stripe/*`) is the real path for international cards. VietQR (`ENABLE_VIETQR=true`) is the real Vietnamese bank-transfer fallback for VN users, with admin manual confirmation via `/api/admin/billing/confirm-vietqr`. The mock-payment gateway was removed in Phase Polish — only real payment paths are now available.
+- **Payments** — Stripe (`/api/stripe/*`) is the international-card path. Vietnamese gateways live in `src/lib/payment/` (`momo.ts`, `vnpay.ts`, `sepay.ts`) with shared `guards.ts` and `fee.ts`, driven through `/api/payment/*`; each has a co-located `*.test.ts`. VietQR (`ENABLE_VIETQR=true`) is the bank-transfer fallback with admin manual confirmation via `/api/admin/billing/confirm-vietqr`. The mock-payment gateway was removed in Phase Polish — only real payment paths remain. When touching a gateway, update its test alongside the code.
+- **Teams** — `src/lib/teams/` (`acl.ts` access control with tests, `activity.ts` audit trail); routes under `/api/teams/*`. Team plan grants unlimited tokens (see subscriptions).
+- **Templates / marketplace** — a browsable prompt-template gallery: `src/lib/templates-*.ts` (`-meta`, `-similar`, `-analytics`, `-helpers`) + `src/lib/marketplace/`, UI in `src/components/templates/` and `src/components/marketplace/`, routes under `/api/templates/*` and `/api/marketplace/*`. `scripts/templates-backfill.ts` backfills template metadata.
 - **OAuth** — Google + GitHub via `src/lib/oauth.ts`; callback routes under `/api/auth/oauth/{google,github}/callback`. Unconfigured providers show a friendly error on click rather than 500-ing.
 - **PWA** — `manifest.webmanifest` plus `ServiceWorkerRegistrar` mounted in `src/app/layout.tsx`. See `src/components/pwa/`.
 - **i18n** — `src/lib/i18n.ts` plus bilingual copy throughout the UI (Vietnamese primary, English secondary). The system prompt for `language: 'vi'` instructs the model to reply in Vietnamese; `language: 'en'` is the only other option (`Language = 'vi' | 'en'`).
@@ -106,6 +112,10 @@ These live alongside the enhance pipeline and are easy to miss:
 ## Shared types (`src/lib/types.ts`)
 
 `AIModel`, `Framework`, `Granularity`, `Language`, `OutputFormat`, `Persona` are the canonical enums. Both `EnhanceRequest` and `EnhanceResponse` live here — the API route, the system-prompt builder, the response parser, and the frontend all import from this single file. Add a new framework/granularity/persona here first, then extend `enhance-system.ts` lookup tables.
+
+## Docs
+
+`docs/` holds bilingual design docs worth consulting before schema or architecture work: `docs/architecture/01-overview.md` (project overview, FR/NFR), `docs/database/01-erd.md` + `02-schema.md` (ERD with Mermaid diagrams and raw DDL reference), and `docs/decisions/` (architecture decision log). `docs/README.md` is the index.
 
 ## Path alias
 
