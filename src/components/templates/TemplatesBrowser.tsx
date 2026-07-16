@@ -17,7 +17,13 @@ import {
   clearRecentlyUsed,
 } from '@/app/templates/[id]/recently-used';
 
-export function TemplatesBrowser({ initialCategory }: { initialCategory?: string } = {}) {
+export function TemplatesBrowser({
+  initialCategory,
+  initialSubCategory,
+}: {
+  initialCategory?: string;
+  initialSubCategory?: string;
+} = {}) {
   const router = useRouter();
   const search = useSearchParams();
   const isValidCategory = (v: string): v is TemplateCategory =>
@@ -39,6 +45,9 @@ export function TemplatesBrowser({ initialCategory }: { initialCategory?: string
 
   const filtered = useMemo(() => {
     let list = cat === 'all' ? TEMPLATES : TEMPLATES.filter((t) => t.category === cat);
+    if (initialSubCategory) {
+      list = list.filter((t) => t.subCategory === initialSubCategory);
+    }
     if (q.trim()) {
       const needle = q.toLowerCase();
       list = list.filter(
