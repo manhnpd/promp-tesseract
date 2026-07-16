@@ -1,24 +1,20 @@
 /**
  * Like repository — toggle / count / list likes for prompts.
  *
- * Note: prompt_likes.promptId and userId are bigint(..., mode: 'number')
- * — Drizzle exposes them as `number` because the auto-pulled schema
- * picked the JS-number mode for composite-key tables. The other repos
- * (user/auth) use `bigint` because their id columns are bigserial bigint.
+ * v2: userId is UUID (Supabase auth.users).
  */
 import { eq, and, sql } from 'drizzle-orm';
 import { getPgClient } from '@/lib/db/client.pg';
-import { promptLikes, prompts } from '@/lib/db/schema.pg';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { promptLikes } from '@/lib/db/schema.pg';
+import { asRepoError } from '@/lib/db/errors';
 
 export async function toggleLike(
-  userId: number,
+  userId: string,
   promptId: number,
 ): Promise<{ liked: boolean; count: number }> {
   try {
     const db = getPgClient();
     return await db.transaction(async (tx) => {
-      // Remove if exists, else insert.
       const deleted = await tx
         .delete(promptLikes)
         .where(
@@ -57,7 +53,7 @@ export async function getLikeCount(promptId: number): Promise<number> {
 }
 
 export async function userLikesSet(
-  userId: number,
+  userId: string,
   promptIds: number[],
 ): Promise<Set<number>> {
   if (promptIds.length === 0) return new Set();

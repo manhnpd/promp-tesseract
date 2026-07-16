@@ -118,8 +118,11 @@ export async function dataGetUser(): Promise<UserMe> {
     const session = await getSession();
     if (!session.userId) return null;
     const { getUserBySession } = await import('@/lib/repos/auth');
-    const u = await getUserBySession(BigInt(session.userId));
-    return { id: String(u.id), email: u.email, name: u.name };
+    const u = await getUserBySession(String(session.userId));
+    // v2: auth.users has no `name` column in Supabase's canonical schema
+    // (it lives in raw_user_meta_data). We return null here; callers
+    // needing a display name should query Supabase directly.
+    return { id: String(u.id), email: u.email ?? '', name: null };
   } catch {
     return null;
   }

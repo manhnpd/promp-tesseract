@@ -50,7 +50,7 @@ export async function listTeamMembers(teamId: number): Promise<TeamMember[]> {
   }
 }
 
-export async function listUserTeams(userId: number): Promise<TeamMember[]> {
+export async function listUserTeams(userId: string): Promise<TeamMember[]> {
   try {
     const db = getPgClient();
     const rows = await db
@@ -83,7 +83,7 @@ export async function addMember(input: NewTeamMember): Promise<TeamMember> {
 
 export async function removeMember(
   teamId: number,
-  userId: number,
+  userId: string,
 ): Promise<void> {
   try {
     const db = getPgClient();

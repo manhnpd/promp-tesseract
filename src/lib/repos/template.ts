@@ -18,7 +18,7 @@ export type TemplateAction = 'view' | 'use' | 'copy';
 export async function recordUse(
   templateId: string,
   action: TemplateAction,
-  userId?: number | null,
+  userId?: string | null,
 ): Promise<void> {
   try {
     const db = getPgClient();
@@ -51,7 +51,7 @@ export async function getRecentUses(
 }
 
 export async function addFavorite(
-  userId: number,
+  userId: string,
   templateId: string,
 ): Promise<TemplateFavorite> {
   try {
@@ -85,7 +85,7 @@ export async function addFavorite(
 }
 
 export async function removeFavorite(
-  userId: number,
+  userId: string,
   templateId: string,
 ): Promise<void> {
   try {
@@ -104,7 +104,7 @@ export async function removeFavorite(
 }
 
 export async function listFavorites(
-  userId: number,
+  userId: string,
   limit = 60,
 ): Promise<TemplateFavorite[]> {
   try {

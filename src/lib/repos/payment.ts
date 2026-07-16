@@ -47,7 +47,7 @@ export async function getVietqrByOrderCode(orderCode: string): Promise<VietqrPay
 
 export async function confirmVietqrPayment(
   orderCode: string,
-  confirmedBy: number,
+  confirmedBy: string,
 ): Promise<VietqrPayment> {
   try {
     const db = getPgClient();
@@ -113,7 +113,7 @@ export async function updateSaleStatus(
 }
 
 export async function listSalesByBuyer(
-  buyerId: number,
+  buyerId: string,
   limit = 60,
 ): Promise<MarketplaceSale[]> {
   try {

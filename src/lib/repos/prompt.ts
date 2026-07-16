@@ -14,7 +14,7 @@ type NewPrompt = InferInsertModel<typeof prompts>;
 
 export interface PublicPromptSummary {
   id: bigint;
-  userId: number;
+  userId: string;
   slug: string;
   enhanced: string;
   model: string;
@@ -26,7 +26,7 @@ export interface PublicPromptSummary {
 
 type PublicPromptRow = {
   id: bigint;
-  userId: number;
+  userId: string;
   slug: string;
   enhanced: string;
   model: string;
@@ -75,7 +75,7 @@ export async function listPublicPrompts(limit = 60): Promise<PublicPromptSummary
   }
 }
 
-export async function listMyPrompts(userId: number, limit = 60): Promise<Prompt[]> {
+export async function listMyPrompts(userId: string, limit = 60): Promise<Prompt[]> {
   try {
     const db = getPgClient();
     const rows = await db
@@ -133,7 +133,7 @@ export async function incrementViewCount(id: bigint): Promise<void> {
   }
 }
 
-export async function softDeletePrompt(id: bigint, userId: number): Promise<void> {
+export async function softDeletePrompt(id: bigint, userId: string): Promise<void> {
   try {
     const db = getPgClient();
     await db
