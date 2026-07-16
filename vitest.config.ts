@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: false,
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'drizzle/**/*.test.ts'],
     exclude: ['node_modules', '.next', 'dist', 'src/app/**/page.tsx', 'src/components/**/*Page.tsx'],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {

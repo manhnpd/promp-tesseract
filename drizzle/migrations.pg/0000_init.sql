@@ -274,14 +274,14 @@ ALTER TABLE "prompt_reviews" ADD CONSTRAINT "prompt_reviews_reviewer_id_fkey" FO
 ALTER TABLE "prompt_team_shares" ADD CONSTRAINT "prompt_team_shares_prompt_id_fkey" FOREIGN KEY ("prompt_id") REFERENCES "public"."prompts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prompt_team_shares" ADD CONSTRAINT "prompt_team_shares_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "public"."teams"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prompt_team_shares" ADD CONSTRAINT "prompt_team_shares_shared_by_fkey" FOREIGN KEY ("shared_by") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "idx_prompts_public" ON "prompts" USING btree ("is_public" timestamptz_ops,"created_at" timestamptz_ops) WHERE (is_public = true);--> statement-breakpoint
-CREATE INDEX "idx_prompts_user" ON "prompts" USING btree ("user_id" int8_ops,"created_at" timestamptz_ops);--> statement-breakpoint
-CREATE INDEX "idx_vietqr_status" ON "vietqr_payments" USING btree ("status" text_ops,"created_at" text_ops);--> statement-breakpoint
-CREATE INDEX "idx_prompt_comments_prompt" ON "prompt_comments" USING btree ("prompt_id" int8_ops,"created_at" int8_ops);--> statement-breakpoint
-CREATE INDEX "idx_marketplace_listings_category" ON "marketplace_listings" USING btree ("category" text_ops,"status" text_ops);--> statement-breakpoint
-CREATE INDEX "idx_marketplace_listings_status_published" ON "marketplace_listings" USING btree ("status" timestamptz_ops,"published_at" timestamptz_ops);--> statement-breakpoint
-CREATE INDEX "idx_marketplace_sales_buyer" ON "marketplace_sales" USING btree ("buyer_id" int8_ops,"created_at" timestamptz_ops);--> statement-breakpoint
-CREATE INDEX "idx_marketplace_sales_seller" ON "marketplace_sales" USING btree ("seller_id" int8_ops,"created_at" timestamptz_ops);--> statement-breakpoint
-CREATE INDEX "idx_marketplace_sales_vnpay_ref" ON "marketplace_sales" USING btree ("vnpay_txn_ref" text_ops);--> statement-breakpoint
-CREATE INDEX "idx_template_uses_template_id" ON "template_uses" USING btree ("template_id" text_ops,"created_at" text_ops);
+CREATE INDEX "idx_prompts_public" ON "prompts" USING btree ("is_public","created_at" timestamptz_ops DESC) WHERE (is_public = true);--> statement-breakpoint
+CREATE INDEX "idx_prompts_user" ON "prompts" USING btree ("user_id","created_at" timestamptz_ops DESC);--> statement-breakpoint
+CREATE INDEX "idx_vietqr_status" ON "vietqr_payments" USING btree ("status","created_at" timestamptz_ops DESC);--> statement-breakpoint
+CREATE INDEX "idx_prompt_comments_prompt" ON "prompt_comments" USING btree ("prompt_id","created_at");--> statement-breakpoint
+CREATE INDEX "idx_marketplace_listings_category" ON "marketplace_listings" USING btree ("category","status");--> statement-breakpoint
+CREATE INDEX "idx_marketplace_listings_status_published" ON "marketplace_listings" USING btree ("status","published_at" timestamptz_ops DESC);--> statement-breakpoint
+CREATE INDEX "idx_marketplace_sales_buyer" ON "marketplace_sales" USING btree ("buyer_id","created_at" timestamptz_ops DESC);--> statement-breakpoint
+CREATE INDEX "idx_marketplace_sales_seller" ON "marketplace_sales" USING btree ("seller_id","created_at" timestamptz_ops DESC);--> statement-breakpoint
+CREATE INDEX "idx_marketplace_sales_vnpay_ref" ON "marketplace_sales" USING btree ("vnpay_txn_ref");--> statement-breakpoint
+CREATE INDEX "idx_template_uses_template_id" ON "template_uses" USING btree ("template_id","created_at" timestamptz_ops DESC);
 */
