@@ -103,26 +103,17 @@ export async function dataSignOut(): Promise<void> {
 }
 
 export async function dataGetUser(): Promise<UserMe> {
-  // DEPRECATED wrapper: routes through the new Drizzle repo layer
-  // (P2.3 getUserBySession) for the DB lookup, but keeps the legacy
-  // shape so consumers don't have to change in this commit.
-  //
-  // Full consumer migration (P2.5 acceptance: `grep dataGetUser src/`
-  // returns zero) is a follow-up sweep. The migration is mechanical
-  // (replace `await dataGetUser()` with `await getCurrentUser()` from
-  // @/lib/auth once that function is updated to return UserMe), so it
-  // is a separate commit when there is sqlite parity and the existing
-  // dataGetUser shim can be removed.
+  // Restore the v1 path that talks to libSQL via auth.ts. The M2-M5
+  // attempt to route this through getUserBySession assumed DATABASE_DIALECT=pg
+  // and a Supabase-auth UUID session, neither of which is true on the
+  // current production. Reverted in this commit; a future commit will
+  // route this through the new repo once the data layer is actually
+  // on Postgres.
   try {
-    const { getSession } = await import('@/lib/auth');
-    const session = await getSession();
-    if (!session.userId) return null;
-    const { getUserBySession } = await import('@/lib/repos/auth');
-    const u = await getUserBySession(String(session.userId));
-    // v2: auth.users has no `name` column in Supabase's canonical schema
-    // (it lives in raw_user_meta_data). We return null here; callers
-    // needing a display name should query Supabase directly.
-    return { id: String(u.id), email: u.email ?? '', name: null };
+    const { getCurrentUser } = await import('@/lib/auth');
+    const u = await getCurrentUser();
+    if (!u) return null;
+    return { id: String(u.id), email: u.email, name: u.name };
   } catch {
     return null;
   }
