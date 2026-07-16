@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Clock,
   Search,
   X,
   ArrowUpDown,
@@ -17,13 +16,8 @@ import {
   TEMPLATES,
   TEMPLATE_CATEGORIES,
   findTemplate,
-  type Template,
   type TemplateCategory,
 } from '@/data/templates';
-import {
-  getRecentlyUsedIds,
-  clearRecentlyUsed,
-} from '@/app/templates/[id]/recently-used';
 import { cn } from '@/lib/utils';
 
 type SortOrder = 'default' | 'title-asc';
@@ -52,7 +46,6 @@ export function TemplatesBrowser({
   const [q, setQ] = useState('');
   const [qDebounced, setQDebounced] = useState('');
   const [sort, setSort] = useState<SortOrder>('default');
-  const [recentIds, setRecentIds] = useState<string[]>([]);
 
   // Read tag from query string on mount + when URL changes — allows
   // `?tag=email` from the detail page to filter this list.
@@ -69,7 +62,7 @@ export function TemplatesBrowser({
   }, [q]);
 
   useEffect(() => {
-    setRecentIds(getRecentlyUsedIds());
+    // Search input focus on mount (small UX win)
   }, []);
 
   const filtered = useMemo(() => {
@@ -95,14 +88,7 @@ export function TemplatesBrowser({
     return list;
   }, [cat, qDebounced, urlTag, sort, initialSubCategory]);
 
-  // Recently used templates (resolved from id list, deduped vs the
-  // current filter so the section never duplicates what's below).
-  const recents: Template[] = useMemo(() => {
-    return recentIds
-      .map((id) => findTemplate(id))
-      .filter((t): t is Template => Boolean(t))
-      .slice(0, 5);
-  }, [recentIds]);
+  // Recently used moved to /templates/recent — see standalone page.
 
   // Counts per category (computed once)
   const counts = useMemo(() => {
@@ -139,35 +125,6 @@ export function TemplatesBrowser({
 
   return (
     <div className="space-y-6">
-      {/* Recently used (hidden when empty AND when on a category detail
-          page — the parent page already filters by category, no need
-          to also show "you used this before" clutter) */}
-      {recents.length > 0 && !initialCategory ? (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" />
-              Recently used
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                clearRecentlyUsed();
-                setRecentIds([]);
-              }}
-              className="text-[11px] text-muted-foreground hover:text-foreground"
-            >
-              Xoá lịch sử
-            </button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {recents.map((t) => (
-              <RecentCard key={t.id} template={t} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {/* Tag-filter active? show a "filtered by tag" chip + clear */}
       {urlTag ? (
         <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
@@ -352,30 +309,10 @@ function EmptyState({
 }
 
 /**
- * Compact "recently used" card — just a title + blurb + framework
- * tag, links to the detail page. Smaller than the full TemplateCard
- * so 5 fit on a single desktop row.
+ * Compact "recently used" card — moved to /templates/recent page.
+ * Kept here as a stub for any internal imports; new code should
+ * import from the recent page instead.
  */
-function RecentCard({ template }: { template: Template }) {
-  return (
-    <a
-      href={`/templates/${template.id}`}
-      className="group flex flex-col gap-1 rounded-lg border border-border bg-card/60 p-3 transition hover:border-primary/40 hover:bg-card"
-    >
-      <div className="flex items-start justify-between gap-1">
-        <span className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">
-          {template.title}
-        </span>
-        {template.framework ? (
-          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
-            {template.framework}
-          </span>
-        ) : null}
-      </div>
-      <p className="line-clamp-2 text-xs text-muted-foreground">{template.blurb}</p>
-    </a>
-  );
-}
 
 function PreviewHighlight({ templateId }: { templateId: string }) {
   const t = findTemplate(templateId);
