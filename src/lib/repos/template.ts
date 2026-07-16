@@ -1,0 +1,122 @@
+/**
+ * Template repository — template usage analytics and favorites.
+ *
+ * Note: template *metadata* (title, body, category) is served from
+ * src/data/templates.ts (in-memory), not the DB. This repo covers the
+ * persisted analytics and user-specific state.
+ */
+import { eq, and, desc, sql } from 'drizzle-orm';
+import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import { getPgClient } from '@/lib/db/client.pg';
+import { templateUses, templateFavorites } from '@/lib/db/schema.pg';
+import { RepoError, asRepoError } from '@/lib/db/errors';
+
+type TemplateUse = InferSelectModel<typeof templateUses>;
+type TemplateFavorite = InferSelectModel<typeof templateFavorites>;
+export type TemplateAction = 'view' | 'use' | 'copy';
+
+export async function recordUse(
+  templateId: string,
+  action: TemplateAction,
+  userId?: number | null,
+): Promise<void> {
+  try {
+    const db = getPgClient();
+    await db.insert(templateUses).values({
+      templateId,
+      action,
+      userId: userId ?? null,
+    });
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
+
+export async function getRecentUses(
+  templateId: string,
+  limit = 20,
+): Promise<TemplateUse[]> {
+  try {
+    const db = getPgClient();
+    const rows = await db
+      .select()
+      .from(templateUses)
+      .where(eq(templateUses.templateId, templateId))
+      .orderBy(desc(templateUses.createdAt))
+      .limit(limit);
+    return rows;
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
+
+export async function addFavorite(
+  userId: number,
+  templateId: string,
+): Promise<TemplateFavorite> {
+  try {
+    const db = getPgClient();
+    const [row] = await db
+      .insert(templateFavorites)
+      .values({ userId, templateId })
+      .onConflictDoNothing({
+        target: [templateFavorites.userId, templateFavorites.templateId],
+      })
+      .returning();
+    if (!row) {
+      // Already favorited — return existing.
+      const existing = await db
+        .select()
+        .from(templateFavorites)
+        .where(
+          and(
+            eq(templateFavorites.userId, userId),
+            eq(templateFavorites.templateId, templateId),
+          ),
+        )
+        .limit(1);
+      if (!existing[0]) throw new RepoError('unknown', 'favorite not found after upsert');
+      return existing[0];
+    }
+    return row;
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
+
+export async function removeFavorite(
+  userId: number,
+  templateId: string,
+): Promise<void> {
+  try {
+    const db = getPgClient();
+    await db
+      .delete(templateFavorites)
+      .where(
+        and(
+          eq(templateFavorites.userId, userId),
+          eq(templateFavorites.templateId, templateId),
+        ),
+      );
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
+
+export async function listFavorites(
+  userId: number,
+  limit = 60,
+): Promise<TemplateFavorite[]> {
+  try {
+    const db = getPgClient();
+    const rows = await db
+      .select()
+      .from(templateFavorites)
+      .where(eq(templateFavorites.userId, userId))
+      .orderBy(desc(templateFavorites.createdAt))
+      .limit(limit);
+    return rows;
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
