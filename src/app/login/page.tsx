@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { AuthForm } from '@/components/auth/AuthForms';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { isProviderConfigured } from '@/lib/oauth';
-import { getServerLocale, serverT } from '@/lib/i18n';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const locale = await getServerLocale();

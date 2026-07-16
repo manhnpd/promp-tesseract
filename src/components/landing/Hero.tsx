@@ -3,7 +3,7 @@ import { Zap, ShieldCheck, Globe } from 'lucide-react';
 import { HeroTryItCTA } from './HeroTryItCTA';
 import { HeroVariant } from './HeroVariant';
 import { AB_COOKIE, AB_VARIANTS, isAbVariant } from '@/lib/ab';
-import { getServerLocale, serverT } from '@/lib/i18n';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function Hero() {
   // Server-side read of variant cookie (set by middleware on first visit).

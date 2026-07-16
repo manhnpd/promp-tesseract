@@ -7,7 +7,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
-import { getServerLocale, serverT } from '@/lib/i18n';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // Inline iron-session usage here so this server component does NOT pull in
 // `@/lib/data` (which transitively imports `node:fs` via `db.ts`). Turbopack
