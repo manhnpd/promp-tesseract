@@ -221,6 +221,23 @@ async function ensureSchema() {
       `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_buyer ON marketplace_sales(buyer_id, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_seller ON marketplace_sales(seller_id, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_marketplace_sales_vnpay_ref ON marketplace_sales(vnpay_txn_ref)`,
+
+      // Stage D — Templates analytics
+      `CREATE TABLE IF NOT EXISTS template_uses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        template_id TEXT NOT NULL,
+        action TEXT NOT NULL CHECK (action IN ('view', 'use', 'copy')),
+        created_at TEXT DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_template_uses_template_id
+        ON template_uses(template_id, created_at DESC)`,
+      `CREATE TABLE IF NOT EXISTS template_favorites (
+        user_id INTEGER NOT NULL,
+        template_id TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, template_id)
+      )`,
     ],
     'write',
   );

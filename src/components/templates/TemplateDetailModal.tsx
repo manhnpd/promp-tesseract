@@ -21,6 +21,8 @@ import { TEMPLATE_CATEGORIES } from '@/data/templates';
 import { addRecentlyUsed } from '@/app/templates/[id]/recently-used';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
+import { getDifficultyStars, getLanguageFlag, getLanguageLabel } from '@/lib/templates-meta';
+import { trackUse } from '@/lib/templates-analytics';
 
 interface Stats {
   tokens: number;
@@ -65,6 +67,8 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
     }
     window.addEventListener('keydown', onKey);
     document.documentElement.style.overflow = 'hidden';
+    // Fire-and-forget telemetry: a 'view' event when the modal mounts.
+    trackUse(template.id, 'view');
     return () => {
       window.removeEventListener('keydown', onKey);
       document.documentElement.style.overflow = '';
@@ -106,6 +110,7 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
     try {
       await navigator.clipboard.writeText(template.prompt);
       setCopied(true);
+      trackUse(template.id, 'copy');
       toast.success('Đã copy prompt vào clipboard');
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -116,6 +121,7 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
   function use() {
     if (authState !== 'pro') return;
     addRecentlyUsed(template.id);
+    trackUse(template.id, 'use');
     router.push(`/?example=${encodeURIComponent(template.prompt)}&autorun=1`);
   }
 
@@ -256,6 +262,23 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
                         · {categoryMeta.name}
                       </span>
                     ) : null}
+                    {/* Language flag chip (Stage C) */}
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-white/70"
+                      title={getLanguageLabel(template.language)}
+                      aria-label={`Ngôn ngữ: ${getLanguageLabel(template.language)}`}
+                    >
+                      <span aria-hidden>{getLanguageFlag(template.language)}</span>
+                      <span>{template.language === 'both' ? 'VI/EN' : template.language.toUpperCase()}</span>
+                    </span>
+                    {/* Difficulty stars (Stage C) */}
+                    <span
+                      className="font-mono text-[10px] uppercase tracking-widest text-amber-300/90"
+                      title={`Độ khó: ${template.difficulty}/5`}
+                      aria-label={`Độ khó ${template.difficulty} trên 5`}
+                    >
+                      {getDifficultyStars(template.difficulty)}
+                    </span>
                   </div>
 
                   {/* Title with 3D depth + animated holographic gradient */}
@@ -498,7 +521,8 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
 
                 <footer className="mt-16 border-t border-white/10 pt-6 font-mono text-[10px] uppercase tracking-widest text-white/40">
                   <p>
-                    Editorial team · Battle-tested on real workflows ·{' '}
+                    Editorial team · Battle-tested on real workflows · Updated{' '}
+                    <time dateTime={template.lastUpdated}>{template.lastUpdated}</time> ·{' '}
                     <a
                       href="mailto:support@promp-tesseract.app?subject=Template%20feedback"
                       className="text-white/60 hover:text-white"
@@ -522,6 +546,11 @@ export function TemplateDetailModal({ template, related, stats, authState }: Pro
                         icon={Timer}
                         label="Generation"
                         value={`~${Math.max(8, Math.round(stats.tokens / 60))}s`}
+                      />
+                      <SidebarRow
+                        icon={Hash}
+                        label="Độ khó"
+                        value={getDifficultyStars(template.difficulty)}
                       />
                     </dl>
                   </SidebarSection>
