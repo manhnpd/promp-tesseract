@@ -10,6 +10,7 @@ import { copyTextToClipboard } from './CopyButton';
 import { TemplateChangelog } from './TemplateChangelog';
 import { TemplateCTASidebar, type TemplateStats } from './TemplateCTASidebar';
 import { TemplateHeader, type TemplateAuthState } from './TemplateHeader';
+import { trackUse } from '@/lib/templates-analytics';
 import { TemplatePrompt } from './TemplatePrompt';
 import { TemplateRelated } from './TemplateRelated';
 import { useHologramTilt } from './useHologramTilt';
@@ -46,10 +47,13 @@ export function TemplateDetailModal({
     };
     window.addEventListener('keydown', onKeyDown);
     document.documentElement.style.overflow = 'hidden';
+    // Fire-and-forget telemetry: a 'view' event when the modal mounts.
+    trackUse(template.id, 'view');
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.documentElement.style.overflow = previousOverflow;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [close]);
 
   useEffect(() => {
