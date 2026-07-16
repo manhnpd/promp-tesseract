@@ -66,26 +66,36 @@ const PARENT_META: Array<{
   { id: 'support',    icon: Headphones, title: 'Support',    blurb: 'Tickets, KB, ops — giữ customer happy.',        gradient: 'from-violet-400 to-purple-500', textColor: 'text-violet-300' },
 ];
 
-const SUB_ICON: Record<string, LucideIcon> = {
-  'email-marketing': Mail,
-  'social-media': Share2,
-  'paid-ads': MegaphoneAlt,
-  'blog-articles': FileText,
-  'video-podcast': Video,
-  'newsletters': Newspaper,
-  'code-review': GitPullRequest,
-  'documentation': BookOpen,
-  'incidents': Bug,
-  'cold-outreach': Phone,
-  'demos-pitches': MonitorPlay,
-  'closing': FileSignature,
-  'user-research': Users,
-  'market-analysis': PieChart,
-  'data-reporting': Database,
-  'customer-tickets': Wrench,
-  'kb-docs': BookText,
-  'support-ops': Activity,
-};
+// Lucide icon lookup. The sub-category data only stores the icon
+// name; we resolve the actual component here so the data file
+// stays serializable.
+const SUB_ICONS = {
+  mail: Mail,
+  'share-2': Share2,
+  megaphone: MegaphoneAlt,
+  'file-text': FileText,
+  video: Video,
+  newspaper: Newspaper,
+  'git-pull-request': GitPullRequest,
+  'book-open': BookOpen,
+  bug: Bug,
+  phone: Phone,
+  'monitor-play': MonitorPlay,
+  'file-signature': FileSignature,
+  users: Users,
+  'pie-chart': PieChart,
+  database: Database,
+  wrench: Wrench,
+  'book-text': BookText,
+  activity: Activity,
+} as const;
+
+function getSubIcon(name: string | undefined): LucideIcon {
+  if (name && name in SUB_ICONS) {
+    return SUB_ICONS[name as keyof typeof SUB_ICONS];
+  }
+  return Megaphone;
+}
 
 function countBySubCategory(): Record<string, number> {
   const counts: Record<string, number> = {};
@@ -166,7 +176,7 @@ export function CategoryGrid({ parent }: { parent?: TemplateCategory } = {}) {
             {/* Sub-category grid */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {subs.map((s) => {
-                const Icon = SUB_ICON[s.id] ?? Megaphone;
+                const Icon = getSubIcon(s.icon);
                 const count = counts[s.id] ?? 0;
                 return (
                   <Link
