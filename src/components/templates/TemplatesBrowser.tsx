@@ -11,7 +11,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { TemplateCard } from './TemplateCard';
-import { CategoryFilter } from './CategoryFilter';
 import {
   TEMPLATES,
   TEMPLATE_CATEGORIES,
@@ -40,7 +39,8 @@ export function TemplatesBrowser({
     TEMPLATE_CATEGORIES.some((c) => c.id === v);
   const initialCat: TemplateCategory | 'all' =
     initialCategory && isValidCategory(initialCategory) ? initialCategory : 'all';
-  const [cat, setCat] = useState<TemplateCategory | 'all'>(initialCat);
+  // cat is set from URL but no setter needed — it's filter-only.
+  const [cat] = useState<TemplateCategory | 'all'>(initialCat);
   // Input value is what the user sees; the debounced value is what
   // actually drives the filter (so we don't re-filter on every keystroke).
   const [q, setQ] = useState('');
@@ -147,33 +147,30 @@ export function TemplatesBrowser({
         <PreviewHighlight templateId={urlPreview} />
       ) : null}
 
-      {/* Filter bar — category filter hidden when a parent page
-          already narrowed the list. Search is debounced. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 flex-1">
-          <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm template theo tên, tag…"
-              className="h-10 w-full rounded-lg border border-border bg-secondary/40 pl-9 pr-9 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            {q ? (
-              <button
-                type="button"
-                onClick={() => setQ('')}
-                aria-label="Xoá tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-          </div>
-          {initialCategory ? null : (
-            <CategoryFilter active={cat} onChange={setCat} counts={counts} />
-          )}
+      {/* Filter bar — search is debounced. Category filter is dropped
+          because the parent page already split templates into 18
+          sub-categories. The URL ?cat= and ?sub= do the narrowing;
+          we keep the "active filter" pill at the top of the list. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm template theo tên, tag…"
+            className="h-10 w-full rounded-lg border border-border bg-secondary/40 pl-9 pr-9 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {q ? (
+            <button
+              type="button"
+              onClick={() => setQ('')}
+              aria-label="Xoá tìm kiếm"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
         </div>
         <div className="flex items-center gap-2 text-xs">
           <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
