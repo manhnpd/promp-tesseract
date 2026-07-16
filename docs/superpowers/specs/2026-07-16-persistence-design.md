@@ -229,10 +229,10 @@ No automatic rollback in production. Every breaking migration must have `up` and
 
 ### 6.6 Advisory lock
 
-- Postgres: `pg_advisory_xact_lock(hash_of_migration_set)`.
+- Postgres: `pg_advisory_xact_lock(hashtext('promp_tesseract_migrations')::bigint)`.
 - libSQL: `BEGIN IMMEDIATE`.
 
-Only one instance applies migrations per deploy; others wait.
+Only one instance applies migrations per deploy; others wait. The lock is released automatically at the end of the migration transaction.
 
 ### 6.7 Scripts (package.json)
 
@@ -368,7 +368,7 @@ DB error → `RepoError` mapping. Short stack in log, full trace in dev only.
 
 ### 8.7 Privacy
 
-PII columns (`email`, `phone`, `api_key`, `ip_address`) are hashed before logging so we can still group by value without exposing it. Stack traces are limited to `file:line` only.
+PII columns (`email`, `phone`, `api_key`, `ip_address`) are hashed before logging so we can still group by value without exposing it. Hash: SHA-256, first 12 hex chars. Stack traces are limited to `file:line` only.
 
 ## 9. Testing, local, CI, seed/snapshot
 
@@ -391,7 +391,7 @@ SQLITE_PATH=./data/dev.db
 # PG: POSTGRES_URL=postgres://... (optional via docker-compose)
 ```
 
-`docker-compose.yml` (Postgres + Adminer) provided for devs who want to test Postgres. Default is sqlite for fast onboarding.
+`docker-compose.yml` provides Postgres (port 5432) for devs who want to test the Postgres dialect. Adminer and other UIs are intentionally out of scope. Default is sqlite for fast onboarding.
 
 ### 9.3 CI
 
@@ -420,7 +420,7 @@ SQLITE_PATH=./data/dev.db
 ### 9.6 Backup
 
 - **Postgres (Supabase):** Supabase's built-in PITR + daily snapshot. No custom pipeline.
-- **libSQL / Turso:** `turso db shell <name> .dump` cron daily, upload to S3 or use Turso's own backup.
+- **libSQL / Turso:** the hosted Turso platform runs its own daily automated backups (visible in Turso dashboard). For local libSQL files, no automated backup is provided; document the manual `sqlite3 .dump` workflow in `docs/runbooks/`.
 - A cron route `/api/cron/db-backup` slot in `vercel.json` may be reused.
 
 ## 10. Rollout plan
@@ -465,9 +465,10 @@ The change is large. Phased:
 
 ## 12. Open questions
 
-- Confirm cron `db-backup` route is not yet used (will repurpose it).
-- Confirm Sentry is currently configured (so query errors can attach to existing tracing).
-- Confirm `docker-compose.yml` already exists or needs to be added.
+- Confirm whether the cron route `/api/cron/db-backup` is currently registered in `vercel.json` (so we know whether to repurpose it or add a new one).
+- Confirm whether Sentry is currently configured anywhere in the app (so query errors can attach to existing tracing rather than introducing a new tool).
+- Confirm whether a `docker-compose.yml` already exists at the repo root or needs to be added.
+- Confirm the existing `supabase/schema.sql` policies list (so we can enumerate which RLS policies to preserve verbatim versus which are redundant with app-layer checks).
 
 ## 13. Success criteria
 
