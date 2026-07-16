@@ -116,4 +116,36 @@ export default [
       'no-console': 'off',
     },
   },
+
+  // Repo import boundary (P4.7, spec §7.5 / §11 risk 5).
+  // Files under src/lib/repos/* are the only ones allowed to import the
+  // schema directly. Everything else (API routes, server components,
+  // scripts) must go through a repo function — this is what keeps the
+  // data layer swappable and prevents the raw `db.select()` call sites
+  // from creeping back into the app.
+  {
+    files: ['src/lib/repos/**/*.ts'],
+    rules: {},
+  },
+  {
+    // Disallow direct schema imports from anywhere outside src/lib/repos/
+    // and src/lib/db/ itself.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/repos/**', 'src/lib/db/**', 'src/lib/db/observability.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/lib/db/schema.sqlite', '@/lib/db/schema.pg', '@/lib/db/relations.sqlite', '@/lib/db/relations.pg'],
+              message:
+                'Direct schema imports are restricted to src/lib/repos/* and src/lib/db/*. ' +
+                'Application code must go through a repo function (see spec §7.5).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
