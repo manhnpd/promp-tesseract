@@ -1,0 +1,2483 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "prevId": "",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "users": {
+      "name": "users",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "email": {
+          "autoincrement": false,
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "autoincrement": false,
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "autoincrement": false,
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompts": {
+      "name": "prompts",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "autoincrement": false,
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original": {
+          "autoincrement": false,
+          "name": "original",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enhanced": {
+          "autoincrement": false,
+          "name": "enhanced",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changes": {
+          "autoincrement": false,
+          "name": "changes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quality": {
+          "autoincrement": false,
+          "name": "quality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "autoincrement": false,
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "framework": {
+          "autoincrement": false,
+          "name": "framework",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "autoincrement": false,
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "autoincrement": false,
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "granularity": {
+          "autoincrement": false,
+          "name": "granularity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_format": {
+          "autoincrement": false,
+          "name": "output_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_public": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "is_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "view_count": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "view_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "folder_id": {
+          "autoincrement": false,
+          "name": "folder_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "autoincrement": false,
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duplicated_from": {
+          "autoincrement": false,
+          "name": "duplicated_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_prompts_public": {
+          "name": "idx_prompts_public",
+          "columns": [
+            "is_public",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_prompts_user": {
+          "name": "idx_prompts_user",
+          "columns": [
+            "user_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "prompts_user_id_users_id_fk": {
+          "name": "prompts_user_id_users_id_fk",
+          "tableFrom": "prompts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompts_duplicated_from_prompts_id_fk": {
+          "name": "prompts_duplicated_from_prompts_id_fk",
+          "tableFrom": "prompts",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "duplicated_from"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "prompts_folder_id_folders_id_fk": {
+          "name": "prompts_folder_id_folders_id_fk",
+          "tableFrom": "prompts",
+          "tableTo": "folders",
+          "columnsFrom": [
+            "folder_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "tags": {
+      "name": "tags",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "autoincrement": false,
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "autoincrement": false,
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "default": "'gray'",
+          "autoincrement": false,
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "tags_user_id_users_id_fk": {
+          "name": "tags_user_id_users_id_fk",
+          "tableFrom": "tags",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompt_tags": {
+      "name": "prompt_tags",
+      "columns": {
+        "prompt_id": {
+          "autoincrement": false,
+          "name": "prompt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tag_id": {
+          "autoincrement": false,
+          "name": "tag_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "prompt_tags_prompt_id_tag_id_pk": {
+          "columns": [
+            "prompt_id",
+            "tag_id"
+          ],
+          "name": "prompt_tags_prompt_id_tag_id_pk"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prompt_tags_tag_id_tags_id_fk": {
+          "name": "prompt_tags_tag_id_tags_id_fk",
+          "tableFrom": "prompt_tags",
+          "tableTo": "tags",
+          "columnsFrom": [
+            "tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_tags_prompt_id_prompts_id_fk": {
+          "name": "prompt_tags_prompt_id_prompts_id_fk",
+          "tableFrom": "prompt_tags",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "prompt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "folders": {
+      "name": "folders",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "autoincrement": false,
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "autoincrement": false,
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "default": "'gray'",
+          "autoincrement": false,
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "folders_user_id_users_id_fk": {
+          "name": "folders_user_id_users_id_fk",
+          "tableFrom": "folders",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompt_likes": {
+      "name": "prompt_likes",
+      "columns": {
+        "prompt_id": {
+          "autoincrement": false,
+          "name": "prompt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {
+        "prompt_likes_prompt_id_user_id_pk": {
+          "columns": [
+            "prompt_id",
+            "user_id"
+          ],
+          "name": "prompt_likes_prompt_id_user_id_pk"
+        }
+      },
+      "indexes": {
+        "idx_likes_user": {
+          "name": "idx_likes_user",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "idx_likes_prompt": {
+          "name": "idx_likes_prompt",
+          "columns": [
+            "prompt_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "prompt_likes_user_id_users_id_fk": {
+          "name": "prompt_likes_user_id_users_id_fk",
+          "tableFrom": "prompt_likes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_likes_prompt_id_prompts_id_fk": {
+          "name": "prompt_likes_prompt_id_prompts_id_fk",
+          "tableFrom": "prompt_likes",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "prompt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "subscriptions": {
+      "name": "subscriptions",
+      "columns": {
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "plan": {
+          "default": "'free'",
+          "autoincrement": false,
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "default": "'active'",
+          "autoincrement": false,
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_period_end": {
+          "autoincrement": false,
+          "name": "current_period_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_customer_id": {
+          "autoincrement": false,
+          "name": "stripe_customer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_subscription_id": {
+          "autoincrement": false,
+          "name": "stripe_subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "subscriptions_user_id_users_id_fk": {
+          "name": "subscriptions_user_id_users_id_fk",
+          "tableFrom": "subscriptions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "vietqr_payments": {
+      "name": "vietqr_payments",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan": {
+          "autoincrement": false,
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_vnd": {
+          "autoincrement": false,
+          "name": "amount_vnd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "add_info": {
+          "autoincrement": false,
+          "name": "add_info",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_code": {
+          "autoincrement": false,
+          "name": "order_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "default": "'pending'",
+          "autoincrement": false,
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "autoincrement": false,
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_by": {
+          "autoincrement": false,
+          "name": "confirmed_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_at": {
+          "autoincrement": false,
+          "name": "confirmed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_vietqr_status": {
+          "name": "idx_vietqr_status",
+          "columns": [
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "vietqr_payments_user_id_users_id_fk": {
+          "name": "vietqr_payments_user_id_users_id_fk",
+          "tableFrom": "vietqr_payments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "teams": {
+      "name": "teams",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "name": {
+          "autoincrement": false,
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "autoincrement": false,
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "autoincrement": false,
+          "name": "owner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan": {
+          "default": "'team'",
+          "autoincrement": false,
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "teams_owner_id_users_id_fk": {
+          "name": "teams_owner_id_users_id_fk",
+          "tableFrom": "teams",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "team_members": {
+      "name": "team_members",
+      "columns": {
+        "team_id": {
+          "autoincrement": false,
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "default": "'member'",
+          "autoincrement": false,
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "joined_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "joined_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {
+        "team_members_team_id_user_id_pk": {
+          "columns": [
+            "team_id",
+            "user_id"
+          ],
+          "name": "team_members_team_id_user_id_pk"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "team_members_user_id_users_id_fk": {
+          "name": "team_members_user_id_users_id_fk",
+          "tableFrom": "team_members",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "team_members_team_id_teams_id_fk": {
+          "name": "team_members_team_id_teams_id_fk",
+          "tableFrom": "team_members",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "team_invites": {
+      "name": "team_invites",
+      "columns": {
+        "id": {
+          "autoincrement": false,
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "team_id": {
+          "autoincrement": false,
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "autoincrement": false,
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "default": "'member'",
+          "autoincrement": false,
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "autoincrement": false,
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_by": {
+          "autoincrement": false,
+          "name": "invited_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "autoincrement": false,
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "autoincrement": false,
+          "name": "accepted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "team_invites_invited_by_users_id_fk": {
+          "name": "team_invites_invited_by_users_id_fk",
+          "tableFrom": "team_invites",
+          "tableTo": "users",
+          "columnsFrom": [
+            "invited_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "team_invites_team_id_teams_id_fk": {
+          "name": "team_invites_team_id_teams_id_fk",
+          "tableFrom": "team_invites",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompt_team_shares": {
+      "name": "prompt_team_shares",
+      "columns": {
+        "prompt_id": {
+          "autoincrement": false,
+          "name": "prompt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "autoincrement": false,
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permission": {
+          "default": "'read'",
+          "autoincrement": false,
+          "name": "permission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared_by": {
+          "autoincrement": false,
+          "name": "shared_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "shared_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {
+        "prompt_team_shares_prompt_id_team_id_pk": {
+          "columns": [
+            "prompt_id",
+            "team_id"
+          ],
+          "name": "prompt_team_shares_prompt_id_team_id_pk"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prompt_team_shares_shared_by_users_id_fk": {
+          "name": "prompt_team_shares_shared_by_users_id_fk",
+          "tableFrom": "prompt_team_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "shared_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_team_shares_team_id_teams_id_fk": {
+          "name": "prompt_team_shares_team_id_teams_id_fk",
+          "tableFrom": "prompt_team_shares",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_team_shares_prompt_id_prompts_id_fk": {
+          "name": "prompt_team_shares_prompt_id_prompts_id_fk",
+          "tableFrom": "prompt_team_shares",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "prompt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompt_comments": {
+      "name": "prompt_comments",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "prompt_id": {
+          "autoincrement": false,
+          "name": "prompt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "autoincrement": false,
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "autoincrement": false,
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "autoincrement": false,
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_prompt_comments_prompt": {
+          "name": "idx_prompt_comments_prompt",
+          "columns": [
+            "prompt_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "prompt_comments_parent_id_prompt_comments_id_fk": {
+          "name": "prompt_comments_parent_id_prompt_comments_id_fk",
+          "tableFrom": "prompt_comments",
+          "tableTo": "prompt_comments",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_comments_user_id_users_id_fk": {
+          "name": "prompt_comments_user_id_users_id_fk",
+          "tableFrom": "prompt_comments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_comments_prompt_id_prompts_id_fk": {
+          "name": "prompt_comments_prompt_id_prompts_id_fk",
+          "tableFrom": "prompt_comments",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "prompt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "prompt_reviews": {
+      "name": "prompt_reviews",
+      "columns": {
+        "prompt_id": {
+          "autoincrement": false,
+          "name": "prompt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewer_id": {
+          "autoincrement": false,
+          "name": "reviewer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "autoincrement": false,
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "autoincrement": false,
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {
+        "prompt_reviews_prompt_id_reviewer_id_pk": {
+          "columns": [
+            "prompt_id",
+            "reviewer_id"
+          ],
+          "name": "prompt_reviews_prompt_id_reviewer_id_pk"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prompt_reviews_reviewer_id_users_id_fk": {
+          "name": "prompt_reviews_reviewer_id_users_id_fk",
+          "tableFrom": "prompt_reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reviewer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prompt_reviews_prompt_id_prompts_id_fk": {
+          "name": "prompt_reviews_prompt_id_prompts_id_fk",
+          "tableFrom": "prompt_reviews",
+          "tableTo": "prompts",
+          "columnsFrom": [
+            "prompt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "stripe_connect_accounts": {
+      "name": "stripe_connect_accounts",
+      "columns": {
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "stripe_account_id": {
+          "autoincrement": false,
+          "name": "stripe_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charges_enabled": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "charges_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payouts_enabled": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "payouts_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details_submitted": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "details_submitted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country": {
+          "autoincrement": false,
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_currency": {
+          "autoincrement": false,
+          "name": "default_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {},
+      "foreignKeys": {
+        "stripe_connect_accounts_user_id_users_id_fk": {
+          "name": "stripe_connect_accounts_user_id_users_id_fk",
+          "tableFrom": "stripe_connect_accounts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "marketplace_listings": {
+      "name": "marketplace_listings",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "seller_id": {
+          "autoincrement": false,
+          "name": "seller_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "autoincrement": false,
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "autoincrement": false,
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_body": {
+          "autoincrement": false,
+          "name": "prompt_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "default": "'general'",
+          "autoincrement": false,
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tags": {
+          "default": "'[]'",
+          "autoincrement": false,
+          "name": "tags",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_cents": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "price_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "default": "'usd'",
+          "autoincrement": false,
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "default": "'draft'",
+          "autoincrement": false,
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "preview_lines": {
+          "default": 5,
+          "autoincrement": false,
+          "name": "preview_lines",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "view_count": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "view_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_count": {
+          "default": 0,
+          "autoincrement": false,
+          "name": "purchase_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "autoincrement": false,
+          "name": "published_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_marketplace_listings_category": {
+          "name": "idx_marketplace_listings_category",
+          "columns": [
+            "category",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "idx_marketplace_listings_status_published": {
+          "name": "idx_marketplace_listings_status_published",
+          "columns": [
+            "status",
+            "published_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "marketplace_listings_seller_id_users_id_fk": {
+          "name": "marketplace_listings_seller_id_users_id_fk",
+          "tableFrom": "marketplace_listings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "seller_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "marketplace_sales": {
+      "name": "marketplace_sales",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "listing_id": {
+          "autoincrement": false,
+          "name": "listing_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "buyer_id": {
+          "autoincrement": false,
+          "name": "buyer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seller_id": {
+          "autoincrement": false,
+          "name": "seller_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_payment_intent_id": {
+          "autoincrement": false,
+          "name": "stripe_payment_intent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_method": {
+          "default": "'stripe'",
+          "autoincrement": false,
+          "name": "payment_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vnpay_txn_ref": {
+          "autoincrement": false,
+          "name": "vnpay_txn_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "momo_order_id": {
+          "autoincrement": false,
+          "name": "momo_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "momo_trans_id": {
+          "autoincrement": false,
+          "name": "momo_trans_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sepay_order_id": {
+          "autoincrement": false,
+          "name": "sepay_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sepay_reference": {
+          "autoincrement": false,
+          "name": "sepay_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disputed_at": {
+          "autoincrement": false,
+          "name": "disputed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_id": {
+          "autoincrement": false,
+          "name": "refund_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refunded_at": {
+          "autoincrement": false,
+          "name": "refunded_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_reason": {
+          "autoincrement": false,
+          "name": "refund_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cents": {
+          "autoincrement": false,
+          "name": "amount_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform_fee_cents": {
+          "autoincrement": false,
+          "name": "platform_fee_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "autoincrement": false,
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "default": "'pending'",
+          "autoincrement": false,
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "license_granted_at": {
+          "autoincrement": false,
+          "name": "license_granted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_marketplace_sales_vnpay_ref": {
+          "name": "idx_marketplace_sales_vnpay_ref",
+          "columns": [
+            "vnpay_txn_ref"
+          ],
+          "isUnique": false
+        },
+        "idx_marketplace_sales_seller": {
+          "name": "idx_marketplace_sales_seller",
+          "columns": [
+            "seller_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_marketplace_sales_buyer": {
+          "name": "idx_marketplace_sales_buyer",
+          "columns": [
+            "buyer_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "marketplace_sales_seller_id_users_id_fk": {
+          "name": "marketplace_sales_seller_id_users_id_fk",
+          "tableFrom": "marketplace_sales",
+          "tableTo": "users",
+          "columnsFrom": [
+            "seller_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "marketplace_sales_buyer_id_users_id_fk": {
+          "name": "marketplace_sales_buyer_id_users_id_fk",
+          "tableFrom": "marketplace_sales",
+          "tableTo": "users",
+          "columnsFrom": [
+            "buyer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "marketplace_sales_listing_id_marketplace_listings_id_fk": {
+          "name": "marketplace_sales_listing_id_marketplace_listings_id_fk",
+          "tableFrom": "marketplace_sales",
+          "tableTo": "marketplace_listings",
+          "columnsFrom": [
+            "listing_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "template_uses": {
+      "name": "template_uses",
+      "columns": {
+        "id": {
+          "autoincrement": true,
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": false
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_id": {
+          "autoincrement": false,
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "autoincrement": false,
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {},
+      "indexes": {
+        "idx_template_uses_template_id": {
+          "name": "idx_template_uses_template_id",
+          "columns": [
+            "template_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    },
+    "template_favorites": {
+      "name": "template_favorites",
+      "columns": {
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_id": {
+          "autoincrement": false,
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(datetime('now'))",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "compositePrimaryKeys": {
+        "template_favorites_user_id_template_id_pk": {
+          "columns": [
+            "user_id",
+            "template_id"
+          ],
+          "name": "template_favorites_user_id_template_id_pk"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "team_members_check_1": {
+          "name": "team_members_check_1",
+          "value": "role IN ('owner','admin','member','viewer'"
+        },
+        "team_invites_check_2": {
+          "name": "team_invites_check_2",
+          "value": "role IN ('admin','member','viewer'"
+        },
+        "prompt_team_shares_check_3": {
+          "name": "prompt_team_shares_check_3",
+          "value": "permission IN ('read','write','admin'"
+        },
+        "prompt_reviews_check_4": {
+          "name": "prompt_reviews_check_4",
+          "value": "rating BETWEEN 1 AND 5"
+        },
+        "marketplace_listings_check_5": {
+          "name": "marketplace_listings_check_5",
+          "value": "status IN ('draft','published','unlisted','removed'"
+        },
+        "marketplace_sales_check_6": {
+          "name": "marketplace_sales_check_6",
+          "value": "payment_method IN ('stripe','vnpay','momo','sepay','mock'"
+        },
+        "marketplace_sales_check_7": {
+          "name": "marketplace_sales_check_7",
+          "value": "status IN ('pending','succeeded','refunded','failed'"
+        },
+        "template_uses_check_8": {
+          "name": "template_uses_check_8",
+          "value": "action IN ('view', 'use', 'copy'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  }
+}
