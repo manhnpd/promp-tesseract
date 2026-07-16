@@ -4,13 +4,13 @@
  * - `trackUse` fires a fire-and-forget POST to /api/templates/[id]/track.
  *   The page renders immediately; the POST is best-effort and never
  *   blocks UX.
- * - `getPopularity` is server-side only (reads from `template_uses`).
- *   The component layer falls back to the `popularity` field baked
- *   into the data file when the table is empty.
+ * - `getPopularity` is server-side only (lives in
+ *   `templates-analytics.server.ts`). The component layer falls back
+ *   to the `popularity` field baked into the data file when the
+ *   table is empty.
  * - `getRecent` / `getFavoritedByUser` are server-side reads for the
  *   admin / dashboard pages.
  */
-import 'server-only';
 import { db, queryAll, queryOne, queryRun } from '@/lib/db';
 
 export type UseAction = 'view' | 'use' | 'copy';
