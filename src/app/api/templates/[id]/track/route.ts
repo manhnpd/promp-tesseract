@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { recordUse } from '@/lib/templates-analytics.server';
+import { recordUse } from '@/lib/templates-analytics';
 
 export const runtime = 'nodejs';
 
