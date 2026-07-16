@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/lib/i18n';
 
 interface User {
   id: string;
@@ -24,6 +25,7 @@ interface User {
 }
 
 export function AccountMenu() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -200,7 +202,7 @@ export function AccountMenu() {
           {/* Items */}
           <div className="mt-1.5 space-y-0.5">
             <Item href="/dashboard" icon={LayoutDashboard}>
-              Dashboard
+              {t('account.dashboard')}
             </Item>
             <Item href="/batch" icon={ListChecks}>
               Batch Enhance
@@ -243,7 +245,7 @@ export function AccountMenu() {
               <span className="relative grid h-6 w-6 place-items-center rounded-md bg-destructive/20 transition-transform duration-200 group-hover:scale-110">
                 <LogOut className="h-3.5 w-3.5" />
               </span>
-              <span className="relative flex-1 text-left">Đăng xuất</span>
+              <span className="relative flex-1 text-left">{t('account.signout')}</span>
               <span
                 aria-hidden="true"
                 className="relative h-1.5 w-1.5 rounded-full bg-destructive opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none"
