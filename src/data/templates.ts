@@ -50,38 +50,40 @@ export interface SubCategory {
   parent: TemplateCategory;
   label: string;
   blurb: string;
+  /** Lucide icon name (lazy-imported in components that consume this). */
+  icon?: string;
 }
 
 export const SUB_CATEGORIES: SubCategory[] = [
   // Marketing
-  { id: 'email-marketing', parent: 'marketing', label: 'Email Marketing', blurb: 'Cold outreach, welcome sequence, abandoned cart.' },
-  { id: 'social-media', parent: 'marketing', label: 'Social Media', blurb: 'LinkedIn, Twitter, TikTok, Instagram.' },
-  { id: 'paid-ads', parent: 'marketing', label: 'Paid Ads', blurb: 'Facebook, Google Search, retargeting copy.' },
+  { id: 'email-marketing', parent: 'marketing', label: 'Email Marketing', blurb: 'Cold outreach, welcome sequence, abandoned cart.', icon: 'mail' },
+  { id: 'social-media', parent: 'marketing', label: 'Social Media', blurb: 'LinkedIn, Twitter, TikTok, Instagram.', icon: 'share-2' },
+  { id: 'paid-ads', parent: 'marketing', label: 'Paid Ads', blurb: 'Facebook, Google Search, retargeting copy.', icon: 'megaphone' },
 
   // Content
-  { id: 'blog-articles', parent: 'content', label: 'Blog & Articles', blurb: 'SEO posts, listicles, how-to guides.' },
-  { id: 'video-podcast', parent: 'content', label: 'Video & Podcast', blurb: 'YouTube tutorial, TikTok hook, podcast show notes.' },
-  { id: 'newsletters', parent: 'content', label: 'Newsletters', blurb: 'Weekly digest, product update, re-engagement.' },
+  { id: 'blog-articles', parent: 'content', label: 'Blog & Articles', blurb: 'SEO posts, listicles, how-to guides.', icon: 'file-text' },
+  { id: 'video-podcast', parent: 'content', label: 'Video & Podcast', blurb: 'YouTube tutorial, TikTok hook, podcast show notes.', icon: 'video' },
+  { id: 'newsletters', parent: 'content', label: 'Newsletters', blurb: 'Weekly digest, product update, re-engagement.', icon: 'newspaper' },
 
   // Engineering
-  { id: 'code-review', parent: 'engineering', label: 'Code Review', blurb: 'PR feedback, refactor plan, migration plan.' },
-  { id: 'documentation', parent: 'engineering', label: 'Documentation', blurb: 'README, API reference, onboarding guide.' },
-  { id: 'incidents', parent: 'engineering', label: 'Incidents & Bugs', blurb: 'Bug report, postmortem, incident comms.' },
+  { id: 'code-review', parent: 'engineering', label: 'Code Review', blurb: 'PR feedback, refactor plan, migration plan.', icon: 'git-pull-request' },
+  { id: 'documentation', parent: 'engineering', label: 'Documentation', blurb: 'README, API reference, onboarding guide.', icon: 'book-open' },
+  { id: 'incidents', parent: 'engineering', label: 'Incidents & Bugs', blurb: 'Bug report, postmortem, incident comms.', icon: 'bug' },
 
   // Sales
-  { id: 'cold-outreach', parent: 'sales', label: 'Cold Outreach', blurb: 'Cold email, cold call, LinkedIn request.' },
-  { id: 'demos-pitches', parent: 'sales', label: 'Demos & Pitches', blurb: 'Demo script, follow-up, discovery questions.' },
-  { id: 'closing', parent: 'sales', label: 'Closing', blurb: 'Proposal, objection handling, renewal.' },
+  { id: 'cold-outreach', parent: 'sales', label: 'Cold Outreach', blurb: 'Cold email, cold call, LinkedIn request.', icon: 'phone' },
+  { id: 'demos-pitches', parent: 'sales', label: 'Demos & Pitches', blurb: 'Demo script, follow-up, discovery questions.', icon: 'monitor-play' },
+  { id: 'closing', parent: 'sales', label: 'Closing', blurb: 'Proposal, objection handling, renewal.', icon: 'file-signature' },
 
   // Research
-  { id: 'user-research', parent: 'research', label: 'User Research', blurb: 'Interviews, usability tests, surveys.' },
-  { id: 'market-analysis', parent: 'research', label: 'Market Analysis', blurb: 'Competitive, sizing, personas.' },
-  { id: 'data-reporting', parent: 'research', label: 'Data & Reporting', blurb: 'A/B analysis, reports, VoC.' },
+  { id: 'user-research', parent: 'research', label: 'User Research', blurb: 'Interviews, usability tests, surveys.', icon: 'users' },
+  { id: 'market-analysis', parent: 'research', label: 'Market Analysis', blurb: 'Competitive, sizing, personas.', icon: 'pie-chart' },
+  { id: 'data-reporting', parent: 'research', label: 'Data & Reporting', blurb: 'A/B analysis, reports, VoC.', icon: 'database' },
 
   // Support
-  { id: 'customer-tickets', parent: 'support', label: 'Customer Tickets', blurb: 'Bug replies, refunds, feature triage.' },
-  { id: 'kb-docs', parent: 'support', label: 'KB & Docs', blurb: 'KB articles, FAQs, troubleshooting.' },
-  { id: 'support-ops', parent: 'support', label: 'Operations', blurb: 'SLA responses, process docs, health score.' },
+  { id: 'customer-tickets', parent: 'support', label: 'Customer Tickets', blurb: 'Bug replies, refunds, feature triage.', icon: 'wrench' },
+  { id: 'kb-docs', parent: 'support', label: 'KB & Docs', blurb: 'KB articles, FAQs, troubleshooting.', icon: 'book-text' },
+  { id: 'support-ops', parent: 'support', label: 'Operations', blurb: 'SLA responses, process docs, health score.', icon: 'activity' },
 ];
 
 export function templatesByCategory(cat?: TemplateCategory): Template[] {
