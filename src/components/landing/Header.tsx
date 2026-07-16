@@ -7,6 +7,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
+import { getServerLocale, serverT } from '@/lib/i18n';
 
 // Inline iron-session usage here so this server component does NOT pull in
 // `@/lib/data` (which transitively imports `node:fs` via `db.ts`). Turbopack
@@ -50,6 +51,8 @@ async function getCurrentUser() {
 
 export async function Header() {
   const user = await getCurrentUser();
+  const locale = await getServerLocale();
+  const t = (k: string) => serverT(k, locale);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b-0 bg-background">
@@ -62,19 +65,19 @@ export async function Header() {
         </Link>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
           <Link href="/templates" className="hover:text-foreground transition">
-            Templates
+            {t('nav.templates')}
           </Link>
           <Link href="/gallery" className="hover:text-foreground transition">
-            Gallery
+            {t('nav.gallery')}
           </Link>
           <Link href="/marketplace" className="hover:text-foreground transition">
-            Market
+            {t('nav.market')}
           </Link>
           <Link href="/teams" className="hover:text-foreground transition">
-            Teams
+            {t('nav.teams')}
           </Link>
           <Link href="/batch" className="hover:text-foreground transition">
-            Batch
+            {t('nav.batch')}
           </Link>
         </nav>
         <div className="flex items-center gap-2">

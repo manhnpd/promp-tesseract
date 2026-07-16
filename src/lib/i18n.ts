@@ -4,8 +4,35 @@
  */
 
 import { useEffect, useState, useCallback } from 'react';
+import { cookies } from 'next/headers';
 
 export type Locale = 'vi' | 'en';
+
+export const LOCALE_COOKIE = 'pt_lang';
+
+export function isLocale(v: unknown): v is Locale {
+  return v === 'vi' || v === 'en';
+}
+
+/** Server-side locale detection. Reads from cookie set by
+ *  LanguageSwitcher, then Accept-Language header, then defaults to 'vi'. */
+export async function getServerLocale(): Promise<Locale> {
+  try {
+    const c = await cookies();
+    const cookie = c.get(LOCALE_COOKIE)?.value;
+    if (isLocale(cookie)) return cookie;
+    const accept = c.get('accept-language')?.value ?? '';
+    if (accept.toLowerCase().startsWith('en')) return 'en';
+  } catch {
+    // Outside request context — fall through.
+  }
+  return 'vi';
+}
+
+/** Server-side translation. Falls back to key, then VI, then EN. */
+export function serverT(key: string, locale: Locale): string {
+  return DICTS[locale]?.[key] ?? DICTS.vi[key] ?? DICTS.en[key] ?? key;
+}
 
 type Dict = Record<string, string>;
 
@@ -55,6 +82,14 @@ const VI: Dict = {
   'auth.noAccount': 'Chưa có tài khoản?',
   'auth.hasAccount': 'Đã có tài khoản?',
   'auth.or': 'hoặc',
+  'auth.brandTagline': 'PROMPTESSERACT · KHÔNG GIAN LÀM VIỆC PROMPT',
+  'auth.brandLoginHeadline': 'Chào mừng trở lại!',
+  'auth.brandLoginDesc': 'Đăng nhập để tiếp tục với các gợi ý, Kỹ năng và Gói của bạn.',
+  'auth.brandSignupHeadline': 'Bắt đầu trong 30 giây',
+  'auth.brandSignupDesc': 'Tạo tài khoản miễn phí. Không cần thẻ tín dụng.',
+  'auth.benefit1': 'Hơn 1.000 gợi ý đã được kiểm chứng qua thực chiến',
+  'auth.benefit2': 'Trình tối ưu hóa lời nhắc được hỗ trợ bởi AI',
+  'auth.benefit3': 'Kỹ năng & Gói, chỉ cần một lần cài đặt.',
   // Forms
   'forms.required': 'Trường này là bắt buộc',
   'forms.invalidEmail': 'Email không hợp lệ',
@@ -66,6 +101,12 @@ const VI: Dict = {
   'hero.cta': 'Dùng thử miễn phí',
   'hero.secondary': 'Xem templates',
   'hero.badge': 'Được tin dùng bởi 1,200+ người dùng',
+  'hero.line1': 'Từ prompt sơ sài —',
+  'hero.line2': 'thành prompt xuất sắc',
+  'hero.feature1': 'Kết quả trong 5 giây',
+  'hero.feature2': 'Tiếng Việt + English',
+  'hero.feature3': 'Bảo mật prompt của bạn',
+  'hero.subtitleFull': 'Paste prompt ngắn gọn của bạn, AI sẽ phân tích, tái cấu trúc và viết lại thành prompt chi tiết, sẵn sàng cho {brands}. Giải thích từng thay đổi để bạn học cách viết prompt tốt hơn.',
   // Features
   'features.title': 'Tại sao chọn PrompTesseract',
   'features.subtitle': 'Mọi thứ bạn cần để viết prompt chuyên nghiệp',
@@ -170,6 +211,14 @@ const EN: Dict = {
   'auth.noAccount': "Don't have an account?",
   'auth.hasAccount': 'Already have an account?',
   'auth.or': 'or',
+  'auth.brandTagline': 'PROMPTESSERACT · YOUR PROMPT WORKSPACE',
+  'auth.brandLoginHeadline': 'Welcome back!',
+  'auth.brandLoginDesc': 'Sign in to continue with your suggestions, Skills and Bundles.',
+  'auth.brandSignupHeadline': 'Get started in 30 seconds',
+  'auth.brandSignupDesc': 'Create a free account. No credit card required.',
+  'auth.benefit1': 'Over 1,000 battle-tested suggestions',
+  'auth.benefit2': 'AI-powered prompt optimizer',
+  'auth.benefit3': 'Skills & Bundles, set up once.',
   // Forms
   'forms.required': 'This field is required',
   'forms.invalidEmail': 'Invalid email',
@@ -181,6 +230,12 @@ const EN: Dict = {
   'hero.cta': 'Try free',
   'hero.secondary': 'See templates',
   'hero.badge': 'Trusted by 1,200+ users',
+  'hero.line1': 'From rough prompts —',
+  'hero.line2': 'to excellent ones',
+  'hero.feature1': 'Results in 5 seconds',
+  'hero.feature2': 'Vietnamese + English',
+  'hero.feature3': 'Your prompt is secure',
+  'hero.subtitleFull': 'Paste your short prompt, AI will analyze, restructure and rewrite it into a detailed prompt, ready for {brands}. Every change is explained so you learn to write better prompts.',
   // Features
   'features.title': 'Why PrompTesseract',
   'features.subtitle': 'Everything you need to write professional prompts',

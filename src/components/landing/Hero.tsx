@@ -3,6 +3,7 @@ import { Zap, ShieldCheck, Globe } from 'lucide-react';
 import { HeroTryItCTA } from './HeroTryItCTA';
 import { HeroVariant } from './HeroVariant';
 import { AB_COOKIE, AB_VARIANTS, isAbVariant } from '@/lib/ab';
+import { getServerLocale, serverT } from '@/lib/i18n';
 
 export async function Hero() {
   // Server-side read of variant cookie (set by middleware on first visit).
@@ -15,6 +16,9 @@ export async function Hero() {
   } else {
     variant = AB_VARIANTS[Math.floor(Math.random() * AB_VARIANTS.length)];
   }
+  const locale = await getServerLocale();
+  const t = (k: string) => serverT(k, locale);
+  const brands = 'Claude, ChatGPT hay Gemini';
 
   return (
     <section className="relative overflow-hidden border-b border-border/40">
@@ -31,19 +35,21 @@ export async function Hero() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
             </span>
-            Miễn phí · Không cần đăng nhập
+            {t('common.tryFree')} · {t('auth.signin')}
           </div>
 
           <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-            Từ prompt sơ sài —<br />
-            <span className="text-gradient">thành prompt xuất sắc</span>
+            {t('hero.line1')}<br />
+            <span className="text-gradient">{t('hero.line2')}</span>
           </h1>
 
           <p className="mt-6 text-balance text-lg text-muted-foreground sm:text-xl">
-            Paste prompt ngắn gọn của bạn, AI sẽ phân tích, tái cấu trúc và viết lại
-            thành prompt chi tiết, sẵn sàng cho <strong>Claude</strong>,{' '}
-            <strong>ChatGPT</strong> hay <strong>Gemini</strong>. Giải thích từng
-            thay đổi để bạn học cách viết prompt tốt hơn.
+            {t('hero.subtitleFull').replace('{brands}', brands).split(brands).map((part, i, arr) => (
+              <span key={i}>
+                {part}
+                {i < arr.length - 1 && <strong>{brands}</strong>}
+              </span>
+            ))}
           </p>
 
           {/* Variant A drops the sample CTAs entirely (no <HeroTryItCTA /> here);
@@ -53,15 +59,15 @@ export async function Hero() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Zap className="h-4 w-4 text-amber-500" />
-              Kết quả trong 5 giây
+              {t('hero.feature1')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Globe className="h-4 w-4 text-sky-500" />
-              Tiếng Việt + English
+              {t('hero.feature2')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              Bảo mật prompt của bạn
+              {t('hero.feature3')}
             </span>
           </div>
         </div>

@@ -28,6 +28,10 @@ function readLocale(): Locale {
 function writeLocale(l: Locale) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(STORAGE_KEY, l);
+  // Mirror to a cookie so server components can render the chosen
+  // language on the next request (avoids EN flash before hydration).
+  // Max-age 1 year, path /, SameSite=Lax.
+  document.cookie = `${STORAGE_KEY}=${l}; max-age=${60 * 60 * 24 * 365}; path=/; samesite=lax`;
   // Notify same-tab listeners (storage event only fires cross-tab).
   window.dispatchEvent(new CustomEvent('langchange', { detail: l }));
 }
