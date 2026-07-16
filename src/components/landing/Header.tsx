@@ -4,6 +4,7 @@ import { getIronSession } from 'iron-session';
 import { Sparkles } from 'lucide-react';
 import { AccountMenu } from '@/components/auth/AccountMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
 
@@ -79,6 +80,9 @@ export async function Header() {
         <div className="flex items-center gap-2">
           <div className="hidden md:block">
             <TokenUsageBadge />
+          </div>
+          <div className="hidden md:block">
+            <LanguageSwitcher />
           </div>
           <div className="hidden md:block">
             <ThemeToggle />

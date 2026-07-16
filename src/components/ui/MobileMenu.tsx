@@ -17,6 +17,7 @@ import {
   Search,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { cn } from '@/lib/utils';
 
 interface LinkDef {
@@ -300,8 +301,8 @@ export function MobileMenu({ user }: { user: MobileUser | null }) {
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-secondary/40 px-3 py-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Theme</span>
-                  <ThemeToggle />
+                  <span className="text-xs font-medium text-muted-foreground">Theme / Ngôn ngữ</span>
+                  <div className="flex items-center gap-2"><LanguageSwitcher variant="inline" /><ThemeToggle /></div>
                 </div>
               </div>
             ) : (
@@ -323,8 +324,8 @@ export function MobileMenu({ user }: { user: MobileUser | null }) {
                   </Link>
                 </div>
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-secondary/40 px-3 py-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Theme</span>
-                  <ThemeToggle />
+                  <span className="text-xs font-medium text-muted-foreground">Theme / Ngôn ngữ</span>
+                  <div className="flex items-center gap-2"><LanguageSwitcher variant="inline" /><ThemeToggle /></div>
                 </div>
               </div>
             )}

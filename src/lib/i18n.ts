@@ -96,16 +96,31 @@ export function translate(key: string, locale: Locale): string {
   return DICTS[locale]?.[key] ?? DICTS.vi[key] ?? key;
 }
 
-/** React hook for translations. Reads locale from localStorage. */
+/** React hook for translations. Reads locale from localStorage and
+ *  listens for the `langchange` CustomEvent so all components that
+ *  call useT() update together when the LanguageSwitcher fires. */
 export function useT() {
   const [locale, setLocaleState] = useState<Locale>('vi');
 
   useEffect(() => {
-    const stored = (typeof window !== 'undefined' ? localStorage.getItem('lang') : null) as
-      | Locale
-      | null;
-    if (stored === 'vi' || stored === 'en') setLocaleState(stored);
-    else setLocaleState('vi');
+    const read = () => {
+      const v = localStorage.getItem('lang');
+      setLocaleState(v === 'en' ? 'en' : 'vi');
+    };
+    read();
+    const onChange = (e: Event) => {
+      const next = (e as CustomEvent<Locale>).detail;
+      setLocaleState(next === 'en' ? 'en' : 'vi');
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'lang') read();
+    };
+    window.addEventListener('langchange', onChange as (e: Event) => void);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('langchange', onChange as (e: Event) => void);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   const t = useCallback(
@@ -115,7 +130,10 @@ export function useT() {
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    if (typeof window !== 'undefined') localStorage.setItem('lang', l);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('lang', l);
+      window.dispatchEvent(new CustomEvent('langchange', { detail: l }));
+    }
   }, []);
 
   return { t, locale, setLocale };
