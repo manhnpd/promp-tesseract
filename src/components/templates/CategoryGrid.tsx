@@ -6,25 +6,6 @@ import {
   Briefcase,
   Search,
   Headphones,
-  Mail,
-  Share2,
-  Megaphone as MegaphoneAlt,
-  FileText,
-  Video,
-  Newspaper,
-  GitPullRequest,
-  BookOpen,
-  Bug,
-  Phone,
-  MonitorPlay,
-  FileSignature,
-  Users,
-  PieChart,
-  Database,
-  Wrench,
-  BookText,
-  Receipt,
-  Activity,
   ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,10 +14,10 @@ import {
   SUB_CATEGORIES,
   TEMPLATE_CATEGORIES,
   type SubCategory,
-  type Template,
   type TemplateCategory,
 } from '@/data/templates';
 import { cn } from '@/lib/utils';
+import { SUB_ICONS } from './SUB_ICONS';
 
 /**
  * 18 sub-categories grouped by 6 main categories. Each sub-category
@@ -65,30 +46,6 @@ const PARENT_META: Array<{
   { id: 'research',   icon: Search,     title: 'Research',   blurb: 'User, market, data — insights để ship đúng.',    gradient: 'from-teal-400 to-cyan-500', textColor: 'text-teal-300' },
   { id: 'support',    icon: Headphones, title: 'Support',    blurb: 'Tickets, KB, ops — giữ customer happy.',        gradient: 'from-violet-400 to-purple-500', textColor: 'text-violet-300' },
 ];
-
-// Lucide icon lookup. The sub-category data only stores the icon
-// name; we resolve the actual component here so the data file
-// stays serializable.
-const SUB_ICONS = {
-  mail: Mail,
-  'share-2': Share2,
-  megaphone: MegaphoneAlt,
-  'file-text': FileText,
-  video: Video,
-  newspaper: Newspaper,
-  'git-pull-request': GitPullRequest,
-  'book-open': BookOpen,
-  bug: Bug,
-  phone: Phone,
-  'monitor-play': MonitorPlay,
-  'file-signature': FileSignature,
-  users: Users,
-  'pie-chart': PieChart,
-  database: Database,
-  wrench: Wrench,
-  'book-text': BookText,
-  activity: Activity,
-} as const;
 
 function getSubIcon(name: string | undefined): LucideIcon {
   if (name && name in SUB_ICONS) {

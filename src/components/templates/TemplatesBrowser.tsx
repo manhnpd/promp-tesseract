@@ -39,8 +39,8 @@ export function TemplatesBrowser({
     TEMPLATE_CATEGORIES.some((c) => c.id === v);
   const initialCat: TemplateCategory | 'all' =
     initialCategory && isValidCategory(initialCategory) ? initialCategory : 'all';
-  // cat is set from URL but no setter needed — it's filter-only.
-  const [cat] = useState<TemplateCategory | 'all'>(initialCat);
+  // Read-only URL-derived category state; category changes happen via navigation.
+  const cat: TemplateCategory | 'all' = initialCat;
   // Input value is what the user sees; the debounced value is what
   // actually drives the filter (so we don't re-filter on every keystroke).
   const [q, setQ] = useState('');
@@ -89,13 +89,6 @@ export function TemplatesBrowser({
   }, [cat, qDebounced, urlTag, sort, initialSubCategory]);
 
   // Recently used moved to /templates/recent — see standalone page.
-
-  // Counts per category (computed once)
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: TEMPLATES.length };
-    for (const t of TEMPLATES) c[t.category] = (c[t.category] ?? 0) + 1;
-    return c;
-  }, []);
 
   // Tag chips that appear in the current filtered set (max 8).
   // Clicking a tag toggles it as the `?tag=` filter.
