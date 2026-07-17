@@ -25,19 +25,17 @@ export interface CreateSessionInput {
 }
 
 // Auto-migration: if the sessions table doesn't exist yet (the S3A
-// migration was committed but never run), create it on the fly. This
-// is a safety net until the migration is properly automated.
+// migration was committed but never run), create it on the fly. Uses
+// the same queryRun path as src/lib/db.ts ensureSchema() so we know
+// the SQL works in this environment.
 async function ensureSessionsTable(): Promise<void> {
-  const db = getPgClient();
+  const { queryRun, queryOne } = await import('@/lib/db');
   try {
-    await db.execute({
-      sql: 'SELECT 1 FROM sessions LIMIT 1',
-    } as never);
+    await queryOne('SELECT 1 FROM sessions LIMIT 1');
   } catch {
-    // Table doesn't exist. Create it.
     try {
-      await db.execute({
-        sql: `CREATE TABLE IF NOT EXISTS sessions (
+      await queryRun(`
+        CREATE TABLE IF NOT EXISTS sessions (
           id TEXT PRIMARY KEY,
           user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -48,14 +46,14 @@ async function ensureSessionsTable(): Promise<void> {
           user_agent TEXT,
           device_label TEXT,
           rotation_gen INTEGER NOT NULL DEFAULT 1
-        )`,
-      } as never);
-      await db.execute({
-        sql: 'CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id) WHERE revoked_at IS NULL',
-      } as never);
-      await db.execute({
-        sql: 'CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at) WHERE revoked_at IS NULL',
-      } as never);
+        )
+      `);
+      await queryRun(
+        'CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id) WHERE revoked_at IS NULL',
+      );
+      await queryRun(
+        'CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at) WHERE revoked_at IS NULL',
+      );
       console.warn('[sessions] auto-created sessions table');
     } catch (e) {
       console.error('[sessions] failed to auto-create table', e);
