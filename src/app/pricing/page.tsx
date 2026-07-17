@@ -323,9 +323,7 @@ export default async function PricingPage() {
                       {row.label}
                     </td>
                     <CellValue value={row.free} />
-                    <td className="bg-primary/5 px-4 py-3 text-center">
-                      <CellValue value={row.pro} highlight />
-                    </td>
+                    <CellValue value={row.pro} highlight />
                     <CellValue value={row.team} />
                   </tr>
                 ))}
