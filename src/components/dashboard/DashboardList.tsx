@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Share2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Card } from '@/components/enhance/Select';
@@ -175,6 +176,49 @@ export function DashboardList({ prompts: initial }: Props) {
     }
   }
 
+  /**
+   * S2: Share a prompt as a public link. If the prompt isn't public yet,
+   * publish it first via the existing PATCH endpoint, then copy the
+   * `/gallery/<id>` URL to the clipboard and confirm with a toast.
+   *
+   * Reuses the row's own `patch('publish')` flow so the toggle button
+   * (Globe/EyeOff) and the Share button stay in sync via local state.
+   */
+  async function sharePrompt(p: Prompt) {
+    setBusyId(p.id);
+    try {
+      if (!p.isPublic) {
+        const r = await fetch(`/api/prompts/${p.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ promptId: p.id, action: 'publish' }),
+        });
+        if (!r.ok) {
+          const b = await r.json().catch(() => ({}));
+          toast.error('Lỗi', b.message ?? 'Không xác định');
+          return;
+        }
+        const body = await r.json();
+        setPrompts(
+          prompts.map((row) =>
+            row.id === p.id ? { ...row, isPublic: body.isPublic ?? true } : row,
+          ),
+        );
+      }
+      const url = `${window.location.origin}/gallery/${p.id}`;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        // Fallback: prompt the user to copy manually if Clipboard API
+        // is unavailable (e.g. insecure context).
+        window.prompt('Sao chép link chia sẻ:', url);
+      }
+      toast.success('Đã sao chép link chia sẻ');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function duplicate(id: number | string) {
     setBusyId(id);
     try {
@@ -324,6 +368,16 @@ export function DashboardList({ prompts: initial }: Props) {
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
+                  </button>
+                  <button
+                    disabled={busyId === p.id}
+                    onClick={() => sharePrompt(p)}
+                    className="rounded-md p-1.5 hover:bg-secondary disabled:opacity-50"
+                    title={p.isPublic ? 'Sao chép link chia sẻ' : 'Đăng công khai + sao chép link'}
+                    aria-label={p.isPublic ? 'Sao chép link chia sẻ' : 'Đăng công khai và sao chép link'}
+                    data-testid={`share-${p.id}`}
+                  >
+                    <Share2 className="h-4 w-4" />
                   </button>
                   {p.isPublic ? (
                     <button
