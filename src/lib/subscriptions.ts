@@ -23,6 +23,10 @@ export interface Subscription {
   current_period_end: number | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  /** Phase 5 dunning counter. Incremented on `invoice.payment_failed`,
+   *  reset on `invoice.payment_succeeded`. Persisted on the
+   *  subscriptions row alongside the rest of the Stripe state. */
+  payment_failed_count: number;
 }
 
 export interface UserAccount {
