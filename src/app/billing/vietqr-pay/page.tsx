@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { VietQrContent } from './VietQrContent';
 
 export const dynamic = 'force-dynamic';

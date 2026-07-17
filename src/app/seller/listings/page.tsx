@@ -6,9 +6,13 @@ import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
 
-export const metadata = {
-  title: 'Quản lý Listings · PrompTesseract',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Quản lý Listings · PrompTesseract · PrompTesseract` };
+}
+
 
 export const dynamic = 'force-dynamic';
 

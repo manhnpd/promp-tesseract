@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { findTemplate, TEMPLATES, type Template } from '@/data/templates';
 import { TemplateDetailModal } from '@/components/templates/TemplateDetailModal';
 import { dataGetUser } from '@/lib/data';

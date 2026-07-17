@@ -1,4 +1,5 @@
 import { redirect, notFound } from 'next/navigation';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne } from '@/lib/db';

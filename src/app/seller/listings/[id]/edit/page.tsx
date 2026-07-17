@@ -6,9 +6,13 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetConnectAccount, dataGetListing } from '@/lib/marketplace/queries';
 import { NewListingForm, type ListingInitialState } from '@/components/marketplace/NewListingForm';
 
-export const metadata = {
-  title: 'Chỉnh sửa listing · PrompTesseract Marketplace',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Chỉnh sửa listing · PrompTesseract Marketplace · PrompTesseract` };
+}
+
 
 export const dynamic = 'force-dynamic';
 

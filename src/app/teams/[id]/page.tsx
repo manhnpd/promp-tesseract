@@ -1,4 +1,5 @@
 import { redirect, notFound } from 'next/navigation';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon } from 'lucide-react';
 import { MemberActionsMenu } from '@/components/teams/MemberActionsMenu';

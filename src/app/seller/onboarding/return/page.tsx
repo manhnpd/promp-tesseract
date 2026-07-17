@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
 import { Header } from '@/components/landing/Header';

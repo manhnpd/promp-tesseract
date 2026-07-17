@@ -6,9 +6,13 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetConnectAccount } from '@/lib/marketplace/queries';
 import { StartOnboardingButton } from '@/components/marketplace/StartOnboardingButton';
 
-export const metadata = {
-  title: 'Seller Onboarding · PrompTesseract',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Seller Onboarding · PrompTesseract · PrompTesseract` };
+}
+
 
 export const dynamic = 'force-dynamic';
 

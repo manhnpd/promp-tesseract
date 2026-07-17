@@ -7,9 +7,13 @@ import { dataGetUser } from '@/lib/data';
 import { dataListSalesForSeller, dataSellerEarnings } from '@/lib/marketplace/queries';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
-export const metadata = {
-  title: 'Payouts · PrompTesseract',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Payouts · PrompTesseract · PrompTesseract` };
+}
+
 
 export const dynamic = 'force-dynamic';
 

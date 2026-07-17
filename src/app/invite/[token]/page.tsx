@@ -9,9 +9,13 @@ import { AcceptInviteForm } from '@/components/teams/AcceptInviteForm';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {
-  title: 'Lời mời team · PrompTesseract',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Lời mời team · PrompTesseract · PrompTesseract` };
+}
+
 
 interface Params {
   params: Promise<{ token: string }>;

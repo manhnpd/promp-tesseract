@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Store, ShieldCheck, ShoppingCart, ChevronRight } from 'lucide-react';
 import { Header } from '@/components/landing/Header';

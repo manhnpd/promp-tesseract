@@ -11,10 +11,13 @@ import { dataGetUser } from '@/lib/data';
 import { getUserPlan } from '@/lib/subscriptions';
 import { cn } from '@/lib/utils';
 
-export const metadata = {
-  title: 'Billing · PrompTesseract',
-  description: 'Quản lý subscription, thanh toán, lịch sử giao dịch.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Billing · PrompTesseract · PrompTesseract` };
+}
+
 
 export const dynamic = 'force-dynamic';
 
