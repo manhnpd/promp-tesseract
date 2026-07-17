@@ -410,6 +410,17 @@ export async function POST(req: NextRequest) {
               // webhook on SMTP. Payment failure emails escalate the user
               // toward updating their card via the Settings page.
               await trySendPaymentFailedEmail(userId);
+              // S5: payment_failed — surfaces in the funnel for dunning
+              // monitoring. failure_count = the post-increment value.
+              const sub = await getSubscription(userId);
+              void import('@/lib/observability').then(({ capture }) =>
+                capture('payment_failed', {
+                  gateway: 'stripe',
+                  plan: sub?.plan,
+                  failure_count: sub?.payment_failed_count ?? 1,
+                  user_id: userId,
+                }),
+              );
             } else {
               await resetPaymentFailed(userId);
               // M2: payment receipt — fired on every successful invoice
@@ -439,6 +450,18 @@ export async function POST(req: NextRequest) {
             await setUserPlan(userId, plan);
             await resetPaymentFailed(userId);
             await trySendPaymentReceiptEmail(userId, invoice);
+            // S5: payment_completed — funnel event for the conversion
+            // dashboard. Amount is in the smallest currency unit
+            // (cents/xu); the dashboard can normalize.
+            void import('@/lib/observability').then(({ capture }) =>
+              capture('payment_completed', {
+                gateway: 'stripe',
+                plan,
+                amount_minor: Number(invoice.amount_paid ?? 0),
+                currency: (invoice.currency ?? 'usd').toUpperCase(),
+                user_id: userId,
+              }),
+            );
           } else if (plan && customerId) {
             console.warn(
               '[stripe/webhook] invoice.payment_succeeded: no local user for customer',

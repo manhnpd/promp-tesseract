@@ -67,6 +67,16 @@ export async function POST(req: NextRequest) {
       getTokenUsage(Number(user.id)),
     ]);
     if (usage.exceeded) {
+      // S5: quota_exceeded — funnel signal for the conversion team.
+      void import('@/lib/observability').then(({ capture }) =>
+        capture('quota_exceeded', {
+          kind: 'token',
+          plan,
+          used: usage.used,
+          limit: usage.quota,
+          user_id: user.id,
+        }),
+      );
       return NextResponse.json(
         {
           error: 'token_quota_exceeded',
@@ -82,6 +92,16 @@ export async function POST(req: NextRequest) {
     // before the LLM call so the caller gets a clean 429.
     const daily = await tryConsumeDailyCall(Number(user.id), plan);
     if (!daily.ok) {
+      // S5: daily quota exceeded — high-intent upgrade signal.
+      void import('@/lib/observability').then(({ capture }) =>
+        capture('quota_exceeded', {
+          kind: 'daily',
+          plan,
+          used: daily.used,
+          limit: daily.limit,
+          user_id: user.id,
+        }),
+      );
       return NextResponse.json(
         {
           error: 'daily_limit_exceeded',
@@ -241,6 +261,22 @@ export async function POST(req: NextRequest) {
         ],
       ).catch((err) => console.error('[enhance_events] write failed:', err)),
     );
+
+    // S5 (analytics): enhance_completed — fired on the success path,
+    // after the LLM call returns, the response is built, and the
+    // ledger write is queued. Latency (ms) is captured for p50/p95
+    // SLO dashboards.
+    void import('@/lib/observability').then(({ capture }) =>
+      capture('enhance_completed', {
+        framework: body.framework ?? DEFAULT_FRAMEWORK,
+        model: result.model ?? 'gemini-flash',
+        tokens_in: result.inputTokens,
+        tokens_out: result.outputTokens,
+        ms: Date.now() - enhanceStart,
+        cached: false,
+        user_id: user.id,
+      }),
+    );
   }
 
   // 8. Consume tokens for authenticated users. Cache HIT path doesn't consume.
@@ -262,6 +298,24 @@ export async function POST(req: NextRequest) {
       ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
       ...(tokenOverage ? { 'X-Token-Overage': '1' } : {}),
     };
+  }
+
+  // S5 (analytics): enhance_completed for anonymous users. The
+  // authenticated path already emitted this from inside the
+  // if (user) block above; anon users need their own event for the
+  // funnel (visit → enhance → signup) to compute correctly.
+  if (!user) {
+    void import('@/lib/observability').then(({ capture }) =>
+      capture('enhance_completed', {
+        framework: body.framework ?? DEFAULT_FRAMEWORK,
+        model: result.model ?? 'gemini-flash',
+        tokens_in: result.inputTokens,
+        tokens_out: result.outputTokens,
+        ms: Date.now() - enhanceStart,
+        cached: false,
+        user_id: null,
+      }),
+    );
   }
 
   return NextResponse.json(response, {

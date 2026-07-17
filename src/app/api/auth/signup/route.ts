@@ -52,5 +52,12 @@ export async function POST(req: NextRequest) {
     console.error('[signup] Welcome email failed (non-blocking):', err);
   });
 
+  // S5 (analytics): signup event for the funnel. The client-side
+  // OnboardingTour also fires its own event, but this is the canonical
+  // server-side signup — used for cohort analysis.
+  void import('@/lib/observability').then(({ capture }) =>
+    capture('user_signed_up', { provider: 'email', user_id: user.id }),
+  );
+
   return NextResponse.json({ user });
 }
