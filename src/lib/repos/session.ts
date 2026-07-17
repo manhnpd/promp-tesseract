@@ -24,8 +24,49 @@ export interface CreateSessionInput {
   expiresAt?: Date;
 }
 
+// Auto-migration: if the sessions table doesn't exist yet (the S3A
+// migration was committed but never run), create it on the fly. This
+// is a safety net until the migration is properly automated.
+async function ensureSessionsTable(): Promise<void> {
+  const db = getPgClient();
+  try {
+    await db.execute({
+      sql: 'SELECT 1 FROM sessions LIMIT 1',
+    } as never);
+  } catch {
+    // Table doesn't exist. Create it.
+    try {
+      await db.execute({
+        sql: `CREATE TABLE IF NOT EXISTS sessions (
+          id TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+          expires_at TEXT NOT NULL,
+          revoked_at TEXT,
+          ip TEXT,
+          user_agent TEXT,
+          device_label TEXT,
+          rotation_gen INTEGER NOT NULL DEFAULT 1
+        )`,
+      } as never);
+      await db.execute({
+        sql: 'CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id) WHERE revoked_at IS NULL',
+      } as never);
+      await db.execute({
+        sql: 'CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at) WHERE revoked_at IS NULL',
+      } as never);
+      console.warn('[sessions] auto-created sessions table');
+    } catch (e) {
+      console.error('[sessions] failed to auto-create table', e);
+      throw e;
+    }
+  }
+}
+
 export async function createSession(input: CreateSessionInput): Promise<{ id: string }> {
   try {
+    await ensureSessionsTable();
     const id = randomUUID();
     const expiresAt = input.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const db = getPgClient();
