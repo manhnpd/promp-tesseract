@@ -8,13 +8,13 @@ import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { MobileMenu } from '@/components/ui/MobileMenu';
 import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+import { validateSession } from '@/lib/repos/session';
+import { findUserById } from '@/lib/auth-utils';
 
-// Inline iron-session usage here so this server component does NOT pull in
-// `@/lib/data` (which transitively imports `node:fs` via `db.ts`). Turbopack
-// was incorrectly bundling `@/lib/data` into the client chunk for `error.tsx`
-// and the layout, which caused the production build to fail. This file
-// only needs the signed-in user's id/email/name, which is fully in the
-// iron-session cookie.
+// Inline iron-session here so this server component does NOT pull in
+// `@/lib/data` (which transitively imports `node:fs` via `db.ts`). The
+// session now only carries `sessionId`; the DB row is the source of
+// truth. validateSession + findUserById are the only DB calls.
 
 const SESSION_PASSWORD =
   process.env.SESSION_PASSWORD ??
@@ -28,24 +28,26 @@ const sessionOptions = {
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: 60 * 60 * 24 * 7,
   },
 };
 
 interface MiniSession {
-  userId?: number;
-  email?: string;
-  name?: string;
+  sessionId?: string;
 }
 
 async function getCurrentUser() {
   const c = await cookies();
   const session = await getIronSession<MiniSession>(c, sessionOptions);
-  if (!session.userId || !session.email) return null;
+  if (!session.sessionId) return null;
+  const valid = await validateSession(session.sessionId);
+  if (!valid.ok) return null;
+  const u = await findUserById(valid.session.userId);
+  if (!u) return null;
   return {
-    id: String(session.userId),
-    email: session.email,
-    name: session.name ?? null,
+    id: String(u.id),
+    email: u.email,
+    name: u.name ?? null,
   };
 }
 
