@@ -44,7 +44,20 @@ export async function callOpenAI(
     ],
   });
 
-  const text = response.choices[0]?.message?.content ?? '';
+  const choice = response.choices[0];
+  const text = choice?.message?.content ?? '';
+
+  // Critical #6: when OpenAI hits max_tokens mid-generation, finish_reason
+  // becomes 'length' and the JSON is truncated. Without this check the
+  // route hands the half-built response to parseEnhanceResponse, which
+  // throws on invalid JSON and surfaces 502 parse_failed to the user —
+  // even though the other providers in FALLBACK_ORDER could have
+  // succeeded. Throw a message containing 'truncated_max_tokens' so
+  // provider.ts isRetryable() picks it up and tries the next model.
+  if (choice?.finish_reason === 'length') {
+    throw new Error('openai_response_truncated_max_tokens');
+  }
+
   return {
     text,
     inputTokens: response.usage?.prompt_tokens ?? 0,
