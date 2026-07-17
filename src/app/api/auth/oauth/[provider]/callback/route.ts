@@ -127,11 +127,17 @@ export async function GET(
     );
   }
 
-  // Redirect to next or dashboard
+  // Redirect to next or dashboard. M1 (onboarding): for newly-created
+  // users (not pre-existing), attach ?onboard=1 so the OnboardingTour
+  // fires on the first home-page visit. Returning OAuth users skip it.
   const nextParam = url.searchParams.get('next');
   const safeNext =
     nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
       ? nextParam
       : '/dashboard';
-  return NextResponse.redirect(`${appUrl}${safeNext}`);
+  const isFreshSignup = !url.searchParams.get('next') && safeNext === '/dashboard';
+  const finalDest = isFreshSignup && !userRow
+    ? `${safeNext}?onboard=1`
+    : safeNext;
+  return NextResponse.redirect(`${appUrl}${finalDest}`);
 }

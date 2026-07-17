@@ -8,6 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/enhance/Select';
 
 const STORAGE_KEY = 'pt_onboarded_v1';
+const INTENT_KEY = 'pt_intent_onboard_v1'; // set by signup/login, consumed on first home visit
 const TARGET = 3; // number of enhancements to "unlock" the Pro tip
 
 interface Step {
@@ -18,12 +19,12 @@ interface Step {
 
 const STEPS: Step[] = [
   {
-    title: '👋 Chào mừng bạn!',
-    body: 'PrompTesseract giúp bạn biến prompt sơ sài thành prompt production-ready chỉ trong 5 giây. Hãy làm quen 3 bước sau.',
+    title: '👋 Chào mừng bạn đến với PrompTesseract!',
+    body: 'Công cụ giúp bạn biến prompt sơ sài thành prompt production-ready cho Claude, ChatGPT, Gemini chỉ trong 5 giây. Hãy làm quen 3 bước sau (~30 giây).',
   },
   {
-    title: '⚡ Thử ngay với ví dụ có sẵn',
-    body: 'Bấm một trong các nút mẫu ở Hero, hoặc gõ prompt của bạn vào ô bên dưới. Nhấn Tối ưu prompt (hoặc ⌘+Enter) để chạy.',
+    title: '⚡ Bước 1: Thử ngay với ví dụ có sẵn',
+    body: 'Bấm một trong các nút mẫu ở phía dưới (có sẵn cho marketing, lập trình, viết bài...), hoặc gõ prompt của bạn vào ô nhập. Nhấn "Tối ưu prompt" (hoặc ⌘+Enter) để chạy. Bạn có 15 lượt miễn phí mỗi ngày ở gói Free.',
     cta: {
       label: 'Cuộn xuống workspace',
       onClick: () => {
@@ -32,17 +33,27 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: '💾 Lưu lại để dùng sau',
-    body: 'Sau khi có kết quả, bấm "Lưu" để thêm vào Dashboard cá nhân. Bạn có thể tái sử dụng, đăng công khai lên Gallery, hoặc share qua link.',
+    title: '💾 Bước 2: Lưu lại để dùng sau',
+    body: 'Sau khi có kết quả, bấm "Lưu" để thêm vào Dashboard cá nhân. Bạn có thể: tái sử dụng, đăng công khai lên Gallery, share qua link, hoặc bán trên Marketplace. Mỗi lượt lưu = 1 prompt mới trong thư viện cá nhân.',
+  },
+  {
+    title: '🚀 Bước 3: Nâng cấp Pro khi cần nhiều hơn',
+    body: 'Gói Pro: 300 lượt/ngày (gấp 20 lần Free) + 1 triệu token/tháng. Nâng cấp ngay khi bạn dùng quá 15 lượt/ngày, hoặc cần gửi prompt dài. Có thể huỷ bất kỳ lúc nào.',
   },
 ];
 
 /**
- * OnboardingTour — a 3-step modal shown to first-time users when ?onboard=1
- * is in the URL and `pt_onboarded_v1` is not yet set in localStorage.
+ * OnboardingTour — a 4-step modal shown to first-time users.
  *
- * Persistence: dismiss → set localStorage timestamp; never shows again on
- * the same device. Replay via Settings > "Xem lại hướng dẫn" (future).
+ * Triggers (any one):
+ *   1. ?onboard=1 in URL (shareable link, e.g. from a "Xem lại hướng dẫn" button)
+ *   2. localStorage['pt_intent_onboard_v1'] === '1' (set by signup/login flow)
+ *   3. (future) Welcome email link
+ *
+ * Suppression: if localStorage['pt_onboarded_v1'] is set, the tour never
+ * shows again on the same device. The "Skip" button sets it with a
+ * timestamp so the analytics pipeline can distinguish a true completion
+ * from a skip.
  */
 export function OnboardingTour() {
   const { t } = useT();
@@ -54,10 +65,15 @@ export function OnboardingTour() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (pathname !== '/') return;
+    if (localStorage.getItem(STORAGE_KEY)) return; // already seen
     const params = new URLSearchParams(window.location.search);
-    if (params.get('onboard') !== '1') return;
-    if (localStorage.getItem(STORAGE_KEY)) return;
+    const fromUrl = params.get('onboard') === '1';
+    const fromIntent = localStorage.getItem(INTENT_KEY) === '1';
+    if (!fromUrl && !fromIntent) return;
     setOpen(true);
+    // Consume the intent flag — even if the user dismisses, the URL param
+    // alone can re-trigger via a fresh visit with ?onboard=1.
+    if (fromIntent) localStorage.removeItem(INTENT_KEY);
   }, [pathname]);
 
   function dismiss(markComplete = true) {

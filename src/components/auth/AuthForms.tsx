@@ -163,7 +163,21 @@ export function AuthForm({ initialMode = 'login', providers }: Props) {
       } catch {
         /* localStorage unavailable */
       }
-      router.push(next);
+      // M1 (onboarding): on signup, plant the intent flag so the
+      // OnboardingTour auto-fires the first time the new user lands on
+      // /. Logins don't re-trigger (the storage key is set only on
+      // successful signup) — a returning user is taken straight to next.
+      if (!isLogin) {
+        try {
+          window.localStorage.setItem('pt_intent_onboard_v1', '1');
+        } catch {
+          /* localStorage unavailable */
+        }
+      }
+      // Include ?onboard=1 in the redirect so even users who block
+      // localStorage still see the tour on first visit.
+      const dest = isLogin ? next : `${next}${next.includes('?') ? '&' : '?'}onboard=1`;
+      router.push(dest);
       router.refresh();
     } catch (err) {
       setErrors({
