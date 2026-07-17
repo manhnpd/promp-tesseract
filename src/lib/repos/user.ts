@@ -6,7 +6,7 @@
  * real user lookups go through getUserBySession in @/lib/repos/auth
  * which reads auth.users.
  */
-import { asRepoError } from '@/lib/db/errors';
+import { asRepoError } from '@/lib/drizzle/errors';
 
 export async function getUserById(_id: string): Promise<null> {
   return null;

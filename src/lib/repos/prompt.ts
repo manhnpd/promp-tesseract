@@ -17,9 +17,9 @@
  */
 import { eq, and, desc, isNull, sql } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
-import { getPgClient } from '@/lib/db/client.pg';
-import { prompts } from '@/lib/db/schema.pg';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { prompts } from '@/lib/drizzle/schema.pg';
+import { RepoError, asRepoError } from '@/lib/drizzle/errors';
 
 type Prompt = InferSelectModel<typeof prompts>;
 type NewPrompt = InferInsertModel<typeof prompts>;

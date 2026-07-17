@@ -9,9 +9,9 @@
  */
 import { eq, and, isNull, gt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { getPgClient } from '@/lib/db/client.pg';
-import { sessions } from '@/lib/db/schema.pg';
-import { asRepoError } from '@/lib/db/errors';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { sessions } from '@/lib/drizzle/schema.pg';
+import { asRepoError } from '@/lib/drizzle/errors';
 
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000; // 5 min
 

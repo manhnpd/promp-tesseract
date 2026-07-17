@@ -8,8 +8,8 @@ import {
   revokeAllForUser,
   listActiveSessionsForUser,
 } from './session';
-import { getPgClient } from '@/lib/db/client.pg';
-import { sessions } from '@/lib/db/schema.pg';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { sessions } from '@/lib/drizzle/schema.pg';
 
 const TEST_USER_ID = 999_999_999;
 const OTHER_USER_ID = 888_888_888;

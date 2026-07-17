@@ -6,8 +6,6 @@
  * v2 (Supabase Auth): user identity lives in auth.users, not our
  * schema. This repo just reads from auth.users to validate the
  * session and return a User shape.
- */
- *
  * ⚠️ Postgres-only (Drizzle schema.pg + getPgClient). With the default
  * SQLite dialect these throw "POSTGRES_URL is required" at runtime.
  * No callers exist in src/ today — these are scaffolds for the planned
@@ -16,9 +14,9 @@
 
 import { eq } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
-import { getPgClient } from '@/lib/db/client.pg';
-import { authUsers } from '@/lib/db/schema.pg';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { authUsers } from '@/lib/drizzle/schema.pg';
+import { RepoError, asRepoError } from '@/lib/drizzle/errors';
 
 type User = InferSelectModel<typeof authUsers>;
 

@@ -4,7 +4,6 @@
  * Note: template *metadata* (title, body, category) is served from
  * src/data/templates.ts (in-memory), not the DB. This repo covers the
  * persisted analytics and user-specific state.
- */
  *
  * ⚠️ Postgres-only (Drizzle schema.pg + getPgClient). With the default
  * SQLite dialect these throw "POSTGRES_URL is required" at runtime.
@@ -14,9 +13,9 @@
 
 import { eq, and, desc, sql } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
-import { getPgClient } from '@/lib/db/client.pg';
-import { templateUses, templateFavorites } from '@/lib/db/schema.pg';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { templateUses, templateFavorites } from '@/lib/drizzle/schema.pg';
+import { RepoError, asRepoError } from '@/lib/drizzle/errors';
 
 type TemplateUse = InferSelectModel<typeof templateUses>;
 type TemplateFavorite = InferSelectModel<typeof templateFavorites>;
