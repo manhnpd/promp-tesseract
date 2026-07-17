@@ -1,7 +1,13 @@
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 
-export const metadata = { title: 'Điều khoản sử dụng' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$Điều khoản sử dụng · PrompTesseract` };
+}
+
 
 export default function TermsPage() {
   return (

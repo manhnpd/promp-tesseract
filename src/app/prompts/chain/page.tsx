@@ -2,10 +2,13 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { ChainClient } from '@/components/prompts/ChainClient';
 
-export const metadata = {
-  title: 'Prompt Chaining · Tách prompt phức tạp thành sub-tasks',
-  description: 'Tự động chia nhỏ prompt phức tạp thành chuỗi sub-tasks có thứ tự.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$Prompt Chaining · Tách prompt phức tạp thành sub-tasks · PrompTesseract` };
+}
+
 
 export default function ChainPage() {
   return (

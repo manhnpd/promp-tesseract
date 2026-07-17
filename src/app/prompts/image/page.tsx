@@ -2,10 +2,13 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { ImageClient } from '@/components/prompts/ImageClient';
 
-export const metadata = {
-  title: 'Image Prompt Mode · Tối ưu prompt Midjourney / DALL-E',
-  description: 'Tạo prompt chi tiết cho AI tạo ảnh. Midjourney, DALL-E, Stable Diffusion.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$Image Prompt Mode · Tối ưu prompt Midjourney / DALL-E · PrompTesseract` };
+}
+
 
 export default function ImagePage() {
   return (

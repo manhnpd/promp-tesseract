@@ -4,10 +4,13 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 
-export const metadata = {
-  title: 'API Docs · PrompTesseract Public API',
-  description: 'REST API documentation for PrompTesseract.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$API Docs · PrompTesseract Public API · PrompTesseract` };
+}
+
 
 export default function DocsPage() {
   return (

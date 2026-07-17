@@ -1,7 +1,13 @@
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 
-export const metadata = { title: 'Giới thiệu' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$Giới thiệu · PrompTesseract` };
+}
+
 
 export default function AboutPage() {
   return (

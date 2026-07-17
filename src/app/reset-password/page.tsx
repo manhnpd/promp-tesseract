@@ -3,7 +3,13 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { ResetPasswordForm } from '@/components/auth/ResetPasswordForm';
 
-export const metadata = { title: 'Đặt lại mật khẩu' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `$Đặt lại mật khẩu · PrompTesseract` };
+}
+
 
 export default function ResetPasswordPage() {
   return (

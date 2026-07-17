@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { BillingSuccessClient } from './BillingSuccessClient';
 
 export const dynamic = 'force-dynamic';
