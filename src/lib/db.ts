@@ -254,6 +254,27 @@ async function ensureSchema() {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id) WHERE revoked_at IS NULL`,
       `CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at) WHERE revoked_at IS NULL`,
+
+      // Phase 2: beta_signups (leads from /beta) + feedback (in-app
+      // feedback widget). Read by the admin dashboard for outreach.
+      `CREATE TABLE IF NOT EXISTS beta_signups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL,
+        name TEXT,
+        use_case TEXT,
+        source TEXT,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE IF NOT EXISTS feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        category TEXT NOT NULL DEFAULT 'general',
+        message TEXT NOT NULL,
+        page TEXT,
+        user_agent TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
     ],
     'write',
   );
