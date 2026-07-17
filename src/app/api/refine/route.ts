@@ -78,13 +78,38 @@ export async function POST(req: NextRequest) {
   const system = buildRefineSystemPrompt(parsed.data.language);
   const userMsg = buildRefineUserPrompt(parsed.data);
 
-  try {
-    const result = await callWithFallback({
-      system,
-      user: userMsg,
-      preferredModel: gate.model,
-    });
-    const refined = parseRefineResponse(result.text);
+  let result;
+    try {
+      result = await callWithFallback({
+        system,
+        user: userMsg,
+        preferredModel: gate.model,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      return NextResponse.json(
+        { error: 'ai_failed', message: msg },
+        { status: 502 },
+      );
+    }
+
+    let refined;
+    try {
+      refined = parseRefineResponse(result.text);
+    } catch (err) {
+      // Critical #7: same as /api/enhance — charge tokens on parse
+      // failure so the LLM spend is recovered. Without this, every
+      // unparseable response is a revenue leak.
+      if (user) {
+        const totalTokens = result.inputTokens + result.outputTokens;
+        await tryConsumeTokens(Number(user.id), totalTokens);
+      }
+      const msg = err instanceof Error ? err.message : 'Parse error';
+      return NextResponse.json(
+        { error: 'parse_failed', message: msg, raw: result.text.slice(0, 500) },
+        { status: 502 },
+      );
+    }
 
     // Consume tokens for authenticated users
     let tokenHeaders: Record<string, string> = {};
@@ -107,11 +132,4 @@ export async function POST(req: NextRequest) {
       },
       { headers: tokenHeaders },
     );
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json(
-      { error: 'ai_failed', message: msg },
-      { status: 502 },
-    );
-  }
 }

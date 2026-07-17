@@ -169,6 +169,15 @@ export async function POST(req: NextRequest) {
     parsed = parseEnhanceResponse(result.text);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Parse error';
+    // Critical #7: the model already billed us for the tokens even if we
+    // couldn't parse the response. Charge the user so the LLM spend is
+    // recovered instead of leaking as revenue loss. Without this, a
+    // user could intentionally send garbage that triggers parse failures
+    // and we eat the cost.
+    if (user) {
+      const totalTokens = result.inputTokens + result.outputTokens;
+      await tryConsumeTokens(Number(user.id), totalTokens);
+    }
     return NextResponse.json(
       { error: 'parse_failed', message: msg, raw: result.text.slice(0, 500) },
       { status: 502 },
