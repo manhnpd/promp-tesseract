@@ -61,11 +61,11 @@ export function PlanCard({ plan }: Props) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {plan === 'free' ? (
           <Link
             href="/pricing"
-            className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:w-auto"
           >
             <Crown className="mr-2 h-4 w-4" />
             Nâng cấp Pro
@@ -73,7 +73,7 @@ export function PlanCard({ plan }: Props) {
         ) : (
           <Link
             href="mailto:support@promp-tesseract.app"
-            className="inline-flex h-10 items-center rounded-lg border border-border bg-card px-4 text-sm hover:bg-secondary"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-border bg-card px-4 text-sm hover:bg-secondary sm:w-auto"
           >
             Liên hệ hỗ trợ
           </Link>

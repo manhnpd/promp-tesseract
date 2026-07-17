@@ -163,8 +163,8 @@ export function DashboardList({ prompts: initial }: Props) {
 
   return (
     <div className="mt-8 space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative w-full sm:min-w-[200px] sm:flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <input
             id="dashboard-search"
@@ -183,7 +183,7 @@ export function DashboardList({ prompts: initial }: Props) {
             setFilter(e.target.value as typeof filter);
             setPage(1);
           }}
-          className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm sm:w-auto"
         >
           <option value="all">Tất cả</option>
           <option value="public">Public</option>
@@ -192,7 +192,7 @@ export function DashboardList({ prompts: initial }: Props) {
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as Sort)}
-          className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm sm:w-auto"
         >
           <option value="newest">Mới nhất</option>
           <option value="oldest">Cũ nhất</option>
@@ -200,7 +200,7 @@ export function DashboardList({ prompts: initial }: Props) {
         </select>
         <Link
           href="/dashboard/trash"
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary sm:w-auto"
         >
           <Trash2 className="h-4 w-4" />
           <span className="hidden sm:inline">Thùng rác</span>
@@ -220,9 +220,9 @@ export function DashboardList({ prompts: initial }: Props) {
         ) : (
           pageItems.map((p) => (
             <Card key={p.id} className="p-3 transition hover:border-primary/40">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <RelativeTime from={p.createdAt} />
                     <span>·</span>
                     <span className="inline-flex items-center gap-1">
@@ -258,7 +258,7 @@ export function DashboardList({ prompts: initial }: Props) {
                     </div>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex w-full shrink-0 items-center justify-end gap-1 self-end sm:w-auto sm:self-start">
                   <button
                     onClick={() => duplicate(p.id)}
                     disabled={busyId === p.id}

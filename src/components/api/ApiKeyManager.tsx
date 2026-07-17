@@ -100,15 +100,15 @@ export function ApiKeyManager() {
     <div className="space-y-4">
       <div className="space-y-2">
         <label className="text-xs font-medium text-muted-foreground">Tạo key mới</label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Tên (vd: My App Production)"
             maxLength={80}
-            className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="min-w-0 w-full flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           />
-          <Button onClick={create} disabled={creating}>
+          <Button className="w-full sm:w-auto" onClick={create} disabled={creating}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Tạo
           </Button>
@@ -120,11 +120,11 @@ export function ApiKeyManager() {
           <div className="font-semibold text-amber-700 dark:text-amber-300">
             🔐 Key mới (chỉ hiển thị 1 lần — copy ngay):
           </div>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="flex-1 break-all rounded bg-background p-2 text-xs">
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="w-full break-all rounded bg-background p-2 text-xs sm:flex-1">
               {newKey}
             </code>
-            <Button size="sm" variant="outline" onClick={copyKey}>
+            <Button className="w-full sm:w-auto" size="sm" variant="outline" onClick={copyKey}>
               {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied' : 'Copy'}
             </Button>

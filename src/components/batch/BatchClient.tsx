@@ -236,7 +236,7 @@ export function BatchClient({
       </Card>
 
       {/* Upload + Editor */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Nhập prompt của bạn</h2>
           <div className="flex items-center gap-2">
@@ -262,7 +262,7 @@ export function BatchClient({
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
-          className={`flex cursor-pointer items-center justify-center gap-3 rounded-lg border-2 border-dashed p-6 transition ${
+          className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition sm:flex-row sm:gap-3 sm:p-6 sm:text-left ${
             dragging
               ? 'border-primary bg-primary/10'
               : 'border-border bg-secondary/40 hover:border-primary/40'
@@ -270,8 +270,8 @@ export function BatchClient({
           role="button"
           tabIndex={0}
         >
-          <FileUp className="h-5 w-5 text-muted-foreground" />
-          <div className="text-sm">
+          <FileUp className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 break-words text-sm">
             {uploadedFile ? (
               <span>
                 Đã tải: <strong>{uploadedFile}</strong> · Click hoặc kéo file khác vào đây
@@ -328,8 +328,8 @@ export function BatchClient({
         ) : null}
 
         {/* Options + run */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <label className="flex items-start gap-2 text-sm text-muted-foreground sm:items-center">
             <input
               type="checkbox"
               checked={publishAll}
@@ -339,14 +339,19 @@ export function BatchClient({
             />
             Đăng công khai ngay (sau khi xử lý xong)
           </label>
-          <div className="ml-auto flex gap-2">
+          <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
             {results ? (
-              <Button variant="outline" onClick={exportCsv} disabled={loading}>
+              <Button className="w-full sm:w-auto" variant="outline" onClick={exportCsv} disabled={loading}>
                 <Download className="h-4 w-4" />
                 Export CSV
               </Button>
             ) : null}
-            <Button onClick={run} disabled={loading || items.length === 0 || overLimit} size="lg">
+            <Button
+              className="w-full sm:w-auto"
+              onClick={run}
+              disabled={loading || items.length === 0 || overLimit}
+              size="lg"
+            >
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -385,7 +390,7 @@ export function BatchClient({
       {results ? (
         <Card>
           <div className="border-b border-border/60 px-4 py-3 sm:px-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-semibold">
                 Kết quả ({results.filter((r) => r.enhanced).length}/{results.length} thành công)
               </h3>
@@ -406,7 +411,7 @@ export function BatchClient({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span className="rounded bg-secondary px-1.5 py-0.5 font-mono">#{i + 1}</span>
                       {r.error ? (
                         <span className="inline-flex items-center gap-1 text-destructive">
@@ -428,7 +433,7 @@ export function BatchClient({
                         </span>
                       )}
                     </div>
-                    <div className="mt-1.5 line-clamp-2 text-xs font-medium">
+                    <div className="mt-1.5 line-clamp-2 break-words text-xs font-medium">
                       Gốc: {r.original}
                     </div>
                     {r.error ? (
@@ -436,7 +441,7 @@ export function BatchClient({
                         {r.error}
                       </div>
                     ) : (
-                      <div className="mt-2 whitespace-pre-wrap rounded-md border border-border bg-secondary/40 p-3 text-xs leading-relaxed">
+                      <div className="mt-2 whitespace-pre-wrap break-words rounded-md border border-border bg-secondary/40 p-3 text-xs leading-relaxed">
                         {r.enhanced}
                       </div>
                     )}
