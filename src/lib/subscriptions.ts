@@ -312,7 +312,12 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
 
   const used = row?.tokens_used ?? 0;
   const quota = row?.tokens_quota ?? tokenQuota('free');
-  const resetAt = row?.tokens_reset_at ?? new Date(Date.now() + 30 * 86400000).toISOString();
+  // High #23: use the same nextResetIso() helper that the write path uses,
+  // so the read fallback is anchored to the first of next month (UTC),
+  // not "now + 30 days". Without this, a row with NULL tokens_reset_at
+  // gets a synthetic future timestamp that never matches the column's
+  // default of first-of-next-month.
+  const resetAt = row?.tokens_reset_at ?? nextResetIso();
 
   // Auto-reset if window expired
   if (new Date(resetAt).getTime() <= Date.now()) {
@@ -321,7 +326,16 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
       'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
       [nextReset, quota, userId],
     );
-    return { used: 0, quota, remaining: quota, resetAt: nextReset, unlimited: false, exceeded: false };
+    // High #22: honor the quota-tier contract even on the auto-reset path.
+    const unlimited = quota >= 10_000_000;
+    return {
+      used: 0,
+      quota,
+      remaining: unlimited ? Number.MAX_SAFE_INTEGER : quota,
+      resetAt: nextReset,
+      unlimited,
+      exceeded: false,
+    };
   }
 
   const unlimited = quota >= 10_000_000;

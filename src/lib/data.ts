@@ -121,7 +121,11 @@ export async function dataGetUser(): Promise<UserMe> {
     const u = await getCurrentUser();
     if (!u) return null;
     return { id: String(u.id), email: u.email, name: u.name };
-  } catch {
+  } catch (err) {
+    // High #4: at least log in dev so silent logouts are visible.
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[dataGetUser] swallowed error:', err);
+    }
     return null;
   }
 }

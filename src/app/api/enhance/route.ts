@@ -40,6 +40,26 @@ export async function POST(req: NextRequest) {
   //    users get per-account token quota + daily call limit.
   const user = await dataGetUser();
 
+  // High #5: parse the body first so enforceModelGate can run before any
+  // quota-burning work. An anonymous user spamming `model: claude-haiku`
+  // used to burn their daily IP rate-limit slot on every 401/403, so the
+  // legitimate free quota got eaten before the model gate ever ran.
+  let body: EnhanceRequest | null = null;
+  try {
+    body = (await req.json()) as EnhanceRequest;
+  } catch {
+    return jsonError('Invalid JSON body.');
+  }
+  if (!body || typeof body.prompt !== 'string' || !body.prompt.trim()) {
+    return jsonError('Field "prompt" is required.');
+  }
+  if (body.prompt.length > MAX_INPUT_CHARS) {
+    return jsonError(`Prompt too long (max ${MAX_INPUT_CHARS} chars).`);
+  }
+
+  const gate = await enforceModelGate(body.model);
+  if (gate.response) return gate.response;
+
   if (user) {
     // Authenticated: per-user plan-based limits
     const [plan, usage] = await Promise.all([
@@ -94,24 +114,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Parse body
-  let body: EnhanceRequest;
-  try {
-    body = (await req.json()) as EnhanceRequest;
-  } catch {
-    return jsonError('Invalid JSON body.');
-  }
-
-  if (!body || typeof body.prompt !== 'string' || !body.prompt.trim()) {
-    return jsonError('Field "prompt" is required.');
-  }
-  if (body.prompt.length > MAX_INPUT_CHARS) {
-    return jsonError(`Prompt too long (max ${MAX_INPUT_CHARS} chars).`);
-  }
-
-  // 2.5 Plan-based model gate — free users can only use gemini-flash
-  const gate = await enforceModelGate(body.model);
-  if (gate.response) return gate.response;
+  // Plan-based model gate — free users can only use gemini-flash
   body.model = gate.model; // use the resolved model for the rest of the request
 
   // 3. Sensitive data warning (non-blocking)
@@ -220,14 +223,22 @@ export async function POST(req: NextRequest) {
 
   // 8. Consume tokens for authenticated users. Cache HIT path doesn't consume.
   let tokenHeaders: Record<string, string> = {};
+  let tokenOverage = false;
   if (user) {
     const totalTokens = result.inputTokens + result.outputTokens;
     const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+    // High #6: the pre-LLM snapshot at the top of the handler can race
+    // with another concurrent call — both pass the check at e.g. 49,500
+    // tokens, but the conditional UPDATE in tryConsumeTokens (now atomic)
+    // rejects the second. Without honoring consume.ok, the user got the
+    // result "for free" anyway. Flag it via X-Token-Overage.
+    if (!consume.ok) tokenOverage = true;
     tokenHeaders = {
       'X-Token-Used': String(consume.usage.used),
       'X-Token-Quota': String(consume.usage.quota),
       'X-Token-Remaining': String(consume.usage.remaining),
       ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
+      ...(tokenOverage ? { 'X-Token-Overage': '1' } : {}),
     };
   }
 

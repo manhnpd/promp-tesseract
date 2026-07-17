@@ -35,6 +35,13 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // High #21: skip CSP / rate-limit work for CORS preflight and HEAD probes.
+  // Without this, an OPTIONS request from a browser hits the rate-limit
+  // bucket and gets 429 instead of the expected 200-with-CORS-headers.
+  if (req.method === 'OPTIONS' || req.method === 'HEAD') {
+    return NextResponse.next();
+  }
+
   const isProtected =
     PROTECTED_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
     PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
@@ -42,9 +49,29 @@ export async function middleware(req: NextRequest) {
   if (isProtected) {
     // Explicit cookie list — substring match was fragile and would
     // silently break when a new auth provider changed cookie names.
-    const SESSION_COOKIES = ['pt_session', 'sb-access-token', 'sb-auth-token'];
+    // High #19: also accept the project-specific Supabase cookie
+    // sb-<ref>-auth-token (resolved from NEXT_PUBLIC_SUPABASE_URL) so
+    // different Supabase projects don't accidentally lock out users.
+    const supabaseRef = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').match(
+      /^https:\/\/([^.]+)\.supabase\.co/,
+    )?.[1];
+    const supabaseCookie = supabaseRef ? `sb-${supabaseRef}-auth-token` : null;
+    const SESSION_COOKIES = [
+      'pt_session',
+      'sb-access-token',
+      'sb-auth-token',
+      ...(supabaseCookie ? [supabaseCookie] : []),
+    ];
     const hasSession = SESSION_COOKIES.some((n) => req.cookies.has(n));
     if (!hasSession) {
+      // High #8: API routes must return JSON 401, not a 302 to /login —
+      // SPAs and SDK clients can't follow the redirect for an API call.
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'unauthorized', message: 'Login required.' },
+          { status: 401 },
+        );
+      }
       const url = req.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('next', pathname);
@@ -62,9 +89,11 @@ export async function middleware(req: NextRequest) {
   // Switch to { status: 403 } once all forms call getCsrfHeaders.
   const csrf = await verifyCsrf(req);
   if (!csrf.ok) {
-    console.warn(
-      `[csrf] ${csrf.reason} ${req.method} ${pathname} ip=${req.headers.get('x-forwarded-for') ?? '?'}`,
-    );
+    // High #20: truncate XFF to the first hop so log aggregation tools
+    // don't see the entire proxy chain. Full-chain XFF leaks the
+    // client's own proxy hops into Vercel log streams.
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '?';
+    console.warn(`[csrf] ${csrf.reason} ${req.method} ${pathname} ip=${ip}`);
     // Fall through (log-only). Re-enforce when migration is done:
     // return NextResponse.json(
     //   { error: 'csrf_invalid', reason: csrf.reason },

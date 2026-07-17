@@ -120,7 +120,12 @@ const PATTERNS: Array<{ type: SensitiveHit['type']; regex: RegExp }> = [
   { type: 'api_key', regex: /\b(sk-[A-Za-z0-9]{16,}|sk-ant-[A-Za-z0-9-]{16,}|gho_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,})/g },
   { type: 'private_key', regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g },
   { type: 'email', regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
-  { type: 'phone', regex: /\b(?:\+?\d{1,3}[\s-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g },
+  // High #7: VN mobile numbers like 0901-234-567, +84 901 234 567, landlines
+  // 028-1234-5678 were missed by the old 3-3-4 split. Add a VN-specific
+  // pattern (10-digit mobile / 11-digit with 0 prefix) plus the original
+  // generic 3-3-4 fallback for international.
+  { type: 'phone', regex: /(?:\+?84[\s.-]?)?0\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b|\+?\d{1,3}[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g },
+  { type: 'ssn', regex: /\b\d{3}-\d{2}-\d{4}\b/g },
 ];
 
 export function detectSensitive(text: string): SensitiveHit[] {

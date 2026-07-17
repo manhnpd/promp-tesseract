@@ -40,11 +40,14 @@ export async function POST(req: NextRequest) {
   const rawBody = await req.text();
   const apiKey = getSepayApiKey();
 
-  // Header varies between SePay deployments — try common ones
+  // Header varies between SePay deployments — try common ones.
+// High #16: SePay uses `Authorization: Apikey <sig>` not `Bearer` — the
+// previous regex only matched Bearer, so any deployment sending the
+// Apikey header failed signature verification and dropped every webhook.
   const signature =
     req.headers.get('x-sepay-signature') ??
     req.headers.get('sepay-signature') ??
-    req.headers.get('authorization')?.replace(/^Bearer\s+/, '') ??
+    req.headers.get('authorization')?.replace(/^(?:Apikey|Bearer)\s+/i, '') ??
     '';
 
   if (!signature || !verifySepayWebhookSignature(rawBody, signature, apiKey)) {
