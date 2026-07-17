@@ -103,8 +103,18 @@ export async function GET(
     });
   }
 
-  // Sign in via existing iron-session helper
-  await ensureLocalSession(userInfo.email, userInfo.name ?? undefined);
+  // Sign in via existing iron-session helper. This will fail if the
+  // `sessions` table doesn't exist yet (the S3A migration hasn't run
+  // on this deploy). Catch and redirect with a clear error rather
+  // than returning a 500 to the user.
+  try {
+    await ensureLocalSession(userInfo.email, userInfo.name ?? undefined);
+  } catch (err) {
+    console.error('[OAUTH] ensureLocalSession failed', err);
+    return NextResponse.redirect(
+      `${appUrl}/login?error=oauth_session_failed`,
+    );
+  }
 
   // Redirect to next or dashboard
   const nextParam = url.searchParams.get('next');

@@ -117,7 +117,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <Field label="Framework">
+      <Field label={t('enhance.framework')}>
         <Select
           value={framework}
           onChange={(e) => {
@@ -135,7 +135,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
         </Select>
       </Field>
 
-      <Field label="Model AI">
+      <Field label={t('enhance.model')}>
         <Select
           value={model}
           onChange={(e) => {
@@ -167,7 +167,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
         </Select>
       </Field>
 
-      <Field label={`Mức độ thay đổi (${granularityHint})`}>
+      <Field label={`${t('enhance.granularity')} (${granularityHint})`}>
         <Select
           value={granularity}
           onChange={(e) => {
@@ -185,7 +185,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
         </Select>
       </Field>
 
-      <Field label="Ngôn ngữ output">
+      <Field label={t('enhance.language')}>
         <Select
           value={language}
           onChange={(e) => {
@@ -203,7 +203,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
         </Select>
       </Field>
 
-      <Field label="Định dạng output">
+      <Field label={t('enhance.outputFormat')}>
         <Select
           value={outputFormat}
           onChange={(e) => {
@@ -221,7 +221,7 @@ export function EnhanceControls({ onChange, value, disabled }: Props) {
         </Select>
       </Field>
 
-      <Field label="Vai trò AI">
+      <Field label={t('enhance.role')}>
         <Select
           value={persona}
           onChange={(e) => {

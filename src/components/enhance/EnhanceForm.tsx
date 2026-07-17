@@ -249,7 +249,7 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
             </>
           ) : (
             <>
-              <Sparkles className="h-4 w-4" /> Tối ưu prompt
+              <Sparkles className="h-4 w-4" /> {t('enhance.cta.enhance')}
             </>
           )}
         </Button>
