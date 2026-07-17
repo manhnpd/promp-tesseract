@@ -363,18 +363,25 @@ export async function dataMarkSaleSucceeded(paymentIntentId: string): Promise<Ma
 /**
  * Mark a VNPay sale as succeeded (called from IPN via vnp_TxnRef).
  * Idempotent — re-running on an already-succeeded sale is a no-op.
+ *
+ * Critical #11: uses a conditional UPDATE on status='pending' to make
+ * the success+increment atomic. The previous read-then-write allowed
+ * two concurrent IPN retries to both pass the 'succeeded?' check and
+ * both increment purchase_count, double-counting the sale.
  */
 export async function dataMarkVnpaySaleSucceeded(txnRef: string): Promise<MarketplaceSale | null> {
+  const r = await queryRun(
+    `UPDATE marketplace_sales
+        SET status = 'succeeded', license_granted_at = datetime('now')
+      WHERE vnpay_txn_ref = ? AND status = 'pending'`,
+    [txnRef],
+  );
   const existing = await queryOne<MarketplaceSale>(
     `SELECT * FROM marketplace_sales WHERE vnpay_txn_ref = ?`,
     [txnRef],
   );
   if (!existing) return null;
-  if (existing.status === 'succeeded') return existing; // idempotent
-  await queryRun(
-    `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE vnpay_txn_ref = ?`,
-    [txnRef],
-  );
+  if (r.changes === 0) return existing; // already succeeded or wrong state
   await queryRun(
     `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
     [existing.listing_id],
@@ -409,28 +416,30 @@ export async function dataGetSaleByVnpayTxnRef(txnRef: string): Promise<Marketpl
 /**
  * Mark a MoMo sale as succeeded (called from IPN via orderId).
  * Idempotent — re-running on already-succeeded sale is a no-op.
+ *
+ * Critical #11: conditional UPDATE on status='pending' (same pattern as
+ * dataMarkVnpaySaleSucceeded) — eliminates the read-then-write race that
+ * could double-increment purchase_count under concurrent IPN retries.
  */
 export async function dataMarkMomoSaleSucceeded(
   orderId: string,
   transId?: string,
 ): Promise<MarketplaceSale | null> {
+  const sql = transId
+    ? `UPDATE marketplace_sales
+         SET status = 'succeeded', license_granted_at = datetime('now'), momo_trans_id = ?
+       WHERE momo_order_id = ? AND status = 'pending'`
+    : `UPDATE marketplace_sales
+         SET status = 'succeeded', license_granted_at = datetime('now')
+       WHERE momo_order_id = ? AND status = 'pending'`;
+  const args = transId ? [transId, orderId] : [orderId];
+  const r = await queryRun(sql, args);
   const existing = await queryOne<MarketplaceSale>(
     `SELECT * FROM marketplace_sales WHERE momo_order_id = ?`,
     [orderId],
   );
   if (!existing) return null;
-  if (existing.status === 'succeeded') return existing;
-  if (transId) {
-    await queryRun(
-      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now'), momo_trans_id = ? WHERE momo_order_id = ?`,
-      [transId, orderId],
-    );
-  } else {
-    await queryRun(
-      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE momo_order_id = ?`,
-      [orderId],
-    );
-  }
+  if (r.changes === 0) return existing;
   await queryRun(
     `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
     [existing.listing_id],
@@ -462,28 +471,30 @@ export async function dataGetSaleByMomoOrderId(orderId: string): Promise<Marketp
 /**
  * Mark a SePay sale as succeeded (called from webhook via orderId).
  * Idempotent.
+ *
+ * Critical #11: conditional UPDATE on status='pending' (same pattern as
+ * dataMarkVnpaySaleSucceeded) — eliminates the read-then-write race that
+ * could double-increment purchase_count under concurrent webhook retries.
  */
 export async function dataMarkSepaySaleSucceeded(
   orderId: string,
   reference?: string,
 ): Promise<MarketplaceSale | null> {
+  const sql = reference
+    ? `UPDATE marketplace_sales
+         SET status = 'succeeded', license_granted_at = datetime('now'), sepay_reference = ?
+       WHERE sepay_order_id = ? AND status = 'pending'`
+    : `UPDATE marketplace_sales
+         SET status = 'succeeded', license_granted_at = datetime('now')
+       WHERE sepay_order_id = ? AND status = 'pending'`;
+  const args = reference ? [reference, orderId] : [orderId];
+  const r = await queryRun(sql, args);
   const existing = await queryOne<MarketplaceSale>(
     `SELECT * FROM marketplace_sales WHERE sepay_order_id = ?`,
     [orderId],
   );
   if (!existing) return null;
-  if (existing.status === 'succeeded') return existing;
-  if (reference) {
-    await queryRun(
-      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now'), sepay_reference = ? WHERE sepay_order_id = ?`,
-      [reference, orderId],
-    );
-  } else {
-    await queryRun(
-      `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE sepay_order_id = ?`,
-      [orderId],
-    );
-  }
+  if (r.changes === 0) return existing;
   await queryRun(
     `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
     [existing.listing_id],
