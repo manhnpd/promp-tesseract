@@ -108,7 +108,11 @@ export async function GET(
   // on this deploy). Catch and redirect with a clear error rather
   // than returning a 500 to the user.
   try {
-    await ensureLocalSession(userInfo.email, userInfo.name ?? undefined);
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    await ensureLocalSession(userInfo.email, userInfo.name ?? undefined, {
+      ip,
+      userAgent: req.headers.get('user-agent'),
+    });
   } catch (err) {
     console.error('[OAUTH] ensureLocalSession failed', err);
     return NextResponse.redirect(

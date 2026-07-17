@@ -56,25 +56,31 @@ export const findUserByEmail = _findByEmail;
 export const findUserById = _findById;
 
 /**
- * Read client IP and User-Agent from request headers (best-effort).
- * Used at session creation to populate the device label.
+ * Optional client metadata captured at sign-in time. Callers should
+ * pull this from the request headers (`req.headers.get('x-forwarded-for')`
+ * and `req.headers.get('user-agent')`) — NOT from the cookie jar, which
+ * is what `cookies()` returns and only contains cookies.
  */
-function readClientMeta() {
-  const c = cookies();
-  // Note: cookies() is async in App Router context.
-  // We can't await here synchronously; the caller (ensureLocalSession)
-  // is async so we re-read inside.
-  return { _note: 'see ensureLocalSession for the async version' };
+export interface SessionClientMeta {
+  ip?: string | null;
+  userAgent?: string | null;
 }
 
-export async function ensureLocalSession(email: string, name?: string): Promise<void> {
+/**
+ * Create a server-side session row for `email` and stash its id in the
+ * iron-session cookie. Callers must pass request headers through `meta`
+ * so the `sessions` row carries real IP/UA/device-label data.
+ */
+export async function ensureLocalSession(
+  email: string,
+  name?: string,
+  meta?: SessionClientMeta,
+): Promise<void> {
   const session = await getSession();
   const user = await _findByEmail(email);
   if (!user) return;
-  // Read client meta for the new session.
-  const c = await cookies();
-  const ip = c.get('x-forwarded-for')?.value?.split(',')[0]?.trim() ?? null;
-  const userAgent = c.get('user-agent')?.value ?? null;
+  const userAgent = meta?.userAgent ?? null;
+  const ip = meta?.ip ?? null;
   // Best-effort device label.
   let deviceLabel: string | null = null;
   if (userAgent) {
@@ -92,9 +98,9 @@ export async function ensureLocalSession(email: string, name?: string): Promise<
   });
   session.sessionId = sessionId;
   await session.save();
-  // Suppress unused-name warning.
+  // `name` is accepted for API symmetry with dataSignUp; it's persisted on
+  // the user row by the signup handler, not here.
   void name;
-  void readClientMeta;
 }
 
 export async function clearLocalSession(): Promise<void> {
