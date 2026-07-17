@@ -17,7 +17,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureBillingSchema } from '@/lib/subscriptions';
-import { sendEmail, isResendConfigured } from '@/lib/email';
+import { sendEmail, isResendConfigured, quotaWarningEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,51 +37,6 @@ function daysUntil(resetAtIso: string): number {
   const ms = new Date(resetAtIso).getTime() - Date.now();
   if (Number.isNaN(ms)) return 0;
   return Math.max(0, Math.ceil(ms / 86_400_000));
-}
-
-function fmt(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
-function renderEmail(args: {
-  name: string | null;
-  used: number;
-  quota: number;
-  daysUntilReset: number;
-  resetAt: string;
-  appUrl: string;
-}): { subject: string; html: string; text: string } {
-  const { name, used, quota, daysUntilReset } = args;
-  const pct = Math.round((used / quota) * 100);
-  const remaining = Math.max(0, quota - used);
-  const greeting = name ? `Xin chào ${name},` : 'Xin chào bạn,';
-  const upgradeUrl = `${args.appUrl}/pricing`;
-  const dashboardUrl = `${args.appUrl}/settings`;
-
-  const subject = 'Bạn đã dùng 85% token AI tháng này';
-
-  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
-    <h1 style="color:#7c3aed;">Cảnh báo sử dụng token AI</h1>
-    <p>${greeting}</p>
-    <p>Bạn đã dùng <strong>${fmt(used)} / ${fmt(quota)}</strong> token (khoảng <strong>${pct}%</strong>) của gói tháng này, và còn <strong>${fmt(remaining)}</strong> token cho đến khi hết hạn.</p>
-    <p>Quota của bạn sẽ được reset sau <strong>${daysUntilReset} ngày</strong>.</p>
-    <p>Nếu bạn thấy mình sắp hết quota, hãy cân nhắc nâng cấp gói để có nhiều token hơn và trải nghiệm mượt hơn.</p>
-    <p style="margin:28px 0 12px 0;">
-      <a href="${upgradeUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;margin-right:8px;">Nâng cấp gói</a>
-      <a href="${dashboardUrl}" style="display:inline-block;padding:12px 24px;background:#f3f4f6;color:#111;border-radius:8px;text-decoration:none;">Mở Dashboard</a>
-    </p>
-    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-    <p style="color:#666;font-size:12px;">Email tự động từ PrompTesseract. Bạn nhận được thông báo này vì đang sử dụng tài khoản trên hệ thống của chúng tôi.</p>
-  </div>`;
-
-  const text =
-    `${greeting}\n\n` +
-    `Bạn đã dùng ${fmt(used)} / ${fmt(quota)} token (khoảng ${pct}%) trong tháng này, còn ${fmt(remaining)} token cho đến khi reset.\n\n` +
-    `Quota của bạn sẽ reset sau ${daysUntilReset} ngày.\n\n` +
-    `Nếu sắp hết quota, hãy nâng cấp: ${upgradeUrl}\n` +
-    `Dashboard: ${dashboardUrl}\n\n— PrompTesseract`;
-
-  return { subject, html, text };
 }
 
 export async function POST(req: NextRequest) {
@@ -119,12 +74,11 @@ export async function POST(req: NextRequest) {
 
   // 3. Email each user.
   for (const u of users) {
-    const { subject, html, text } = renderEmail({
+    const tpl = quotaWarningEmail({
       name: u.name,
       used: u.tokens_used,
       quota: u.tokens_quota,
       daysUntilReset: daysUntil(u.tokens_reset_at),
-      resetAt: u.tokens_reset_at,
       appUrl,
     });
 
@@ -136,7 +90,7 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    const result = await sendEmail({ to: u.email, subject, html, text });
+    const result = await sendEmail({ to: u.email, ...tpl });
     if (result.sent) sent += 1;
   }
 

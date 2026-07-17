@@ -4,9 +4,15 @@ import {
   setUserPlan,
   incrementPaymentFailed,
   resetPaymentFailed,
+  getSubscription,
   type Plan,
 } from '@/lib/subscriptions';
 import { db, queryOne } from '@/lib/db';
+import {
+  sendEmail,
+  paymentReceiptEmail,
+  paymentFailedEmail,
+} from '@/lib/email';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,6 +60,14 @@ interface StripeInvoice {
   subscription?: string | { id?: string } | null;
   customer?: string | { id?: string } | null;
   lines?: { data?: Array<{ price?: StripePrice }> };
+  // The fields below are read for payment-receipt emails (M2).
+  // hosted_invoice_url: only on finalized invoices with a hosted page.
+  // amount_paid / currency: gross amount in smallest unit, e.g. 1999 USD.
+  amount_paid?: number | null;
+  amount_due?: number | null;
+  currency?: string | null;
+  hosted_invoice_url?: string | null;
+  number?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,6 +129,88 @@ async function ensureSubsTable(): Promise<void> {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `);
+}
+
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ?? 'http://localhost:3000';
+
+/**
+ * M2: send the payment receipt email after a successful Stripe invoice.
+ * Resolves the user + plan + amount, then fires a single transactional
+ * email. Failures are logged but do not propagate — Stripe has already
+ * charged the customer, and a missing receipt email shouldn't trigger
+ * a webhook retry storm.
+ */
+async function trySendPaymentReceiptEmail(
+  userId: number,
+  invoice: StripeInvoice,
+): Promise<void> {
+  try {
+    const user = await queryOne<{ email: string; name: string | null }>(
+      'SELECT email, name FROM users WHERE id = ?',
+      [userId],
+    );
+    if (!user?.email) return;
+
+    const sub = await getSubscription(userId);
+    const plan = sub?.plan;
+    if (plan !== 'pro' && plan !== 'team') return;
+
+    // Stripe sends amounts as the smallest currency unit (cents for USD,
+    // xu for VND). The invoice.lines[].price → unit_amount is the same
+    // shape, but the invoice.amount_paid is the total after tax/discount.
+    const amountMinor = Number(invoice.amount_paid ?? 0);
+    const currency = (invoice.currency ?? 'usd').toUpperCase();
+
+    const invoiceUrl =
+      typeof invoice.hosted_invoice_url === 'string' && invoice.hosted_invoice_url
+        ? invoice.hosted_invoice_url
+        : null;
+
+    const tpl = paymentReceiptEmail({
+      name: user.name,
+      plan,
+      amountMinor,
+      currency,
+      invoiceUrl,
+      appUrl: APP_URL,
+    });
+    await sendEmail({ to: user.email, ...tpl });
+  } catch (err) {
+    // Receipt email is best-effort — never reject the webhook for this.
+    console.error('[stripe/webhook] payment receipt email failed:', err);
+  }
+}
+
+/**
+ * M2: send the dunning email after `incrementPaymentFailed` has updated
+ * the user's failure counter. Re-reads the subscription to get the
+ * fresh failure_count that the incremented counter reflects.
+ */
+async function trySendPaymentFailedEmail(userId: number): Promise<void> {
+  try {
+    const user = await queryOne<{ email: string; name: string | null }>(
+      'SELECT email, name FROM users WHERE id = ?',
+      [userId],
+    );
+    if (!user?.email) return;
+
+    const sub = await getSubscription(userId);
+    const plan = sub?.plan;
+    if (plan !== 'pro' && plan !== 'team') return;
+
+    const failureCount = sub?.payment_failed_count ?? 1;
+
+    const tpl = paymentFailedEmail({
+      name: user.name,
+      plan,
+      failureCount,
+      appUrl: APP_URL,
+    });
+    await sendEmail({ to: user.email, ...tpl });
+  } catch (err) {
+    console.error('[stripe/webhook] payment-failed email failed:', err);
+  }
 }
 
 /**
@@ -308,8 +404,18 @@ export async function POST(req: NextRequest) {
           if (Number.isFinite(userId) && userId > 0) {
             if (event.type === 'invoice.payment_failed') {
               await incrementPaymentFailed(userId);
+              // M2: dunning notice email — send AFTER the counter increment
+              // so the failure-count rendered in the copy reflects the
+              // freshly-updated streak. fire-and-forget; never block the
+              // webhook on SMTP. Payment failure emails escalate the user
+              // toward updating their card via the Settings page.
+              await trySendPaymentFailedEmail(userId);
             } else {
               await resetPaymentFailed(userId);
+              // M2: payment receipt — fired on every successful invoice
+              // (renewal + first payment). The locale here is fixed to
+              // 'vi' because the production UI is vi-primary.
+              await trySendPaymentReceiptEmail(userId, invoice);
             }
           }
         } else if (event.type === 'invoice.payment_succeeded') {
@@ -332,6 +438,7 @@ export async function POST(req: NextRequest) {
           if (plan && userId && Number.isFinite(userId) && userId > 0) {
             await setUserPlan(userId, plan);
             await resetPaymentFailed(userId);
+            await trySendPaymentReceiptEmail(userId, invoice);
           } else if (plan && customerId) {
             console.warn(
               '[stripe/webhook] invoice.payment_succeeded: no local user for customer',

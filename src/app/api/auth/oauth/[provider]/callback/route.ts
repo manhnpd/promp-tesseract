@@ -5,6 +5,7 @@ import { db, queryOne, queryRun } from '@/lib/db';
 import { exchangeCodeForUser, stateCookieName, type OAuthProvider } from '@/lib/oauth';
 import { ensureLocalSession } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { sendEmail, welcomeEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
 
@@ -100,6 +101,15 @@ export async function GET(
       targetType: 'user',
       targetId: newId,
       metadata: { provider: typedProvider, providerId: userInfo.providerId, email: userInfo.email },
+    });
+    // M2: send welcome email for OAuth signups, mirroring the email/password
+    // path in /api/auth/signup. Fire-and-forget — never block the OAuth
+    // redirect on SMTP. A failure is logged but does not interrupt login.
+    void sendEmail({
+      to: userInfo.email,
+      ...welcomeEmail(userInfo.name ?? '', 'vi'),
+    }).catch((err) => {
+      console.error('[oauth/callback] Welcome email failed (non-blocking):', err);
     });
   } else {
     logAudit({

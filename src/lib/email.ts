@@ -1,5 +1,34 @@
 /**
  * Email service. Uses Resend in production; in dev, logs to console.
+ *
+ * ─── Deliverability checklist ───
+ *
+ * Resend handles SMTP/queueing/spam-folder delivery automatically, but
+ * deliverability (avoiding the spam folder, accepting replies) requires
+ * DNS records at the FROM domain. Configure these in the DNS provider
+ * that owns the `EMAIL_FROM` domain before expecting production-grade
+ * inbox placement. See `.env.example` for the recommended records.
+ *
+ * ─── Bounce / complaint handling ───
+ *
+ * Resend surfaces bounces and complaints via webhooks configured in the
+ * Resend dashboard (Settings → Webhooks). There is NO automated bounce
+ * suppression in this codebase yet — when an email hard-bounces three
+ * times, we should (1) mark the user as `email_bounced` and skip
+ * transactional mail until they re-verify. The `users` table does not
+ * currently track this state; add a `bounced_at` column before wiring
+ * the Resend `email.bounced` webhook to `src/app/api/webhooks/resend`.
+ *
+ * Replies (reply-to spam / OOO replies) currently fall on the floor —
+ * Resend forwards them to `REPLY_TO` if set. Set `REPLY_TO` in
+ * production to a monitored inbox.
+ *
+ * ─── Provider migration ───
+ *
+ * If we ever move off Resend, swap the `import('resend')` block in
+ * `sendEmail()` for the new SDK and keep the {sent, via, id} return
+ * shape — every caller (signup, cron, password reset, stripe webhook)
+ * branches on it.
  */
 
 interface EmailArgs {
@@ -302,4 +331,164 @@ export function teamInviteEmail(args: {
     ].join('\n'),
     html,
   };
+}
+
+/**
+ * Quota warning email — fired by /api/cron/quota-warning when a user
+ * crosses 85% of their monthly token quota. Vietnamese-only (this is
+ * the user-facing copy on the production site).
+ */
+export function quotaWarningEmail(args: {
+  name: string | null;
+  used: number;
+  quota: number;
+  daysUntilReset: number;
+  appUrl: string;
+}): EmailTemplate {
+  const fmt = (n: number) => n.toLocaleString('en-US');
+  const pct = Math.round((args.used / args.quota) * 100);
+  const remaining = Math.max(0, args.quota - args.used);
+  const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
+  const upgradeUrl = `${args.appUrl}/pricing`;
+  const dashboardUrl = `${args.appUrl}/settings`;
+
+  const subject = 'Bạn đã dùng 85% token AI tháng này';
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#7c3aed;">Cảnh báo sử dụng token AI</h1>
+    <p>${greeting}</p>
+    <p>Bạn đã dùng <strong>${fmt(args.used)} / ${fmt(args.quota)}</strong> token (khoảng <strong>${pct}%</strong>) của gói tháng này, và còn <strong>${fmt(remaining)}</strong> token cho đến khi hết hạn.</p>
+    <p>Quota của bạn sẽ được reset sau <strong>${args.daysUntilReset} ngày</strong>.</p>
+    <p>Nếu bạn thấy mình sắp hết quota, hãy cân nhắc nâng cấp gói để có nhiều token hơn và trải nghiệm mượt hơn.</p>
+    <p style="margin:28px 0 12px 0;">
+      <a href="${upgradeUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;margin-right:8px;">Nâng cấp gói</a>
+      <a href="${dashboardUrl}" style="display:inline-block;padding:12px 24px;background:#f3f4f6;color:#111;border-radius:8px;text-decoration:none;">Mở Dashboard</a>
+    </p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;">Email tự động từ PrompTesseract. Bạn nhận được thông báo này vì đang sử dụng tài khoản trên hệ thống của chúng tôi.</p>
+  </div>`;
+
+  const text =
+    `${greeting}\n\n` +
+    `Bạn đã dùng ${fmt(args.used)} / ${fmt(args.quota)} token (khoảng ${pct}%) trong tháng này, còn ${fmt(remaining)} token cho đến khi reset.\n\n` +
+    `Quota của bạn sẽ reset sau ${args.daysUntilReset} ngày.\n\n` +
+    `Nếu sắp hết quota, hãy nâng cấp: ${upgradeUrl}\n` +
+    `Dashboard: ${dashboardUrl}\n\n— PrompTesseract`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Payment receipt — fired from Stripe webhook on `invoice.payment_succeeded`.
+ * Plan: pro | team. Amount in minor units (e.g. cents).
+ */
+export function paymentReceiptEmail(args: {
+  name: string | null;
+  plan: 'pro' | 'team';
+  amountMinor: number; // e.g. 1999 for $19.99
+  currency: string; // e.g. 'USD' | 'VND'
+  invoiceUrl?: string | null;
+  appUrl: string;
+}): EmailTemplate {
+  const fmtAmount = (() => {
+    if (args.currency === 'VND') {
+      return `${args.amountMinor.toLocaleString('vi-VN')} ₫`;
+    }
+    const dollars = (args.amountMinor / 100).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `${dollars} ${args.currency}`;
+  })();
+  const planLabel = args.plan === 'team' ? 'Team' : 'Pro';
+  const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
+  const dashboardUrl = `${args.appUrl}/dashboard`;
+
+  const subject = `[PrompTesseract] Biên nhận thanh toán gói ${planLabel} — ${fmtAmount}`;
+
+  const invoiceLine = args.invoiceUrl
+    ? `<p>Bạn có thể tải hoá đơn chi tiết tại <a href="${args.invoiceUrl}" style="color:#7c3aed;">Stripe Invoice</a>.</p>`
+    : '';
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#7c3aed;">Thanh toán thành công 🎉</h1>
+    <p>${greeting}</p>
+    <p>Cảm ơn bạn đã nâng cấp lên gói <strong>${planLabel}</strong>. Số tiền <strong>${fmtAmount}</strong> đã được ghi nhận.</p>
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">Gói</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;">PrompTesseract ${planLabel}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;">Số tiền</td>
+        <td style="padding:8px 0;text-align:right;font-weight:bold;">${fmtAmount}</td>
+      </tr>
+    </table>
+    ${invoiceLine}
+    <p>Quota token của bạn đã được cập nhật. Có thể mở Dashboard ngay bây giờ để tiếp tục:</p>
+    <p><a href="${dashboardUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Mở Dashboard</a></p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;">Biên nhận này được gửi tự động từ PrompTesseract. Nếu bạn không nhận ra giao dịch này, vui lòng liên hệ support@promp-tesseract.app.</p>
+  </div>`;
+
+  const text = [
+    greeting,
+    '',
+    `Thanh toán gói ${planLabel} thành công — ${fmtAmount}.`,
+    args.invoiceUrl ? `Hoá đơn: ${args.invoiceUrl}` : '',
+    '',
+    `Mở Dashboard: ${dashboardUrl}`,
+    '',
+    '— PrompTesseract',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { subject, html, text };
+}
+
+/**
+ * Payment failed email — fired from Stripe webhook on `invoice.payment_failed`.
+ * This is the dunning notice for subscriptions that hit a decline; the
+ * `payment_failed_count` column tracks how many consecutive failures
+ * the user has accumulated so the UI can escalate (banner → modal).
+ */
+export function paymentFailedEmail(args: {
+  name: string | null;
+  plan: 'pro' | 'team';
+  failureCount: number;
+  appUrl: string;
+}): EmailTemplate {
+  const planLabel = args.plan === 'team' ? 'Team' : 'Pro';
+  const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
+  const billingUrl = `${args.appUrl}/settings`;
+  const supportUrl = `${args.appUrl}/about`;
+
+  const subject = `[PrompTesseract] Không thể gia hạn gói ${planLabel}`;
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#dc2626;">Thanh toán không thành công</h1>
+    <p>${greeting}</p>
+    <p>Chúng tôi không thể gia hạn gói <strong>${planLabel}</strong> của bạn do thanh toán bị từ chối${args.failureCount > 1 ? ` (lần thứ ${args.failureCount} liên tiếp)` : ''}. Để tránh gián đoạn dịch vụ, vui lòng cập nhật phương thức thanh toán.</p>
+    <p style="margin:28px 0 12px 0;">
+      <a href="${billingUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;margin-right:8px;">Cập nhật thanh toán</a>
+      <a href="${supportUrl}" style="display:inline-block;padding:12px 24px;background:#f3f4f6;color:#111;border-radius:8px;text-decoration:none;">Liên hệ hỗ trợ</a>
+    </p>
+    <p style="color:#666;font-size:13px;">Những nguyên nhân thường gặp: thẻ hết hạn, hết hạn mức, ngân hàng từ chối giao dịch.</p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;">Email tự động từ PrompTesseract.</p>
+  </div>`;
+
+  const text = [
+    greeting,
+    '',
+    `Thanh toán gói ${planLabel} KHÔNG thành công${args.failureCount > 1 ? ` (lần ${args.failureCount})` : ''}.`,
+    '',
+    `Cập nhật phương thức thanh toán: ${billingUrl}`,
+    `Cần hỗ trợ: ${supportUrl}`,
+    '',
+    '— PrompTesseract',
+  ].join('\n');
+
+  return { subject, html, text };
 }
