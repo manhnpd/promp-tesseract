@@ -120,6 +120,8 @@ async function expectNoOverlappingText(page: Page) {
       .filter((element) => {
         const text = element.textContent?.replace(/\s+/g, ' ').trim();
         if (!text || element.closest('[aria-hidden="true"]')) return false;
+        const closedDetails = element.closest('details:not([open])');
+        if (closedDetails && !element.closest('summary')) return false;
         if (
           Array.from(element.children).some(
             (child) => child.matches(textSelector) && child.textContent?.trim(),
