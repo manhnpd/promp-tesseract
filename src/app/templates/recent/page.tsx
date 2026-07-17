@@ -6,10 +6,13 @@ import RecentTemplates from './RecentTemplates';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Recently used · Templates · PrompTesseract',
-  description: 'Các template bạn đã dùng gần đây.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Recently used · Templates · PrompTesseract · PrompTesseract` };
+}
+
 
 /**
  * Standalone page for "Recently used" templates. The category grid

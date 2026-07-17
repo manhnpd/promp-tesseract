@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
