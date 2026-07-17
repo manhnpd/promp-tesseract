@@ -106,8 +106,16 @@ export async function callWithFallback(opts: CallOptions): Promise<CallResult> {
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
-      if (isNonRecoverable(msg)) throw err;
+      // Critical #8: check retryable FIRST. A revoked Anthropic key returns
+      // 'Invalid API Key' — which matches both isNonRecoverable ('invalid')
+      // and isRetryable (Anthropic's overloaded response sometimes includes
+      // '429' as a substring). With the old order, isNonRecoverable fired
+      // first and threw 502 before the fallback to OpenAI/Gemini could run.
       if (isRetryable(msg)) continue;
+      // Clearly non-recoverable (schema error, malformed input) — throw.
+      if (isNonRecoverable(msg)) throw err;
+      // Ambiguous: bubble up so we don't silently retry something that
+      // might be deterministic per provider.
       throw err;
     }
   }
