@@ -171,21 +171,22 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
+    // M5: enhance_failed at the LLM stage. Reference msg here (it's
+    // only in scope inside the catch block) and the model that was
+    // requested — `result` isn't defined yet at this point.
+    void import('@/lib/observability').then(({ capture }) =>
+      capture('enhance_failed', {
+        stage: 'llm',
+        model: body.model ?? 'gemini-flash',
+        user_id: user?.id ?? null,
+        message: msg,
+      }),
+    );
     return NextResponse.json(
       { error: 'ai_failed', message: `AI provider failed: ${msg}` },
       { status: 502 },
     );
   }
-
-  // M5: enhance_failed at the LLM stage
-  void import('@/lib/observability').then(({ capture }) =>
-    capture('enhance_failed', {
-      stage: 'llm',
-      model: result?.model ?? body.model ?? 'gemini-flash',
-      user_id: user?.id ?? null,
-      message: msg,
-    }),
-  );
 
   // 7. Parse model output
   let parsed;
