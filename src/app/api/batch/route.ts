@@ -8,7 +8,7 @@ import {
 } from '@/lib/prompts/enhance-system';
 import { dataGetUser, dataSavePrompt } from '@/lib/data';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
-import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { getTokenUsage, getUserPlan, tryConsumeDailyCall, tryConsumeTokens } from '@/lib/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
@@ -50,6 +50,23 @@ export async function POST(req: NextRequest) {
         upgradeUrl: '/pricing',
       },
       { status: 429, headers: { 'Retry-After': '2592000' } },
+    );
+  }
+
+  // Critical #4: enforce per-plan daily call limit. Batch uses ONE call
+  // regardless of item count, so the daily counter still increments by 1.
+  const plan = await getUserPlan(Number(user.id));
+  const daily = await tryConsumeDailyCall(Number(user.id), plan);
+  if (!daily.ok) {
+    return NextResponse.json(
+      {
+        error: 'daily_limit_exceeded',
+        message: `Bạn đã dùng hết ${daily.limit.toLocaleString('vi-VN')} lượt hôm nay. Nâng cấp Pro để tăng quota.`,
+        limit: daily.limit,
+        used: daily.used,
+        upgradeUrl: '/pricing',
+      },
+      { status: 429, headers: { 'Retry-After': '86400' } },
     );
   }
 

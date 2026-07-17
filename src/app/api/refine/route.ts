@@ -8,7 +8,7 @@ import {
 } from '@/lib/prompts/refine-system';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
-import { getTokenUsage, tryConsumeTokens } from '@/lib/subscriptions';
+import { getTokenUsage, getUserPlan, tryConsumeDailyCall, tryConsumeTokens } from '@/lib/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   // Per-user token quota (authenticated) vs IP rate limit (anonymous)
   const user = await dataGetUser();
   if (user) {
+    const plan = await getUserPlan(Number(user.id));
     const usage = await getTokenUsage(Number(user.id));
     if (usage.exceeded) {
       return NextResponse.json(
@@ -28,6 +29,19 @@ export async function POST(req: NextRequest) {
           upgradeUrl: '/pricing',
         },
         { status: 429, headers: { 'Retry-After': '2592000' } },
+      );
+    }
+    const daily = await tryConsumeDailyCall(Number(user.id), plan);
+    if (!daily.ok) {
+      return NextResponse.json(
+        {
+          error: 'daily_limit_exceeded',
+          message: `Bạn đã dùng hết ${daily.limit.toLocaleString('vi-VN')} lượt hôm nay. Nâng cấp Pro để tăng quota.`,
+          limit: daily.limit,
+          used: daily.used,
+          upgradeUrl: '/pricing',
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
       );
     }
   } else {

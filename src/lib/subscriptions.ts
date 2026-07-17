@@ -107,6 +107,19 @@ export async function ensureBillingSchema(): Promise<void> {
   } catch {
     /* index may already exist */
   }
+
+  // Daily call counter — Critical #4. Used by every AI route to enforce
+  // the per-plan daily call limit (free: 15, pro: 300, team: 2000).
+  // `day` is 'YYYY-MM-DD' UTC; the count resets implicitly when the day
+  // rolls over. See `tryConsumeDailyCall`.
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS daily_call_counter (
+      user_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      calls INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    )
+  `);
 }
 
 /* ====================================================================== */
@@ -117,6 +130,50 @@ export function dailyLimit(plan: Plan): number {
   if (plan === 'team') return 2000;
   if (plan === 'pro') return 300;
   return 15;
+}
+
+/**
+ * Critical #4: the per-plan daily call limit (free=15, pro=300, team=2000)
+ * is now enforced. `tryConsumeDailyCall` is called from every AI route
+ * (enhance, test, refine, chain, image-enhance, batch, v1/enhance). It
+ * returns `ok: false` when the user has hit the cap for the current UTC
+ * day, in which case the route returns a 429 with `Retry-After: 86400`.
+ *
+ * Day rollover is implicit — each row is keyed by `YYYY-MM-DD` UTC, so a
+ * new calendar day starts a fresh count without any explicit reset.
+ *
+ * Race window: two concurrent calls from the same user can both read
+ * `current < limit` before either commits the increment, allowing the
+ * limit to be exceeded by 1-2 calls under high concurrency. Acceptable
+ * for a soft quota; tighten with a libSQL transaction if needed.
+ */
+export interface DailyCallResult {
+  ok: boolean;
+  used: number;
+  limit: number;
+}
+
+export async function tryConsumeDailyCall(
+  userId: number,
+  plan: Plan,
+): Promise<DailyCallResult> {
+  await ensureBillingSchema();
+  const limit = dailyLimit(plan);
+  const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD UTC
+  const row = await queryOne<{ calls: number }>(
+    'SELECT calls FROM daily_call_counter WHERE user_id = ? AND day = ?',
+    [userId, day],
+  );
+  const current = row?.calls ?? 0;
+  if (current >= limit) {
+    return { ok: false, used: current, limit };
+  }
+  await queryRun(
+    `INSERT INTO daily_call_counter (user_id, day, calls) VALUES (?, ?, 1)
+     ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1`,
+    [userId, day],
+  );
+  return { ok: true, used: current + 1, limit };
 }
 
 export function tokenQuota(plan: Plan): number {

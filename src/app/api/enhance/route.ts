@@ -10,9 +10,9 @@ import { cacheKey, getCached, setCached } from '@/lib/cache';
 import { detectSensitive, getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
 import {
-  dailyLimit,
   getTokenUsage,
   getUserPlan,
+  tryConsumeDailyCall,
   tryConsumeTokens,
 } from '@/lib/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
@@ -57,9 +57,22 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': '2592000' } },
       );
     }
-    // (Daily call limit could be enforced here too; keeping simple for now
-    // because token quota is the more meaningful cap.)
-    void dailyLimit(plan); // referenced to avoid tree-shake warning
+    // Critical #4: enforce per-plan daily call limit (free=15, pro=300,
+    // team=2000). Both the token cap and the daily cap are evaluated
+    // before the LLM call so the caller gets a clean 429.
+    const daily = await tryConsumeDailyCall(Number(user.id), plan);
+    if (!daily.ok) {
+      return NextResponse.json(
+        {
+          error: 'daily_limit_exceeded',
+          message: `Bạn đã dùng hết ${daily.limit.toLocaleString('vi-VN')} lượt hôm nay. Nâng cấp Pro để tăng quota.`,
+          limit: daily.limit,
+          used: daily.used,
+          upgradeUrl: '/pricing',
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
   } else {
     // Anonymous: per-IP rate limit
     const clientId = getClientId(req.headers);
