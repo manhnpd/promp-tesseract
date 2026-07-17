@@ -53,18 +53,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   try {
-    const c = await db.ready();
-    await c.batch(
-      SQL.split(';')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s) => `${s};`),
-      'write',
-    );
+    await db.ready();
+    // Run each statement individually. db.queryRun is the primitive
+    // that ensureSchema uses internally; safe to call repeatedly
+    // (CREATE TABLE IF NOT EXISTS, CREATE INDEX IF NOT EXISTS).
+    const stmts = SQL.split(';')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const stmt of stmts) {
+      await db.queryRun(`${stmt};`);
+    }
     // Sanity check: try creating + revoking a test session.
     const { id: testId } = await createSession({
       userId: 0,
-      expiresAt: new Date(Date.now() - 1000), // already expired so cleanup is easy
+      expiresAt: new Date(Date.now() - 1000),
     });
     return NextResponse.json({
       ok: true,
