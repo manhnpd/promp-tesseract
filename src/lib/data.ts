@@ -7,6 +7,13 @@
  * build was failing because static `import { hashPassword }` from
  * `auth-utils` was pulling bcryptjs into a client chunk that Turbopack was
  * building for `error.tsx` and the layout.
+ *
+ * Canonical SQLite path for prompt CRUD (dataSavePrompt / dataListMyPrompts
+ * / dataGetPrompt / dataUpdatePrompt). A parallel Postgres-only
+ * implementation exists in src/lib/repos/prompt.ts; with the default
+ * SQLite dialect, that path throws at runtime. New callers should use
+ * the functions in this file. See Critical #10 in the audit for the
+ * full context and the planned consolidation.
  */
 
 import { dbBackend, db, queryAll, queryOne, queryRun } from '@/lib/db';
