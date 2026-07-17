@@ -41,12 +41,22 @@ export async function middleware(req: NextRequest) {
 
   // CSRF check: state-changing methods need a valid X-CSRF-Token
   // header. Safe methods and exempt paths pass through.
+  //
+  // Log-only mode (Phase 3 migration in progress): when the check
+  // fails, log a warning and continue rather than returning 403.
+  // This keeps the form migration in src/components/ from breaking
+  // every state-changing POST until the migration is complete.
+  // Switch to { status: 403 } once all forms call getCsrfHeaders.
   const csrf = await verifyCsrf(req);
   if (!csrf.ok) {
-    return NextResponse.json(
-      { error: 'csrf_invalid', reason: csrf.reason },
-      { status: 403 },
+    console.warn(
+      `[csrf] ${csrf.reason} ${req.method} ${pathname} ip=${req.headers.get('x-forwarded-for') ?? '?'}`,
     );
+    // Fall through (log-only). Re-enforce when migration is done:
+    // return NextResponse.json(
+    //   { error: 'csrf_invalid', reason: csrf.reason },
+    //   { status: 403 },
+    // );
   }
 
   // Rate limit: bucketFor() returns null for non-API paths, so the
