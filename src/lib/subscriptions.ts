@@ -108,6 +108,18 @@ export async function ensureBillingSchema(): Promise<void> {
     /* index may already exist */
   }
 
+  // #42: Stripe webhook dedup. Insert the event_id at the end of the
+  // handler; the webhook route checks this table first and short-circuits
+  // replays. PRIMARY KEY on event_id makes the post-handler INSERT
+  // safe under concurrent retries (only the first one wins).
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS processed_events (
+      event_id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
   // Daily call counter — Critical #4. Used by every AI route to enforce
   // the per-plan daily call limit (free: 15, pro: 300, team: 2000).
   // `day` is 'YYYY-MM-DD' UTC; the count resets implicitly when the day

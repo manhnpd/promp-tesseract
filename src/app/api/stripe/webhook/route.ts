@@ -221,6 +221,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // #42: dedup at the event-id level. Stripe sends webhooks at-least-once
+  // and the existing handlers are only mostly idempotent (setUserPlan is
+  // upsert-by-user_id, the subscriptions row is upserted). A replay storm
+  // can still fire the same event multiple times — without a dedup table
+  // we can't tell. Check first, insert after, fail-open if the insert
+  // races so a concurrent retry doesn't 500.
+  const { queryOne, queryRun } = await import('@/lib/db');
+  const seen = await queryOne<{ 1: number }>(
+    'SELECT 1 AS "1" FROM processed_events WHERE event_id = ?',
+    [event.id],
+  );
+  if (seen) {
+    return NextResponse.json({ received: true, dedup: true });
+  }
+
   // Each event is wrapped in its own try/catch so we always return 200 — Stripe
   // retries on 5xx, and a downstream DB hiccup should not cause duplicate
   // processing of the same event.
@@ -333,8 +348,21 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     // Log and still respond 200 — we don't want Stripe to retry on transient DB errors.
-     
+
     console.error('stripe webhook handler failed', event?.type, err);
+  }
+
+  // #42: record that we processed this event. Fail-open if the insert
+  // errors (e.g. concurrent retry already inserted — a UNIQUE PK
+  // collision is fine, the second arrival will hit the dedup check
+  // above on its next retry).
+  try {
+    await queryRun(
+      `INSERT OR IGNORE INTO processed_events (event_id, type) VALUES (?, ?)`,
+      [event.id, event.type],
+    );
+  } catch (err) {
+    console.error('[stripe/webhook] processed_events insert failed', err);
   }
 
   return NextResponse.json({ received: true });
