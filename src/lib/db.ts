@@ -238,6 +238,22 @@ async function ensureSchema() {
         created_at TEXT DEFAULT (datetime('now')),
         PRIMARY KEY (user_id, template_id)
       )`,
+      // Session 3A: per-device session tracking. See
+      // docs/superpowers/specs/2026-07-17-auth-session-hardening-design.md
+      `CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        ip TEXT,
+        user_agent TEXT,
+        device_label TEXT,
+        rotation_gen INTEGER NOT NULL DEFAULT 1
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id) WHERE revoked_at IS NULL`,
+      `CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at) WHERE revoked_at IS NULL`,
     ],
     'write',
   );
