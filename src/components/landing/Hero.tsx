@@ -64,12 +64,6 @@ export async function Hero() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
               href="#enhance-workspace"
-              onClick={(e) => {
-                e.preventDefault();
-                document
-                  .getElementById('enhance-workspace')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Zap className="h-4 w-4" />
