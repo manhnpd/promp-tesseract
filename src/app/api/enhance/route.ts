@@ -150,7 +150,18 @@ export async function POST(req: NextRequest) {
   );
   const userMsg = buildEnhanceUserPrompt(body.prompt);
 
-  // 6. Call LLM
+  // 6. Call LLM. M5 (observability): fire enhance_started before the call
+  // so funnel analysis can compute drop-off between start and completion.
+  const enhanceStart = Date.now();
+  // Lazy import so the SDK cost isn't paid on every cold start when
+  // no env keys are set (the wrapper no-ops in that case).
+  void import('@/lib/observability').then(({ capture }) =>
+    capture('enhance_started', {
+      framework: body.framework ?? DEFAULT_FRAMEWORK,
+      model: body.model ?? 'gemini-flash',
+      user_id: user?.id ?? null,
+    }),
+  );
   let result;
   try {
     result = await callWithFallback({
@@ -165,6 +176,16 @@ export async function POST(req: NextRequest) {
       { status: 502 },
     );
   }
+
+  // M5: enhance_failed at the LLM stage
+  void import('@/lib/observability').then(({ capture }) =>
+    capture('enhance_failed', {
+      stage: 'llm',
+      model: result?.model ?? body.model ?? 'gemini-flash',
+      user_id: user?.id ?? null,
+      message: msg,
+    }),
+  );
 
   // 7. Parse model output
   let parsed;
