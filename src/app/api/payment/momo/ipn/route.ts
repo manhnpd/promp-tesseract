@@ -74,6 +74,22 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 200 });
   }
 
+  // Replay protection (#45): MoMo's responseTime is epoch ms. Reject
+  // events older than 5 minutes — same rationale as the VNPay replay
+  // check. Idempotency at the sale-row level handles double-succeed;
+  // this blocks re-trigger of any other side effects.
+  if (params.responseTime) {
+    const eventTime = Number(params.responseTime);
+    const ageMs = Date.now() - eventTime;
+    if (Number.isFinite(ageMs) && ageMs > 5 * 60_000) {
+      console.warn(
+        '[momo/ipn] stale event, ignoring',
+        { ageMs, orderId },
+      );
+      return new NextResponse(null, { status: 200 });
+    }
+  }
+
   const sale = await dataGetSaleByMomoOrderId(orderId);
   if (!sale) {
     console.warn('[momo/ipn] sale not found for orderId', orderId);

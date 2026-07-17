@@ -54,6 +54,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ RspCode: '01', Message: 'Missing txnRef' }, { status: 200 });
   }
 
+  // Replay protection (#45): vnp_PayDate is yyyyMMddHHmmss in GMT+7.
+  // Reject events older than 5 minutes — without this, a captured-and-
+  // replayed IPN can re-trigger the flow against a sale that has since
+  // been refunded or disputed. Sale-row idempotency blocks double-succeed;
+  // this blocks re-trigger of any other side effects.
+  if (params.vnp_PayDate) {
+    const match = params.vnp_PayDate.match(
+      /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/,
+    );
+    if (match) {
+      const payDateUtc = Date.UTC(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]) - 7, // GMT+7 → UTC
+        Number(match[5]),
+        Number(match[6]),
+      );
+      const ageMs = Date.now() - payDateUtc;
+      if (Number.isFinite(ageMs) && ageMs > 5 * 60_000) {
+        console.warn(
+          '[vnpay/ipn] stale event, ignoring',
+          { ageMs, txnRef },
+        );
+        return NextResponse.json(
+          { RspCode: '00', Message: 'OK (stale)' },
+          { status: 200 },
+        );
+      }
+    }
+  }
+
   // Find existing pending sale
   const sale = await dataGetSaleByVnpayTxnRef(txnRef);
   if (!sale) {
