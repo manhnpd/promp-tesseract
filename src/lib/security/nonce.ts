@@ -1,19 +1,20 @@
 /**
  * Per-request CSP nonce.
  *
- * Used by src/middleware.ts to (1) generate a 16-byte random nonce
- * per request, (2) include it in the CSP header, and (3) set it as
- * `x-nonce` so server components (e.g. app/layout.tsx) can read it
- * and pass to inline <script> tags.
+ * Used by src/middleware.ts (which runs on the Edge runtime, so we
+ * use Web Crypto API instead of `node:crypto`).
  *
- * 16 bytes = 128 bits of entropy, base64-encoded = 24 chars
- * (no padding, URL-safe alphabet by default for `randomBytes`).
+ * 16 bytes = 128 bits of entropy, base64-encoded.
  */
-import { randomBytes } from 'node:crypto';
 
 /** Generate a fresh nonce. Result is 24 base64 chars. */
 export function generateNonce(): string {
-  return randomBytes(16).toString('base64');
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  // Convert to base64 without padding.
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin).replace(/=+$/, '');
 }
 
 /** Read the nonce from a Headers object (set by middleware). */
