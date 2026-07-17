@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {

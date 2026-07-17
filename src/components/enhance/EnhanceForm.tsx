@@ -1,6 +1,7 @@
 'use client';
 
 import { Sparkles, Loader2, AlertTriangle, Check } from 'lucide-react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useEffect, useState, useRef } from 'react';
 import { Button, Card } from './Select';

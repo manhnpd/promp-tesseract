@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Loader2, Shield, ShieldCheck, ChevronDown } from 'lucide-react';

@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';

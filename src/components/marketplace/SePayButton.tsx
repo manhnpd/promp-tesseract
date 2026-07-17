@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, QrCode, CheckCircle2, XCircle, Clock } from 'lucide-react';

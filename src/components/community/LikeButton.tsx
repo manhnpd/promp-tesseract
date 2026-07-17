@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';

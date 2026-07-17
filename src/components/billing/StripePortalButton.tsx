@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { CreditCard, ExternalLink, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';

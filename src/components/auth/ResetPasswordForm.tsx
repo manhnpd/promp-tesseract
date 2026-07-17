@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense as ReactSuspense } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';

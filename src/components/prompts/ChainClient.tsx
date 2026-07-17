@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { Link2, Loader2, AlertTriangle, ArrowRight, Copy, Check } from 'lucide-react';
 import { Button, Card, Badge } from '@/components/enhance/Select';

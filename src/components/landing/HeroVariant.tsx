@@ -1,6 +1,7 @@
 'use client';
 
 import { Sparkles, Wand2, Trophy } from 'lucide-react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useEffect, useRef } from 'react';
 import { HeroTryItCTA } from './HeroTryItCTA';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, Smartphone } from 'lucide-react';
