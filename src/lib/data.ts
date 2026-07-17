@@ -9,11 +9,11 @@
  * building for `error.tsx` and the layout.
  *
  * Canonical SQLite path for prompt CRUD (dataSavePrompt / dataListMyPrompts
- * / dataGetPrompt / dataUpdatePrompt). A parallel Postgres-only
- * implementation exists in src/lib/repos/prompt.ts; with the default
- * SQLite dialect, that path throws at runtime. New callers should use
- * the functions in this file. See Critical #10 in the audit for the
- * full context and the planned consolidation.
+ * / dataGetPrompt / dataUpdatePrompt). The parallel Postgres-only
+ * implementation that used to live in src/lib/repos/prompt.ts was
+ * removed in commit for issue #40 (zero callers, scaffolded for the
+ * v2 PG port that never landed). The functions in this file are now
+ * the only prompt CRUD path on the codebase.
  */
 
 import { dbBackend, db, queryAll, queryOne, queryRun } from '@/lib/db';
