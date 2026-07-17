@@ -1,6 +1,13 @@
 /**
  * Team repository — teams, members, invites.
  */
+ *
+ * ⚠️ Postgres-only (Drizzle schema.pg + getPgClient). With the default
+ * SQLite dialect these throw "POSTGRES_URL is required" at runtime.
+ * No callers exist in src/ today — these are scaffolds for the planned
+ * v2 Supabase-Auth port. See Critical #12 in the audit.
+ */
+
 import { eq, and, desc, inArray } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 import { getPgClient } from '@/lib/db/client.pg';

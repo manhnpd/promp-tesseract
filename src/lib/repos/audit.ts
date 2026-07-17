@@ -4,6 +4,13 @@
  * Used by admin tooling, payment callbacks, and any other action
  * where observability is required.
  */
+ *
+ * ⚠️ Postgres-only (Drizzle schema.pg + getPgClient). With the default
+ * SQLite dialect these throw "POSTGRES_URL is required" at runtime.
+ * No callers exist in src/ today — these are scaffolds for the planned
+ * v2 Supabase-Auth port. See Critical #12 in the audit.
+ */
+
 import { desc, eq, gte, lte, and, sql } from 'drizzle-orm';
 import { getPgClient } from '@/lib/db/client.pg';
 import { getDialect } from '@/lib/db/index';
