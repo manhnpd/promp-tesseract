@@ -12,6 +12,19 @@ import { verifyCsrf } from '@/lib/security/csrf';
  * CSP so the App Router dev runtime (HMR, fast refresh) works.
  *
  * Next.js still runs `middleware` on edge; we don't break anything.
+ *
+ * Nonce plumbing: the nonce is generated ONCE per request, then forwarded
+ * on BOTH request and response headers.
+ * - Request headers: Next.js's own bootstrap `<script>` tags (and any
+ *   Server Component that reads `headers().get('x-nonce')`) see the
+ *   nonce and attach it automatically — that's what makes the strict
+ *   production CSP let Next.js's inline scripts through.
+ * - Response headers: downstream callers (curl, edge observability) can
+ *   confirm the nonce was generated.
+ *
+ * Without forwarding on the REQUEST, Next.js has no way to know the
+ * nonce value when emitting its bootstrap scripts, and the strict CSP
+ * silently blocks them → page renders HTML but never hydrates.
  */
 
 const PROTECTED_PATHS = ['/settings', '/dashboard', '/batch'];
@@ -78,8 +91,17 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  // Add security headers to the response
-  const response = NextResponse.next();
+  // Per-request CSP nonce. Generated once and forwarded on both request
+  // and response headers so Next.js can attach it to its bootstrap
+  // <script> tags in production (see top-of-file comment).
+  const nonce = generateNonce();
+  const csp = IS_PROD ? buildProductionCsp(nonce) : buildDevCsp();
+
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
 
   // A/B test variant assignment — landing page only, sticky for 30 days.
   // Sets a cookie on the response so client can read it server-side (no flicker).
@@ -92,11 +114,9 @@ export async function middleware(req: NextRequest) {
     });
   }
 
-  // Per-request CSP nonce. Set as x-nonce so app/layout.tsx can
-  // pass it to <Script> components and inline <script> tags.
-  const nonce = generateNonce();
+  // Mirror nonce + CSP on the response so downstream callers (curl,
+  // edge logs) can see them.
   response.headers.set('x-nonce', nonce);
-  const csp = IS_PROD ? buildProductionCsp(nonce) : buildDevCsp();
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.headers.set('X-Frame-Options', 'DENY');
