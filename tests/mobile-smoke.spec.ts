@@ -7,6 +7,10 @@
  *   enhance response and visual snapshot coverage for label collisions at 375px.
  * - The mobile menu's authenticated sign-out label currently renders the literal
  *   translation key; fix it when authenticated mobile-menu coverage is added.
+ * - The pricing comparison is safely contained in a horizontal scroller, but a
+ *   stacked comparison would be easier to read without swiping on 375px screens.
+ * - The landing feature grid currently repeats two translated cards and emits
+ *   duplicate React-key warnings; replace them with distinct feature content.
  * - Payment-banner and dashboard-pagination controls remain below the preferred
  *   44px mobile tap target and should be enlarged in a focused accessibility pass.
  */
