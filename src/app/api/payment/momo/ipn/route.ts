@@ -5,7 +5,6 @@ import {
   dataGetSaleByMomoOrderId,
 } from '@/lib/marketplace/queries';
 import {
-  parseMomoQuery,
   verifyMomoSignature,
   momoResultStatus,
   getMomoSecretKey,
@@ -40,7 +39,21 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 400 });
   }
 
-  const params = parseMomoQuery(rawBody || Object.fromEntries(new URLSearchParams(req.url.split('?')[1] ?? '')));
+  // MoMo IPN posts the body as `application/json`. The previous code passed
+  // the raw JSON string to `parseMomoQuery`, which routed it through
+  // `URLSearchParams` — JSON has no `&` or `=` so the entire payload became
+  // one giant key with an empty value, breaking signature verification and
+  // silently dropping every IPN. Parse the JSON here and pass an object.
+  let params: Record<string, string>;
+  try {
+    const parsed = JSON.parse(rawBody) as Record<string, unknown>;
+    params = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      params[k] = v == null ? '' : String(v);
+    }
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
 
   const secretKey = getMomoSecretKey();
   if (!verifyMomoSignature(params, secretKey)) {
