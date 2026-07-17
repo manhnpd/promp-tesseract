@@ -191,7 +191,7 @@ export function AuthForm({ initialMode = 'login', providers }: Props) {
   const hasError = (field: keyof FieldError | 'name') => !!errors[field];
 
   return (
-    <Card className="glass glass-tint-soft w-full animate-fade-up p-8 motion-reduce:animate-none">
+    <Card className="glass glass-tint-soft w-full animate-fade-up p-5 motion-reduce:animate-none sm:p-8">
       {/* Header */}
       <div className="mb-6 text-center">
         <h1 className="text-balance text-2xl font-bold tracking-tight">

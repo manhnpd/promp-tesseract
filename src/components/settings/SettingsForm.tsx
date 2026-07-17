@@ -135,7 +135,7 @@ export function SettingsForm({ initial, backend }: Props) {
           </label>
         </div>
         <div className="mt-6">
-          <Button onClick={save} disabled={saving}>
+          <Button className="w-full sm:w-auto" onClick={save} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Lưu cài đặt
           </Button>
@@ -149,7 +149,7 @@ export function SettingsForm({ initial, backend }: Props) {
         </p>
         <Button
           variant="outline"
-          className="mt-4 border-destructive/40 text-destructive hover:bg-destructive/10"
+          className="mt-4 w-full border-destructive/40 text-destructive hover:bg-destructive/10 sm:w-auto"
           onClick={deleteAccount}
           disabled={deleting}
         >
