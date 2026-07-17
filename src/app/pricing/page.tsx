@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Check, Sparkles, Crown, Building, CheckCircle2, ChevronDown } from 'lucide-react';
+import { Check, X, Sparkles, Crown, Building, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { UpgradeButton } from '@/components/pricing/UpgradeButton';
@@ -41,6 +41,10 @@ const FAQS = [
     q: 'Có thể hủy bất cứ lúc nào?',
     a: 'Có. Hủy trong dashboard — không mất phí, gói vẫn dùng được đến cuối chu kỳ đã trả.',
   },
+  {
+    q: 'Thanh toán theo năm có rẻ hơn không?',
+    a: 'Có. Pro: $86/năm (tiết kiệm 20% so với $108/năm). Team: liên hệ sales để có giá custom theo số lượng user.',
+  },
 ];
 
 const TRUST_BADGES = [
@@ -81,6 +85,8 @@ const PLANS = [
     plan: 'pro' as const,
     price: '$9',
     period: '/tháng',
+    yearlyPrice: '$86',
+    yearlyNote: 'tiết kiệm 20%',
     desc: 'Cho creator chuyên nghiệp',
     cta: 'Nâng cấp Pro',
     href: '#',
@@ -123,6 +129,27 @@ const PLANS = [
   },
 ];
 
+// Feature-by-feature comparison table (M4)
+const COMPARISON: Array<{
+  label: string;
+  free: string | boolean;
+  pro: string | boolean;
+  team: string | boolean;
+}> = [
+  { label: 'Token AI / tháng', free: '50.000', pro: '1.000.000', team: 'Không giới hạn' },
+  { label: 'Lượt enhance / ngày', free: '15', pro: '300', team: '2.000' },
+  { label: 'Model AI hỗ trợ', free: 'Gemini 2.5 Flash', pro: 'Claude, GPT-4o, Gemini Pro', team: 'Tất cả + custom' },
+  { label: 'Quality Score 5 chiều', free: true, pro: true, team: true },
+  { label: 'Magic Refine', free: true, pro: true, team: true },
+  { label: 'BYOK — mang API key riêng', free: false, pro: true, team: true },
+  { label: 'Export batch (CSV/JSON)', free: false, pro: true, team: true },
+  { label: 'Prompt Chaining', free: 'Cơ bản', pro: 'Không giới hạn', team: 'Không giới hạn' },
+  { label: 'Shared workspace', free: false, pro: false, team: true },
+  { label: 'Audit log', free: false, pro: false, team: true },
+  { label: 'SSO (SAML, OIDC)', free: false, pro: false, team: true },
+  { label: 'Priority support', free: false, pro: 'Email', team: '24/7 + SLA' },
+];
+
 export default async function PricingPage() {
   const user = await dataGetUser();
   const currentPlan = user ? await getUserPlan(Number(user.id)) : 'free';
@@ -136,6 +163,13 @@ export default async function PricingPage() {
           <p className="mt-3 text-muted-foreground">
             Bắt đầu miễn phí. Nâng cấp bất cứ lúc nào. Hủy dễ dàng.
           </p>
+
+          {/* Yearly discount callout (M4) */}
+          <div className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+            <Sparkles className="h-4 w-4" />
+            Tiết kiệm <strong className="mx-1">20%</strong>
+            khi thanh toán theo năm — áp dụng cho gói Pro
+          </div>
         </div>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
@@ -147,7 +181,7 @@ export default async function PricingPage() {
                 className={cn(
                   'glass relative rounded-2xl p-6',
                   plan.highlight
-                    ? 'glass-tint-strong border-primary/60'
+                    ? 'glass-tint-strong border-primary/60 shadow-xl ring-2 ring-primary/30'
                     : 'glass-tint-soft',
                 )}
               >
@@ -156,6 +190,14 @@ export default async function PricingPage() {
                   <div className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white shadow">
                     <CheckCircle2 className="h-3 w-3" />
                     Gói hiện tại
+                  </div>
+                ) : null}
+
+                {/* "Most popular" badge — Pro only */}
+                {plan.highlight ? (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground shadow-md">
+                    <Crown className="h-3 w-3" />
+                    Phổ biến nhất
                   </div>
                 ) : null}
 
@@ -171,16 +213,17 @@ export default async function PricingPage() {
                     <plan.icon className="h-5 w-5" />
                   </div>
                   <h2 className="text-xl font-bold">{plan.name}</h2>
-                  {plan.highlight ? (
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
-                      Phổ biến
-                    </span>
-                  ) : null}
                 </div>
+
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-4xl font-bold">{plan.price}</span>
                   <span className="text-sm text-muted-foreground">{plan.period}</span>
                 </div>
+                {plan.yearlyPrice ? (
+                  <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
+                    hoặc <strong>{plan.yearlyPrice}/năm</strong> ({plan.yearlyNote})
+                  </p>
+                ) : null}
                 <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
 
                 <div className="mt-4 rounded-lg border border-border bg-secondary px-3 py-2 text-center">
@@ -231,6 +274,66 @@ export default async function PricingPage() {
           })}
         </div>
 
+        {/* Feature-by-feature comparison table (M4) */}
+        <section className="mt-16">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-2xl font-bold sm:text-3xl">So sánh chi tiết tính năng</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Chọn gói phù hợp — đổi hoặc hủy bất cứ lúc nào.
+            </p>
+          </div>
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-left">
+                  <th className="sticky left-0 z-10 bg-card/60 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Tính năng
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    <div className="inline-flex flex-col items-center">
+                      <Sparkles className="h-4 w-4 text-muted-foreground" />
+                      <span className="mt-1 font-semibold">Free</span>
+                    </div>
+                  </th>
+                  <th className="relative px-4 py-3 text-center">
+                    <div className="absolute inset-x-2 -top-2 mx-auto inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-foreground shadow">
+                      <Crown className="h-3 w-3" />
+                      Phổ biến
+                    </div>
+                    <div className="inline-flex flex-col items-center">
+                      <Crown className="h-4 w-4 text-primary" />
+                      <span className="mt-1 font-semibold">Pro</span>
+                    </div>
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    <div className="inline-flex flex-col items-center">
+                      <Building className="h-4 w-4 text-muted-foreground" />
+                      <span className="mt-1 font-semibold">Team</span>
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON.map((row, idx) => (
+                  <tr
+                    key={row.label}
+                    className={idx % 2 === 0 ? 'bg-card/30' : 'bg-card/10'}
+                  >
+                    <td className="sticky left-0 z-10 bg-inherit px-4 py-3 text-sm font-medium text-foreground">
+                      {row.label}
+                    </td>
+                    <CellValue value={row.free} />
+                    <td className="bg-primary/5 px-4 py-3 text-center">
+                      <CellValue value={row.pro} highlight />
+                    </td>
+                    <CellValue value={row.team} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         {/* Trust badges */}
         <div className="mt-12 rounded-2xl border border-border bg-card/30 p-6">
           <p className="text-center text-xs uppercase tracking-wider text-muted-foreground">
@@ -273,6 +376,28 @@ export default async function PricingPage() {
       </main>
       <Footer />
     </>
+  );
+}
+
+function CellValue({ value, highlight = false }: { value: string | boolean; highlight?: boolean }) {
+  if (value === true) {
+    return (
+      <td className={cn('px-4 py-3 text-center', highlight && 'bg-primary/5')}>
+        <Check className="mx-auto h-4 w-4 text-emerald-500" />
+      </td>
+    );
+  }
+  if (value === false) {
+    return (
+      <td className={cn('px-4 py-3 text-center', highlight && 'bg-primary/5')}>
+        <X className="mx-auto h-4 w-4 text-muted-foreground/50" />
+      </td>
+    );
+  }
+  return (
+    <td className={cn('px-4 py-3 text-center text-sm', highlight && 'bg-primary/5')}>
+      {value}
+    </td>
   );
 }
 
