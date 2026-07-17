@@ -7,6 +7,13 @@
  * build was failing because static `import { hashPassword }` from
  * `auth-utils` was pulling bcryptjs into a client chunk that Turbopack was
  * building for `error.tsx` and the layout.
+ *
+ * Canonical SQLite path for prompt CRUD (dataSavePrompt / dataListMyPrompts
+ * / dataGetPrompt / dataUpdatePrompt). A parallel Postgres-only
+ * implementation exists in src/lib/repos/prompt.ts; with the default
+ * SQLite dialect, that path throws at runtime. New callers should use
+ * the functions in this file. See Critical #10 in the audit for the
+ * full context and the planned consolidation.
  */
 
 import { dbBackend, db, queryAll, queryOne, queryRun } from '@/lib/db';
@@ -114,7 +121,11 @@ export async function dataGetUser(): Promise<UserMe> {
     const u = await getCurrentUser();
     if (!u) return null;
     return { id: String(u.id), email: u.email, name: u.name };
-  } catch {
+  } catch (err) {
+    // High #4: at least log in dev so silent logouts are visible.
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[dataGetUser] swallowed error:', err);
+    }
     return null;
   }
 }

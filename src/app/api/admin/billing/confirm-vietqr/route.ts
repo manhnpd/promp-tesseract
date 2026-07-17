@@ -81,7 +81,28 @@ export async function POST(req: NextRequest) {
     [Number(user.id), parsed.data.addInfo],
   );
 
-  // Upgrade plan
+  // High #17: cross-check the pending payment amount against an expected
+// price table for the plan. Without this, a compromised admin session
+// (or honest mistake) could mark a 10k VND pending row as confirmed
+// for the team plan (~10M VND) and the user gets a free upgrade.
+const EXPECTED_PLAN_MIN_VND: Record<string, number> = {
+  pro: 199_000,
+  team: 1_990_000,
+};
+const minVnd = EXPECTED_PLAN_MIN_VND[parsed.data.plan];
+if (pending && minVnd && pending.amount_vnd < minVnd) {
+  return NextResponse.json(
+    {
+      error: 'amount_below_plan',
+      expected_min_vnd: minVnd,
+      received_vnd: pending.amount_vnd,
+      message: `Payment ${pending.amount_vnd} VND below the minimum ${minVnd} VND for the ${parsed.data.plan} plan.`,
+    },
+    { status: 400 },
+  );
+}
+
+// Upgrade plan
   await setUserPlan(Number(user.id), parsed.data.plan);
 
   // Mark payment(s) confirmed

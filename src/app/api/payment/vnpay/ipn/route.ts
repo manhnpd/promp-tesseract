@@ -81,7 +81,10 @@ export async function POST(req: NextRequest) {
       metadata: { txn_ref: txnRef, expected_amount: expectedAmount, received_amount: receivedAmount },
     }).catch(() => {/* noop */});
     return NextResponse.json(
-      { RspCode: '04', Message: 'Amount mismatch' },
+      // High #15: RspCode '04' isn't in the VNPay spec (00/01/02/97/99).
+      // Unrecognized codes trigger a 24h retry storm on the gateway. Use
+      // '02' which VNPay treats as a clean rejection.
+      { RspCode: '02', Message: 'Amount mismatch' },
       { status: 200 },
     );
   }

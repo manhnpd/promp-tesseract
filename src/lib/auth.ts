@@ -22,9 +22,19 @@ export interface SessionData {
   sessionId?: string;
 }
 
+// High #3: refuse to boot in production with the dev fallback password —
+// otherwise a deploy that forgot SESSION_PASSWORD would let any attacker
+// who reads this repo forge arbitrary session cookies.
+const DEV_SESSION_PASSWORD = 'dev-only-change-me-in-production-please-32chars-min!!';
 const SESSION_PASSWORD =
   process.env.SESSION_PASSWORD ??
-  'dev-only-change-me-in-production-please-32chars-min!!';
+  (process.env.NODE_ENV === 'production'
+    ? (() => {
+        throw new Error(
+          'SESSION_PASSWORD is required in production. Refusing to boot with the dev fallback.',
+        );
+      })()
+    : DEV_SESSION_PASSWORD);
 
 const sessionOptions: SessionOptions = {
   password: SESSION_PASSWORD,

@@ -8,6 +8,13 @@
       "when": 1784214234862,
       "tag": "0000_big_terror",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1784215000000,
+      "tag": "0001_critical_audit_sessions",
+      "breakpoints": true
     }
   ]
 }

@@ -41,7 +41,12 @@ export function buildProductionCsp(nonce: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${STRIPE_ORIGINS.join(' ')}`,
-    `style-src 'self' 'nonce-${nonce}'`,
+    // Style-src uses 'unsafe-inline' because the app emits runtime styles
+    // (React particles, dynamic Tailwind arbitrary values, third-party
+    // widget overrides) that can't realistically all be nonced. Inline
+    // styles can't execute JavaScript — the XSS risk is much lower than
+    // for inline script. Keep script-src strictly nonced.
+    `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: https: ${STRIPE_IMG.join(' ')}`,
     `font-src 'self' data: ${STRIPE_ORIGINS[0]}`,
     `connect-src 'self' ${[...AI_ORIGINS, 'https://api.stripe.com'].join(' ')}`,

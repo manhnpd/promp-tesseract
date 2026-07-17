@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { queryAll, queryOne, queryRun } from '@/lib/db';
-import { asRepoError } from '@/lib/db/errors';
+import { asRepoError } from '@/lib/drizzle/errors';
 
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000; // 5 min
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 d

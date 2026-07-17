@@ -5,7 +5,6 @@ import {
   dataGetSaleByMomoOrderId,
 } from '@/lib/marketplace/queries';
 import {
-  parseMomoQuery,
   verifyMomoSignature,
   momoResultStatus,
   getMomoSecretKey,
@@ -30,7 +29,13 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   await ensureVnpaySchema();
   if (!isMomoConfigured()) {
-    return new NextResponse(null, { status: 503 });
+    // Return 200 (not 503) when the gateway isn't configured so MoMo
+    // doesn't retry indefinitely. The provider's IPN retry policy
+    // keeps firing on non-2xx — 503 would create an unbounded retry
+    // loop once MoMo credentials are added back without a server
+    // restart. Log loudly so the missing env var is visible.
+    console.error('[momo/ipn] gateway not configured — dropping IPN');
+    return new NextResponse(null, { status: 200 });
   }
 
   let rawBody = '';
@@ -40,7 +45,21 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 400 });
   }
 
-  const params = parseMomoQuery(rawBody || Object.fromEntries(new URLSearchParams(req.url.split('?')[1] ?? '')));
+  // MoMo IPN posts the body as `application/json`. The previous code passed
+  // the raw JSON string to `parseMomoQuery`, which routed it through
+  // `URLSearchParams` — JSON has no `&` or `=` so the entire payload became
+  // one giant key with an empty value, breaking signature verification and
+  // silently dropping every IPN. Parse the JSON here and pass an object.
+  let params: Record<string, string>;
+  try {
+    const parsed = JSON.parse(rawBody) as Record<string, unknown>;
+    params = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      params[k] = v == null ? '' : String(v);
+    }
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
 
   const secretKey = getMomoSecretKey();
   if (!verifyMomoSignature(params, secretKey)) {

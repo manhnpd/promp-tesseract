@@ -12,6 +12,19 @@ import { verifyCsrf } from '@/lib/security/csrf';
  * CSP so the App Router dev runtime (HMR, fast refresh) works.
  *
  * Next.js still runs `middleware` on edge; we don't break anything.
+ *
+ * Nonce plumbing: the nonce is generated ONCE per request, then forwarded
+ * on BOTH request and response headers.
+ * - Request headers: Next.js's own bootstrap `<script>` tags (and any
+ *   Server Component that reads `headers().get('x-nonce')`) see the
+ *   nonce and attach it automatically — that's what makes the strict
+ *   production CSP let Next.js's inline scripts through.
+ * - Response headers: downstream callers (curl, edge observability) can
+ *   confirm the nonce was generated.
+ *
+ * Without forwarding on the REQUEST, Next.js has no way to know the
+ * nonce value when emitting its bootstrap scripts, and the strict CSP
+ * silently blocks them → page renders HTML but never hydrates.
  */
 
 const PROTECTED_PATHS = ['/settings', '/dashboard', '/batch'];
@@ -22,6 +35,13 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // High #21: skip CSP / rate-limit work for CORS preflight and HEAD probes.
+  // Without this, an OPTIONS request from a browser hits the rate-limit
+  // bucket and gets 429 instead of the expected 200-with-CORS-headers.
+  if (req.method === 'OPTIONS' || req.method === 'HEAD') {
+    return NextResponse.next();
+  }
+
   const isProtected =
     PROTECTED_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
     PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
@@ -29,9 +49,29 @@ export async function middleware(req: NextRequest) {
   if (isProtected) {
     // Explicit cookie list — substring match was fragile and would
     // silently break when a new auth provider changed cookie names.
-    const SESSION_COOKIES = ['pt_session', 'sb-access-token', 'sb-auth-token'];
+    // High #19: also accept the project-specific Supabase cookie
+    // sb-<ref>-auth-token (resolved from NEXT_PUBLIC_SUPABASE_URL) so
+    // different Supabase projects don't accidentally lock out users.
+    const supabaseRef = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').match(
+      /^https:\/\/([^.]+)\.supabase\.co/,
+    )?.[1];
+    const supabaseCookie = supabaseRef ? `sb-${supabaseRef}-auth-token` : null;
+    const SESSION_COOKIES = [
+      'pt_session',
+      'sb-access-token',
+      'sb-auth-token',
+      ...(supabaseCookie ? [supabaseCookie] : []),
+    ];
     const hasSession = SESSION_COOKIES.some((n) => req.cookies.has(n));
     if (!hasSession) {
+      // High #8: API routes must return JSON 401, not a 302 to /login —
+      // SPAs and SDK clients can't follow the redirect for an API call.
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'unauthorized', message: 'Login required.' },
+          { status: 401 },
+        );
+      }
       const url = req.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('next', pathname);
@@ -49,9 +89,11 @@ export async function middleware(req: NextRequest) {
   // Switch to { status: 403 } once all forms call getCsrfHeaders.
   const csrf = await verifyCsrf(req);
   if (!csrf.ok) {
-    console.warn(
-      `[csrf] ${csrf.reason} ${req.method} ${pathname} ip=${req.headers.get('x-forwarded-for') ?? '?'}`,
-    );
+    // High #20: truncate XFF to the first hop so log aggregation tools
+    // don't see the entire proxy chain. Full-chain XFF leaks the
+    // client's own proxy hops into Vercel log streams.
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '?';
+    console.warn(`[csrf] ${csrf.reason} ${req.method} ${pathname} ip=${ip}`);
     // Fall through (log-only). Re-enforce when migration is done:
     // return NextResponse.json(
     //   { error: 'csrf_invalid', reason: csrf.reason },
@@ -78,8 +120,17 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  // Add security headers to the response
-  const response = NextResponse.next();
+  // Per-request CSP nonce. Generated once and forwarded on both request
+  // and response headers so Next.js can attach it to its bootstrap
+  // <script> tags in production (see top-of-file comment).
+  const nonce = generateNonce();
+  const csp = IS_PROD ? buildProductionCsp(nonce) : buildDevCsp();
+
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
 
   // A/B test variant assignment — landing page only, sticky for 30 days.
   // Sets a cookie on the response so client can read it server-side (no flicker).
@@ -92,11 +143,9 @@ export async function middleware(req: NextRequest) {
     });
   }
 
-  // Per-request CSP nonce. Set as x-nonce so app/layout.tsx can
-  // pass it to <Script> components and inline <script> tags.
-  const nonce = generateNonce();
+  // Mirror nonce + CSP on the response so downstream callers (curl,
+  // edge logs) can see them.
   response.headers.set('x-nonce', nonce);
-  const csp = IS_PROD ? buildProductionCsp(nonce) : buildDevCsp();
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.headers.set('X-Frame-Options', 'DENY');
@@ -112,5 +161,9 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon|manifest|sw.js).*)'],
+  // Expanded exclusion list: PWA icons, robots, sitemap, security.txt,
+  // .well-known, and the manifest don't need CSP / rate-limit work.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|icon|icons|manifest|sw.js|robots.txt|sitemap.xml|\\.well-known|security.txt).*)',
+  ],
 };

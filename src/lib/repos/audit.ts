@@ -3,12 +3,17 @@
  *
  * Used by admin tooling, payment callbacks, and any other action
  * where observability is required.
+ * ⚠️ Postgres-only (Drizzle schema.pg + getPgClient). With the default
+ * SQLite dialect these throw "POSTGRES_URL is required" at runtime.
+ * No callers exist in src/ today — these are scaffolds for the planned
+ * v2 Supabase-Auth port. See Critical #12 in the audit.
  */
+
 import { desc, eq, gte, lte, and, sql } from 'drizzle-orm';
-import { getPgClient } from '@/lib/db/client.pg';
-import { getDialect } from '@/lib/db/index';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { getDialect } from '@/lib/drizzle/index';
 import { queryAll, queryRun } from '@/lib/db';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { RepoError, asRepoError } from '@/lib/drizzle/errors';
 
 /**
  * Audit log lives in the SQLite app.db for both dialects today

@@ -333,12 +333,24 @@ export async function queryRun(
 /*  In practice, data.ts uses queryOne/queryAll/queryRun directly.        */
 /* ====================================================================== */
 
+// High #2: memoize the in-flight ready() promise so concurrent cold-start
+// callers don't all race to run ensureSchema(). On a partial-failure (one
+// batch fails mid-flight against Turso) the promise is reset so the next
+// caller can retry.
+let schemaPromise: Promise<void> | null = null;
+
 export type SqlValue = string | number | null;
 export const db = {
   backend: () => (TURSO_URL ? 'turso' : 'sqlite'),
   /** Initialise schema on first call. Returns once schema is ready. */
   async ready() {
-    await ensureSchema();
+    if (!schemaPromise) {
+      schemaPromise = ensureSchema().catch((err) => {
+        schemaPromise = null;
+        throw err;
+      });
+    }
+    return schemaPromise;
   },
   queryOne,
   queryAll,

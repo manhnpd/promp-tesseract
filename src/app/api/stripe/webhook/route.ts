@@ -6,7 +6,7 @@ import {
   resetPaymentFailed,
   type Plan,
 } from '@/lib/subscriptions';
-import { db } from '@/lib/db';
+import { db, queryOne } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -121,10 +121,48 @@ async function ensureSubsTable(): Promise<void> {
  * Apply a Stripe Subscription to our local DB:
  *  - setUserPlan() to flip the plan (and bump the token quota)
  *  - record current_period_end, status, and Stripe IDs
+ *
+ * Critical #15: Stripe does NOT copy Checkout Session metadata onto the
+ * resulting Subscription. Subscriptions created out-of-band (Customer
+ * Portal, dashboard, manual API) arrive here without userId metadata.
+ * Fall back to looking up by stripe_customer_id so those events don't
+ * get silently dropped.
  */
 async function applySubscription(subscription: StripeSubscription): Promise<void> {
-  const userId = extractUserId(subscription.metadata);
-  if (!Number.isFinite(userId) || userId <= 0) return;
+  let userId = extractUserId(subscription.metadata);
+  if (!Number.isFinite(userId) || userId <= 0) {
+    const customerId =
+      typeof subscription.customer === 'string'
+        ? subscription.customer
+        : subscription.customer?.id ?? null;
+    if (customerId) {
+      const row = await queryOne<{ user_id: number }>(
+        'SELECT user_id FROM subscriptions WHERE stripe_customer_id = ?',
+        [customerId],
+      );
+      if (row) {
+        userId = row.user_id;
+        console.warn(
+          '[stripe/webhook] resolved userId by stripe_customer_id for subscription',
+          subscription.id,
+        );
+      } else {
+        console.warn(
+          '[stripe/webhook] no userId for subscription',
+          subscription.id,
+          '— no metadata, no matching customer. Event dropped.',
+        );
+        return;
+      }
+    } else {
+      console.warn(
+        '[stripe/webhook] no userId and no customer for subscription',
+        subscription.id,
+        '— event dropped.',
+      );
+      return;
+    }
+  }
 
   await ensureSubsTable();
 
@@ -260,12 +298,30 @@ export async function POST(req: NextRequest) {
             }
           }
         } else if (event.type === 'invoice.payment_succeeded') {
-          // Fallback: one-off invoices can still flip the plan via metadata on the line items.
+          // Critical #16: the previous code called extractUserId({ userId: undefined })
+          // which always returned NaN, so the if-branch was dead. Resolve
+          // the user via the invoice's customer (matches our local
+          // subscriptions.stripe_customer_id).
           const plan = resolvePlanFromInvoice(invoice);
-          const userId = extractUserId({ userId: undefined });
-          if (plan && Number.isFinite(userId) && userId > 0) {
+          const customerId =
+            typeof invoice.customer === 'string'
+              ? invoice.customer
+              : invoice.customer?.id ?? null;
+          const local = customerId
+            ? await queryOne<{ user_id: number }>(
+                'SELECT user_id FROM subscriptions WHERE stripe_customer_id = ?',
+                [customerId],
+              )
+            : null;
+          const userId = local?.user_id;
+          if (plan && userId && Number.isFinite(userId) && userId > 0) {
             await setUserPlan(userId, plan);
             await resetPaymentFailed(userId);
+          } else if (plan && customerId) {
+            console.warn(
+              '[stripe/webhook] invoice.payment_succeeded: no local user for customer',
+              customerId,
+            );
           }
         }
         break;

@@ -10,9 +10,9 @@ import { cacheKey, getCached, setCached } from '@/lib/cache';
 import { detectSensitive, getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
 import {
-  dailyLimit,
   getTokenUsage,
   getUserPlan,
+  tryConsumeDailyCall,
   tryConsumeTokens,
 } from '@/lib/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
@@ -40,6 +40,26 @@ export async function POST(req: NextRequest) {
   //    users get per-account token quota + daily call limit.
   const user = await dataGetUser();
 
+  // High #5: parse the body first so enforceModelGate can run before any
+  // quota-burning work. An anonymous user spamming `model: claude-haiku`
+  // used to burn their daily IP rate-limit slot on every 401/403, so the
+  // legitimate free quota got eaten before the model gate ever ran.
+  let body: EnhanceRequest | null = null;
+  try {
+    body = (await req.json()) as EnhanceRequest;
+  } catch {
+    return jsonError('Invalid JSON body.');
+  }
+  if (!body || typeof body.prompt !== 'string' || !body.prompt.trim()) {
+    return jsonError('Field "prompt" is required.');
+  }
+  if (body.prompt.length > MAX_INPUT_CHARS) {
+    return jsonError(`Prompt too long (max ${MAX_INPUT_CHARS} chars).`);
+  }
+
+  const gate = await enforceModelGate(body.model);
+  if (gate.response) return gate.response;
+
   if (user) {
     // Authenticated: per-user plan-based limits
     const [plan, usage] = await Promise.all([
@@ -57,9 +77,22 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': '2592000' } },
       );
     }
-    // (Daily call limit could be enforced here too; keeping simple for now
-    // because token quota is the more meaningful cap.)
-    void dailyLimit(plan); // referenced to avoid tree-shake warning
+    // Critical #4: enforce per-plan daily call limit (free=15, pro=300,
+    // team=2000). Both the token cap and the daily cap are evaluated
+    // before the LLM call so the caller gets a clean 429.
+    const daily = await tryConsumeDailyCall(Number(user.id), plan);
+    if (!daily.ok) {
+      return NextResponse.json(
+        {
+          error: 'daily_limit_exceeded',
+          message: `Bạn đã dùng hết ${daily.limit.toLocaleString('vi-VN')} lượt hôm nay. Nâng cấp Pro để tăng quota.`,
+          limit: daily.limit,
+          used: daily.used,
+          upgradeUrl: '/pricing',
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
   } else {
     // Anonymous: per-IP rate limit
     const clientId = getClientId(req.headers);
@@ -81,24 +114,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Parse body
-  let body: EnhanceRequest;
-  try {
-    body = (await req.json()) as EnhanceRequest;
-  } catch {
-    return jsonError('Invalid JSON body.');
-  }
-
-  if (!body || typeof body.prompt !== 'string' || !body.prompt.trim()) {
-    return jsonError('Field "prompt" is required.');
-  }
-  if (body.prompt.length > MAX_INPUT_CHARS) {
-    return jsonError(`Prompt too long (max ${MAX_INPUT_CHARS} chars).`);
-  }
-
-  // 2.5 Plan-based model gate — free users can only use gemini-flash
-  const gate = await enforceModelGate(body.model);
-  if (gate.response) return gate.response;
+  // Plan-based model gate — free users can only use gemini-flash
   body.model = gate.model; // use the resolved model for the rest of the request
 
   // 3. Sensitive data warning (non-blocking)
@@ -156,6 +172,15 @@ export async function POST(req: NextRequest) {
     parsed = parseEnhanceResponse(result.text);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Parse error';
+    // Critical #7: the model already billed us for the tokens even if we
+    // couldn't parse the response. Charge the user so the LLM spend is
+    // recovered instead of leaking as revenue loss. Without this, a
+    // user could intentionally send garbage that triggers parse failures
+    // and we eat the cost.
+    if (user) {
+      const totalTokens = result.inputTokens + result.outputTokens;
+      await tryConsumeTokens(Number(user.id), totalTokens);
+    }
     return NextResponse.json(
       { error: 'parse_failed', message: msg, raw: result.text.slice(0, 500) },
       { status: 502 },
@@ -198,14 +223,22 @@ export async function POST(req: NextRequest) {
 
   // 8. Consume tokens for authenticated users. Cache HIT path doesn't consume.
   let tokenHeaders: Record<string, string> = {};
+  let tokenOverage = false;
   if (user) {
     const totalTokens = result.inputTokens + result.outputTokens;
     const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+    // High #6: the pre-LLM snapshot at the top of the handler can race
+    // with another concurrent call — both pass the check at e.g. 49,500
+    // tokens, but the conditional UPDATE in tryConsumeTokens (now atomic)
+    // rejects the second. Without honoring consume.ok, the user got the
+    // result "for free" anyway. Flag it via X-Token-Overage.
+    if (!consume.ok) tokenOverage = true;
     tokenHeaders = {
       'X-Token-Used': String(consume.usage.used),
       'X-Token-Quota': String(consume.usage.quota),
       'X-Token-Remaining': String(consume.usage.remaining),
       ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
+      ...(tokenOverage ? { 'X-Token-Overage': '1' } : {}),
     };
   }
 

@@ -8,10 +8,19 @@ describe('csp', () => {
     expect(csp).toContain("'strict-dynamic'");
   });
 
-  it('production: does NOT contain unsafe-inline or unsafe-eval', () => {
+  it('production: script-src does NOT contain unsafe-inline or unsafe-eval (XSS surface)', () => {
+    // Note: style-src intentionally allows 'unsafe-inline' for runtime
+    // styles (React particles, dynamic Tailwind arbitrary values, third-
+    // party widget overrides). Inline styles can't execute JS so the
+    // XSS risk is much lower than for inline script.
     const csp = buildProductionCsp('abc');
-    expect(csp).not.toContain("'unsafe-inline'");
-    expect(csp).not.toContain("'unsafe-eval'");
+    const scriptSrc = csp
+      .split(';')
+      .map((s) => s.trim())
+      .find((s) => s.startsWith('script-src'));
+    expect(scriptSrc).toBeDefined();
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
   });
 
   it('production: lists all 3 AI provider origins', () => {

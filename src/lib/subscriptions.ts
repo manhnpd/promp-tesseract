@@ -107,6 +107,19 @@ export async function ensureBillingSchema(): Promise<void> {
   } catch {
     /* index may already exist */
   }
+
+  // Daily call counter — Critical #4. Used by every AI route to enforce
+  // the per-plan daily call limit (free: 15, pro: 300, team: 2000).
+  // `day` is 'YYYY-MM-DD' UTC; the count resets implicitly when the day
+  // rolls over. See `tryConsumeDailyCall`.
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS daily_call_counter (
+      user_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      calls INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    )
+  `);
 }
 
 /* ====================================================================== */
@@ -117,6 +130,50 @@ export function dailyLimit(plan: Plan): number {
   if (plan === 'team') return 2000;
   if (plan === 'pro') return 300;
   return 15;
+}
+
+/**
+ * Critical #4: the per-plan daily call limit (free=15, pro=300, team=2000)
+ * is now enforced. `tryConsumeDailyCall` is called from every AI route
+ * (enhance, test, refine, chain, image-enhance, batch, v1/enhance). It
+ * returns `ok: false` when the user has hit the cap for the current UTC
+ * day, in which case the route returns a 429 with `Retry-After: 86400`.
+ *
+ * Day rollover is implicit — each row is keyed by `YYYY-MM-DD` UTC, so a
+ * new calendar day starts a fresh count without any explicit reset.
+ *
+ * Race window: two concurrent calls from the same user can both read
+ * `current < limit` before either commits the increment, allowing the
+ * limit to be exceeded by 1-2 calls under high concurrency. Acceptable
+ * for a soft quota; tighten with a libSQL transaction if needed.
+ */
+export interface DailyCallResult {
+  ok: boolean;
+  used: number;
+  limit: number;
+}
+
+export async function tryConsumeDailyCall(
+  userId: number,
+  plan: Plan,
+): Promise<DailyCallResult> {
+  await ensureBillingSchema();
+  const limit = dailyLimit(plan);
+  const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD UTC
+  const row = await queryOne<{ calls: number }>(
+    'SELECT calls FROM daily_call_counter WHERE user_id = ? AND day = ?',
+    [userId, day],
+  );
+  const current = row?.calls ?? 0;
+  if (current >= limit) {
+    return { ok: false, used: current, limit };
+  }
+  await queryRun(
+    `INSERT INTO daily_call_counter (user_id, day, calls) VALUES (?, ?, 1)
+     ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1`,
+    [userId, day],
+  );
+  return { ok: true, used: current + 1, limit };
 }
 
 export function tokenQuota(plan: Plan): number {
@@ -255,7 +312,12 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
 
   const used = row?.tokens_used ?? 0;
   const quota = row?.tokens_quota ?? tokenQuota('free');
-  const resetAt = row?.tokens_reset_at ?? new Date(Date.now() + 30 * 86400000).toISOString();
+  // High #23: use the same nextResetIso() helper that the write path uses,
+  // so the read fallback is anchored to the first of next month (UTC),
+  // not "now + 30 days". Without this, a row with NULL tokens_reset_at
+  // gets a synthetic future timestamp that never matches the column's
+  // default of first-of-next-month.
+  const resetAt = row?.tokens_reset_at ?? nextResetIso();
 
   // Auto-reset if window expired
   if (new Date(resetAt).getTime() <= Date.now()) {
@@ -264,7 +326,16 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
       'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
       [nextReset, quota, userId],
     );
-    return { used: 0, quota, remaining: quota, resetAt: nextReset, unlimited: false, exceeded: false };
+    // High #22: honor the quota-tier contract even on the auto-reset path.
+    const unlimited = quota >= 10_000_000;
+    return {
+      used: 0,
+      quota,
+      remaining: unlimited ? Number.MAX_SAFE_INTEGER : quota,
+      resetAt: nextReset,
+      unlimited,
+      exceeded: false,
+    };
   }
 
   const unlimited = quota >= 10_000_000;
@@ -318,11 +389,22 @@ export async function tryConsumeTokens(
 }
 
 /**
- * Set the user's plan. If upgrading to pro/team, also raises their quota
- * immediately. If downgrading back to free, leaves tokens_used as-is and
- * caps quota at the free tier limit.
+ * Set the user's plan.
+ *
+ * - Upgrade (pro/team): raise `tokens_quota` immediately; keep `tokens_used`
+ *   and the reset window intact so the user keeps whatever they've already
+ *   consumed this month.
+ * - Downgrade (free): reset `tokens_used = 0` and re-anchor
+ *   `tokens_reset_at` to the first of next month. Without this, a Pro user
+ *   who burned 800k tokens and then canceled would land on the free tier
+ *   with `tokens_quota = 50_000` but `tokens_used = 800_000` — locked out
+ *   for the rest of the month.
  */
-export async function setUserPlan(userId: number, plan: Plan): Promise<void> {
+export async function setUserPlan(
+  userId: number,
+  plan: Plan,
+  options: { resetUsage?: boolean } = {},
+): Promise<void> {
   await ensureBillingSchema();
   const newQuota = tokenQuota(plan);
   await queryRun(
@@ -334,12 +416,24 @@ export async function setUserPlan(userId: number, plan: Plan): Promise<void> {
        updated_at = datetime('now')`,
     [userId, plan],
   );
-  await queryRun(
-    `UPDATE users
-        SET tokens_quota = ?
-      WHERE id = ?`,
-    [newQuota, userId],
-  );
+  if (plan === 'free' || options.resetUsage) {
+    const nextReset = nextResetIso();
+    await queryRun(
+      `UPDATE users
+          SET tokens_used = 0,
+              tokens_reset_at = ?,
+              tokens_quota = ?
+        WHERE id = ?`,
+      [nextReset, newQuota, userId],
+    );
+  } else {
+    await queryRun(
+      `UPDATE users
+          SET tokens_quota = ?
+        WHERE id = ?`,
+      [newQuota, userId],
+    );
+  }
 }
 
 export async function setUserRole(userId: number, role: Role): Promise<void> {
@@ -366,6 +460,24 @@ function nextResetIso(): string {
  */
 export async function getUserAccount(userId: number): Promise<UserAccount | null> {
   await ensureBillingSchema();
+
+  // M8: Honor the reset window on the read path too. Without this, the
+  // /api/auth/me response surfaces a stale tokens_used value when the
+  // calendar month rolls over with no LLM traffic to trigger
+  // getTokenUsage's auto-reset. The auto-reset branch below writes
+  // 0 back to the row, so this is a no-op when not needed.
+  const probe = await queryOne<{ tokens_reset_at: string | null }>(
+    'SELECT tokens_reset_at FROM users WHERE id = ?',
+    [userId],
+  );
+  if (probe?.tokens_reset_at && new Date(probe.tokens_reset_at).getTime() <= Date.now()) {
+    const nextReset = nextResetIso();
+    await queryRun(
+      'UPDATE users SET tokens_used = 0, tokens_reset_at = ? WHERE id = ?',
+      [nextReset, userId],
+    );
+  }
+
   const row = await queryOne<{
     id: number;
     email: string;

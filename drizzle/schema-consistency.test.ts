@@ -9,8 +9,8 @@
  * Skips automatically if either schema is still a placeholder (P1.3 stub).
  */
 import { describe, it, expect } from 'vitest';
-import * as sqliteSchema from '../src/lib/db/schema.sqlite';
-import * as pgSchema from '../src/lib/db/schema.pg';
+import * as sqliteSchema from '../src/lib/drizzle/schema.sqlite';
+import * as pgSchema from '../src/lib/drizzle/schema.pg';
 
 const TABLE_RE = /^_placeholder$/;
 

@@ -2,12 +2,24 @@
  * Prompt repository — public gallery, private prompts, enhance results.
  *
  * Spec §7.1 / §7.2.
+ *
+ * ⚠️ Postgres-only — uses getPgClient() + Drizzle schema.pg. With the
+ * default SQLite dialect, these functions throw "POSTGRES_URL is
+ * required" at runtime. The canonical SQLite path for prompts is
+ * src/lib/data.ts (dataSavePrompt / dataListMyPrompts / dataGetPrompt /
+ * dataUpdatePrompt). New callers should use the data.ts path; this
+ * repo file exists for the planned v2 PG port (see src/lib/db/index.ts).
+ *
+ * Critical #10 — the two parallel implementations are a known debt.
+ * Consolidation is tracked separately; the priority right now is to
+ * keep both paths compiling and to ensure callers reach the SQLite
+ * path on the default dialect.
  */
 import { eq, and, desc, isNull, sql } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
-import { getPgClient } from '@/lib/db/client.pg';
-import { prompts } from '@/lib/db/schema.pg';
-import { RepoError, asRepoError } from '@/lib/db/errors';
+import { getPgClient } from '@/lib/drizzle/client.pg';
+import { prompts } from '@/lib/drizzle/schema.pg';
+import { RepoError, asRepoError } from '@/lib/drizzle/errors';
 
 type Prompt = InferSelectModel<typeof prompts>;
 type NewPrompt = InferInsertModel<typeof prompts>;

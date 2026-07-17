@@ -55,16 +55,23 @@ export async function GET(
     return NextResponse.redirect(`${appUrl}/login?error=oauth_state_mismatch`);
   }
 
-  // Clear state cookie (single-use)
-  cookieStore.delete(stateCookieName());
-
-  // Exchange code for user info
+  // Exchange code for user info. Note: keep the state cookie until the
+  // exchange succeeds so a transient failure (network blip, gateway
+  // rate limit) leaves the user able to retry without restarting the
+  // entire OAuth flow from /login.
   let userInfo;
+  let exchangeOk = false;
   try {
     userInfo = await exchangeCodeForUser(typedProvider, code, appUrl);
+    exchangeOk = true;
   } catch (err) {
     console.error('[OAUTH] exchange failed', err);
     return NextResponse.redirect(`${appUrl}/login?error=oauth_exchange_failed`);
+  }
+
+  // Clear state cookie now that the exchange succeeded.
+  if (exchangeOk) {
+    cookieStore.delete(stateCookieName());
   }
 
   if (!userInfo.email) {
