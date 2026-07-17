@@ -304,3 +304,34 @@ export const templateFavorites = pgTable('template_favorites', {
 }, (table) => [
   primaryKey({ columns: [table.userId, table.templateId], name: 'template_favorites_pkey' }),
 ]);
+
+/* ----------------------- 20. SESSIONS (auth hardening) ----------------------- */
+// Per docs/superpowers/specs/2026-07-17-auth-session-hardening-design.md
+// §4. Cookie carries sha256(id) so a DB row leak doesn't leak the
+// cookie value. Partial indexes keep the hot path (active sessions)
+// small and fast.
+export const sessions = pgTable('sessions', {
+  id: uuid('id').primaryKey().notNull(),
+  // FK to users(id) — added by the migration DDL. We don't reference
+  // the users table here because schema.pg.ts is the v2 port (no
+  // `users` table) and adding a stub would conflict with the actual
+  // deployed schema. The DDL generated from this file (and any
+  // hand-written migration) must include
+  //   `REFERENCES users(id) ON DELETE CASCADE`.
+  userId: bigint('user_id', { mode: 'number' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
+  ip: text('ip'),
+  userAgent: text('user_agent'),
+  deviceLabel: text('device_label'),
+  rotationGen: integer('rotation_gen').default(1).notNull(),
+}, (table) => [
+  // Lookup active sessions for a user.
+  index('idx_sessions_user_active').using('btree', table.userId)
+    .where(sql`revoked_at IS NULL`),
+  // Cleanup job: scan expired sessions.
+  index('idx_sessions_expires').using('btree', table.expiresAt)
+    .where(sql`revoked_at IS NULL`),
+]);
