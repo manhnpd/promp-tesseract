@@ -32,7 +32,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isSupabaseConfigured()) {
-    await ensureLocalSession(user.email);
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    await ensureLocalSession(user.email, undefined, { ip, userAgent: req.headers.get('user-agent') });
   }
 
   return NextResponse.json({ user });

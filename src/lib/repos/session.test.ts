@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import {
   createSession,
@@ -8,34 +8,35 @@ import {
   revokeAllForUser,
   listActiveSessionsForUser,
 } from './session';
-import { getPgClient } from '@/lib/db/client.pg';
-import { sessions } from '@/lib/db/schema.pg';
+import { db, queryRun } from '@/lib/db';
 
 const TEST_USER_ID = 999_999_999;
 const OTHER_USER_ID = 888_888_888;
 
-async function setup() {
-  // Clean any leftover sessions for these test users.
-  const db = getPgClient();
-  await db.delete(sessions).where(
-    // Use raw SQL since Drizzle's `inArray` for the userId filter
-    // is fine, but we want both test user IDs.
-    // Drizzle has `or()` for this.
-    // For simplicity, delete by user_id IN (...)
-    // (raw SQL is easier)
-    // We'll use Drizzle's or() to keep it portable.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (sessions.userId as any).inArray
-      ? // fallback if inArray not present
-        (sessions.userId as any).inArray([TEST_USER_ID, OTHER_USER_ID])
-      : // SQL fallback: use raw `inArray`
-        undefined,
+beforeAll(async () => {
+  // Ensure the `sessions` (and `users`) tables exist. FK is OFF in SQLite
+  // by default, but seed users anyway so tests stay valid if FK enforcement
+  // is ever turned on.
+  await db.ready();
+  await queryRun(
+    `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?), (?, ?, ?)`,
+    [
+      TEST_USER_ID,
+      `test-${TEST_USER_ID}@example.local`,
+      'x',
+      OTHER_USER_ID,
+      `test-${OTHER_USER_ID}@example.local`,
+      'x',
+    ],
   );
-  // Above might not compile if inArray isn't there. Use raw SQL.
-  await db.execute({
-    sql: 'DELETE FROM sessions WHERE user_id IN ($1, $2)',
-    args: [TEST_USER_ID, OTHER_USER_ID],
-  } as never);
+});
+
+async function setup() {
+  // Clean any leftover sessions for these test users before each case.
+  await queryRun('DELETE FROM sessions WHERE user_id IN (?, ?)', [
+    TEST_USER_ID,
+    OTHER_USER_ID,
+  ]);
 }
 
 describe('sessions repo', () => {
@@ -72,12 +73,11 @@ describe('sessions repo', () => {
 
   it('validateSession returns idle for old last_seen', async () => {
     const { id } = await createSession({ userId: TEST_USER_ID });
-    const db = getPgClient();
     const past = new Date(Date.now() - 25 * 60 * 60 * 1000);
-    await db.execute({
-      sql: 'UPDATE sessions SET last_seen_at = $1 WHERE id = $2',
-      args: [past.toISOString(), id],
-    } as never);
+    await queryRun('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [
+      past.toISOString(),
+      id,
+    ]);
     const r = await validateSession(id);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe('idle');
@@ -97,7 +97,7 @@ describe('sessions repo', () => {
     expect(await revokeSession(id, TEST_USER_ID)).toBe(0);
   });
 
-  it('revokeSession refuses to revoke another user\'s session', async () => {
+  it("revokeSession refuses to revoke another user's session", async () => {
     const { id } = await createSession({ userId: TEST_USER_ID });
     const n = await revokeSession(id, OTHER_USER_ID);
     expect(n).toBe(0);
@@ -112,7 +112,8 @@ describe('sessions repo', () => {
     // Now revoke b as well.
     const n2 = await revokeAllForUser(TEST_USER_ID);
     expect(n2).toBe(1);
-    void a; void c;
+    void a;
+    void c;
   });
 
   it('listActiveSessionsForUser returns only active', async () => {

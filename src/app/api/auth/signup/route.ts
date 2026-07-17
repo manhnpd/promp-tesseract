@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
 
   // For SQLite path, also start a local session
   if (!isSupabaseConfigured()) {
-    await ensureLocalSession(user.email, name);
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    await ensureLocalSession(user.email, name, { ip, userAgent: req.headers.get('user-agent') });
   }
 
   // Send welcome email (fire-and-forget — never block signup on email failure).
