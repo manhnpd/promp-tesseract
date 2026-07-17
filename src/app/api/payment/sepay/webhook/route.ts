@@ -34,7 +34,9 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   await ensureVnpaySchema();
   if (!isSepayConfigured()) {
-    return new NextResponse(null, { status: 503 });
+    // 200 (not 503) so SePay doesn't retry indefinitely.
+    console.error('[sepay/webhook] gateway not configured — dropping webhook');
+    return new NextResponse(null, { status: 200 });
   }
 
   const rawBody = await req.text();
@@ -58,6 +60,20 @@ export async function POST(req: NextRequest) {
   const payload = parseSepayWebhook(rawBody);
   if (!payload.order_id) {
     return new NextResponse(null, { status: 200 });
+  }
+
+  // Replay protection: reject webhooks older than 5 minutes. SePay's
+  // signature still verifies on a replay, so without this check a
+  // captured-and-replayed webhook could re-trigger the flow against
+  // a sale that has since been refunded or disputed. Idempotency at
+  // the sale-row level blocks the double-succeed; this blocks the
+  // re-trigger of any side effects beyond that.
+  if (payload.transaction_time) {
+    const ageMs = Date.now() - new Date(payload.transaction_time).getTime();
+    if (Number.isFinite(ageMs) && ageMs > 5 * 60_000) {
+      console.warn('[sepay/webhook] stale event, ignoring', { ageMs, orderId: payload.order_id });
+      return new NextResponse(null, { status: 200 });
+    }
   }
 
   const sale = await dataGetSaleBySepayOrderId(payload.order_id);

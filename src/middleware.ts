@@ -161,5 +161,9 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon|manifest|sw.js).*)'],
+  // Expanded exclusion list: PWA icons, robots, sitemap, security.txt,
+  // .well-known, and the manifest don't need CSP / rate-limit work.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|icon|icons|manifest|sw.js|robots.txt|sitemap.xml|\\.well-known|security.txt).*)',
+  ],
 };

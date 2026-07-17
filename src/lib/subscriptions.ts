@@ -460,6 +460,24 @@ function nextResetIso(): string {
  */
 export async function getUserAccount(userId: number): Promise<UserAccount | null> {
   await ensureBillingSchema();
+
+  // M8: Honor the reset window on the read path too. Without this, the
+  // /api/auth/me response surfaces a stale tokens_used value when the
+  // calendar month rolls over with no LLM traffic to trigger
+  // getTokenUsage's auto-reset. The auto-reset branch below writes
+  // 0 back to the row, so this is a no-op when not needed.
+  const probe = await queryOne<{ tokens_reset_at: string | null }>(
+    'SELECT tokens_reset_at FROM users WHERE id = ?',
+    [userId],
+  );
+  if (probe?.tokens_reset_at && new Date(probe.tokens_reset_at).getTime() <= Date.now()) {
+    const nextReset = nextResetIso();
+    await queryRun(
+      'UPDATE users SET tokens_used = 0, tokens_reset_at = ? WHERE id = ?',
+      [nextReset, userId],
+    );
+  }
+
   const row = await queryOne<{
     id: number;
     email: string;

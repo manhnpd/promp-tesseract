@@ -11,7 +11,15 @@ export async function GET(req: NextRequest) {
 
   if (scope === 'mine') {
     const user = await dataGetUser();
-    if (!user) return NextResponse.json({ prompts: [] });
+    // Authenticated-only scope — return 401 instead of an empty 200 list
+    // so the frontend can distinguish "logged out" from "logged in but no
+    // prompts yet" without inspecting a possibly-empty array.
+    if (!user) {
+      return NextResponse.json(
+        { error: 'unauthorized', message: 'Login required to list your prompts.' },
+        { status: 401 },
+      );
+    }
     const prompts = await dataListMyPrompts(user.id, limit);
     return NextResponse.json({ prompts: prompts.map(serialize) });
   }

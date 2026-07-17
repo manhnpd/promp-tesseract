@@ -29,7 +29,13 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   await ensureVnpaySchema();
   if (!isMomoConfigured()) {
-    return new NextResponse(null, { status: 503 });
+    // Return 200 (not 503) when the gateway isn't configured so MoMo
+    // doesn't retry indefinitely. The provider's IPN retry policy
+    // keeps firing on non-2xx — 503 would create an unbounded retry
+    // loop once MoMo credentials are added back without a server
+    // restart. Log loudly so the missing env var is visible.
+    console.error('[momo/ipn] gateway not configured — dropping IPN');
+    return new NextResponse(null, { status: 200 });
   }
 
   let rawBody = '';
