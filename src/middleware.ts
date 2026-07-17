@@ -4,6 +4,7 @@ import { generateNonce } from '@/lib/security/nonce';
 import { buildProductionCsp, buildDevCsp } from '@/lib/security/csp';
 import { checkLimit } from '@/lib/security/rate-limit';
 import { PERMISSIONS_POLICY } from '@/lib/security/permissions';
+import { verifyCsrf } from '@/lib/security/csrf';
 
 /**
  * Adds security headers + per-request CSP nonce to every response.
@@ -36,6 +37,16 @@ export async function middleware(req: NextRequest) {
       url.searchParams.set('next', pathname);
       return NextResponse.redirect(url);
     }
+  }
+
+  // CSRF check: state-changing methods need a valid X-CSRF-Token
+  // header. Safe methods and exempt paths pass through.
+  const csrf = await verifyCsrf(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { error: 'csrf_invalid', reason: csrf.reason },
+      { status: 403 },
+    );
   }
 
   // Rate limit: bucketFor() returns null for non-API paths, so the
