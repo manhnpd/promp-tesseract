@@ -18,14 +18,26 @@ npm run dev            # next dev (port 3000)
 npm run build          # next build
 npm run start          # next start (after build)
 npm run lint           # eslint . (flat config, eslint.config.mjs, ESLint 9)
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # tsc --noEmit (excludes drizzle/ — see Persistence)
 
 npm test               # vitest run (one-shot)
 npm run test:watch     # vitest (watch mode)
 npm run test:coverage  # vitest run --coverage (v8, covers src/lib/**)
+npm run test:db        # drizzle schema-consistency + migration-apply tests only
+
+npm run db:gen         # drizzle-kit generate for BOTH sqlite + pg
+npm run db:studio      # drizzle-kit studio (web UI for live DB)
+npm run db:diff        # drizzle-kit pull --print (introspect live DB)
+npm run db:up          # docker compose up -d   (local Postgres at :5432)
+npm run db:down        # docker compose down
+
+# Standalone scripts (run with tsx, do not commit the .db artifacts)
+npx tsx scripts/init-dev-db.ts          # apply current schema to ./data/app.db
+npx tsx scripts/list-tables.ts          # print tables in the active DB
+npx tsx scripts/templates-backfill.ts   # one-off template metadata backfill
 ```
 
-Tests use **Vitest** (`vitest.config.ts`), `environment: 'node'`, `@` alias mirrored from tsconfig. Only files matching `src/**/*.test.ts(x)` run; `page.tsx` / `*Page.tsx` are excluded. Existing suites are unit tests over `src/lib/**` (subscriptions, payment/*, teams/acl, templates-*). Run one file with `npx vitest run src/lib/payment/vnpay.test.ts`, or filter by name with `npx vitest run -t "quota"`. `vitest.setup.ts` is the place for global test setup (currently empty). Before committing, run `npm run typecheck && npm run lint && npm test` and exercise the affected route in `npm run dev`.
+Tests use **Vitest** (`vitest.config.ts`), `environment: 'node'`, `@` alias mirrored from tsconfig. Files matching `src/**/*.test.ts(x)` and `drizzle/**/*.test.ts` run; `page.tsx` / `*Page.tsx` are excluded. Existing suites are unit tests over `src/lib/**` (subscriptions, payment/*, teams/acl, templates-*) plus drizzle schema tests. Run one file with `npx vitest run src/lib/payment/vnpay.test.ts`, or filter by name with `npx vitest run -t "quota"`. `vitest.setup.ts` is the place for global test setup (currently empty). Before committing, run `npm run typecheck && npm run lint && npm test` and exercise the affected route in `npm run dev`.
 
 ## Required environment
 
@@ -33,7 +45,9 @@ LLM keys (set **at least one** of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE
 
 `DEFAULT_MODEL` selects the preferred provider. Note: the env default and the in-code fallbacks are not perfectly consistent — `provider.ts` falls back to `'gemini-flash'` while `enhance/route.ts` falls back to `'claude-haiku'` if `DEFAULT_MODEL` is unset. Set it explicitly to avoid surprises.
 
-`SESSION_PASSWORD` (32+ chars) is required for `iron-session` in production. `CRON_SECRET` must be set in production for `/api/cron/*` (Bearer-auth; dev calls allowed when unset). See `.env.example` for the full list (`TURSO_DATABASE_URL`, `ADMIN_EMAILS`, optional `UPSTASH_REDIS_REST_URL`/`TOKEN`, `EMAIL_PROVIDER_KEY`, OAuth client IDs/secrets, Stripe keys, VietQR config).
+`SESSION_PASSWORD` (32+ chars) is required for `iron-session` in production. `CRON_SECRET` must be set in production for `/api/cron/*` (Bearer-auth; dev calls allowed when unset). `DATABASE_DIALECT` (`sqlite` | `pg`) selects the Drizzle backend — defaults to `sqlite`. See `.env.example` for the full list (`TURSO_DATABASE_URL`, `ADMIN_EMAILS`, optional `UPSTASH_REDIS_REST_URL`/`TOKEN`, `EMAIL_PROVIDER_KEY`, OAuth client IDs/secrets, Stripe keys, VietQR config, VNPay/MoMo/SePay credentials).
+
+`.env.example` ships with a real-looking Google API key — rotate it before publishing the repo anywhere public.
 
 ## Request flow for `/api/enhance`
 
@@ -62,15 +76,25 @@ A `GET /api/enhance` returns a cheap health check `{ status, endpoint, timestamp
 
 When adding a new provider: implement `call*`, add an entry to `FALLBACK_ORDER`, add an `AIModel` union member in `src/lib/types.ts`, and add an `envAvailable` case. Then add the new provider's API host to the CSP `connect-src` list in `src/middleware.ts`.
 
-## Persistence
+## Persistence — three layers, keep them straight
 
-Two coexisting paths; do not mix:
+The codebase is mid-migration from hand-written SQL to Drizzle ORM. There are **two parallel backends** and **one enforced import boundary**:
 
-- **Local / Turso (libSQL)** — `src/lib/db.ts`. If `TURSO_DATABASE_URL` is set, uses libSQL; otherwise creates `./data/app.db` (gitignored) and auto-runs schema on first call (`ensureSchema` / `ensureBillingSchema`). Exports `queryOne / queryAll / queryRun`. Default backend.
-- **Supabase** — `supabase/schema.sql` is the full Postgres schema with RLS policies and an `on_auth_user_created` trigger that mirrors `auth.users` → `public.profiles`. Used for the hosted auth + gallery features.
-- **Session** — `iron-session` (`src/lib/auth.ts`, cookie `pt_session`, 30-day TTL). `requireUser()` throws — wrap server components/routes that need auth.
+1. **Legacy libSQL/Turso layer** — `src/lib/db.ts`. If `TURSO_DATABASE_URL` is set, uses libSQL over HTTP; otherwise creates `./data/app.db` (gitignored) and runs `ensureSchema` / `ensureBillingSchema` on first call. Exports `queryOne / queryAll / queryRun`. Still in active use for auth (`data.ts`), billing (`repos/payment.ts`), audit (`repos/audit.ts`), and session tables — these wrote SQL long before Drizzle arrived and have not been ported.
+2. **Drizzle ORM layer** — `src/lib/db/` directory:
+   - `index.ts` exports `getDialect()` (reads `DATABASE_DIALECT`, defaults to `sqlite`) and `getDb()` (returns either `client.sqlite` or `client.pg`).
+   - `schema.sqlite.ts` + `relations.sqlite.ts` define the SQLite schema.
+   - `schema.pg.ts` + `relations.pg.ts` define the Postgres schema.
+   - `schema.types.ts` holds the shared TS types.
+   - `errors.ts` defines `RepoError` + `asRepoError()` — every repo throws these so callers can distinguish infra vs domain failures.
+   - Migrations live in `drizzle/migrations.sqlite/` and `drizzle/migrations.pg/` (gitignored generation target — but currently committed for reproducibility). Note `drizzle/` is **excluded** from `tsconfig.json`, so `npm run typecheck` does not validate SQL / generated `schema.ts`. Run `npm run test:db` to check schema consistency instead.
+3. **Repo boundary** — `src/lib/repos/`. **This is the only place outside `src/lib/db/` allowed to import the Drizzle schema directly.** ESLint (`eslint.config.mjs`) enforces a `no-restricted-imports` rule that bans `@/lib/db/schema.sqlite`, `@/lib/db/schema.pg`, `@/lib/db/relations.*` from anywhere else (API routes, server components, scripts). Application code must call a repo function. Existing repos: `audit.ts`, `auth.ts`, `email.ts`, `like.ts`, `payment.ts`, `prompt.ts`, `session.ts`, `subscription.ts`, `team.ts`, `template.ts`, `user.ts`. They bridge the legacy `queryAll/queryOne/queryRun` API and the new Drizzle path.
 
-User-facing reads/writes go through `src/lib/data.ts` (`dataGetUser`, etc.) so the two backends stay swappable.
+**Before adding new schema tables:** write the schema in **both** `schema.sqlite.ts` and `schema.pg.ts`, run `npm run db:gen` (generates migrations for both), commit the generated SQL, then add a repo function and call it from your route.
+
+`src/lib/data.ts` is a separate auth/session façade that wraps `db.ts` directly (legacy SQL path); it has its own `dataSignUp / dataSignIn / dataGetUser / …` exports. Read-side helpers `src/lib/queries.ts`, `src/lib/admin-queries.ts`, `src/lib/community-queries.ts` use raw SQL against the legacy libSQL path.
+
+The `supabase/schema.sql` Postgres schema (with RLS policies and `on_auth_user_created` trigger) is **not** wired into the active DB — it exists for the hosted auth + gallery feature on a separate deployment.
 
 ## Middleware (`src/middleware.ts`)
 
@@ -127,4 +151,4 @@ These live alongside the enhance pipeline and are easy to miss:
 - `next.config.mjs` sets `experimental.serverActions.bodySizeLimit: '2mb'` for batch uploads.
 - Cache key includes `persona` and `outputFormat` — changing those parameters in the UI misses cache as expected, but do not remove fields from the key without considering stale hits.
 - Vietnamese is the default language for the enhance response unless `language: 'en'` is passed.
-- `.env.example` ships with a real-looking Google API key — rotate it before publishing the repo anywhere public.
+- Repo functions must throw `RepoError` (from `@/lib/db/errors`) for any DB-side failure — wrap raw errors via `asRepoError()` so callers can distinguish infra failures from domain errors.
