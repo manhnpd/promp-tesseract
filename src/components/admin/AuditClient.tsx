@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Search,
@@ -46,6 +47,7 @@ const PAGE_SIZE = 50;
  *   page    — 1-based page index, increments when user clicks "Xem thêm"
  */
 export function AuditClient({ entries, total, actionTypes }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();

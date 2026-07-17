@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Cookie, X } from 'lucide-react';
 import { Button } from '@/components/enhance/Select';
 
@@ -26,6 +27,7 @@ function read(): Consent | null {
 }
 
 export function CookieConsent() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [analytics, setAnalytics] = useState(true);

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useT } from '@/lib/i18n';
 import { Sparkles, Check } from 'lucide-react';
 
 interface Benefit {
@@ -36,6 +37,7 @@ export function AuthShell({
   benefits,
   brandFooter,
 }: Props) {
+  const { t } = useT();
   return (
     <div className="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden">
       {/* Decorative gradient orbs — visible on right side too */}

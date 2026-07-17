@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -44,6 +45,7 @@ const STEPS: Step[] = [
  * the same device. Replay via Settings > "Xem lại hướng dẫn" (future).
  */
 export function OnboardingTour() {
+  const { t } = useT();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);

@@ -1,6 +1,7 @@
 'use client';
 
 import { Sparkles, Loader2, AlertTriangle, Check } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { useEffect, useState, useRef } from 'react';
 import { Button, Card } from './Select';
 import { EnhanceControls } from './EnhanceControls';
@@ -20,6 +21,7 @@ const EXAMPLES = [
 ];
 
 export function EnhanceForm({ onResult, defaultPrompt }: Props) {
+  const { t } = useT();
   const [prompt, setPrompt] = useState(defaultPrompt ?? '');
   const [opts, setOpts] = useState<Partial<EnhanceRequest>>({
     framework: 'auto',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, QrCode, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -26,6 +27,7 @@ const POLL_INTERVAL_MS = 3_000;
 const POLL_TIMEOUT_MS = 5 * 60_000; // 5 minutes
 
 export function SePayButton({ listingId, priceCents, currency }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [modal, setModal] = useState<ModalState>('closed');

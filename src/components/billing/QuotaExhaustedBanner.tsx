@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, X, Crown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -50,6 +51,7 @@ function daysUntilReset(resetAt: string): number {
 }
 
 export function QuotaExhaustedBanner() {
+  const { t } = useT();
   const router = useRouter();
   const [user, setUser] = useState<MeUser | null>(null);
   const [loaded, setLoaded] = useState(false);

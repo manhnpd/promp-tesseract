@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useT } from '@/lib/i18n';
 import { ShoppingCart, Eye, Sparkles } from 'lucide-react';
 import type { MarketplaceListing } from '@/lib/marketplace/queries';
 
@@ -15,6 +16,7 @@ function formatPrice(cents: number, currency: string): string {
 }
 
 export function ListingCard({ listing }: Props) {
+  const { t } = useT();
   const preview = listing.prompt_body.split('\n').slice(0, listing.preview_lines).join('\n');
 
   return (

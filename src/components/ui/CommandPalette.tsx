@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
@@ -33,6 +34,7 @@ interface Command {
 const PALETTE_OPEN_EVENT = 'po:palette:open';
 
 export function openCommandPalette() {
+  const { t } = useT();
   window.dispatchEvent(new CustomEvent(PALETTE_OPEN_EVENT));
 }
 

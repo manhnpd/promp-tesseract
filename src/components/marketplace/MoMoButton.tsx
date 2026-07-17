@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, Smartphone } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -24,6 +25,7 @@ function formatPrice(cents: number, currency: string): string {
  * Hidden for non-VND listings (MoMo only supports VND).
  */
 export function MoMoButton({ listingId, priceCents, currency }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [loading, setLoading] = useState(false);

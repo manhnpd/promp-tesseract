@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import {
@@ -50,6 +51,7 @@ interface MobileUser {
 const SWIPE_CLOSE_THRESHOLD = 80;
 
 export function MobileMenu({ user }: { user: MobileUser | null }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -483,7 +485,7 @@ export function MobileMenu({ user }: { user: MobileUser | null }) {
                   <span className="relative grid h-6 w-6 place-items-center rounded-md bg-destructive/20 transition-transform group-hover:scale-110">
                     <LogOut className="h-3.5 w-3.5" />
                   </span>
-                  <span className="relative flex-1 text-left">Đăng xuất</span>
+                  <span className="relative flex-1 text-left">t('auth.signout')</span>
                 </button>
               </div>
             ) : null}

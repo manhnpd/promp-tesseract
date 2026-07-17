@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { EnhanceForm } from '@/components/enhance/EnhanceForm';
 import { EnhanceResult } from '@/components/enhance/EnhanceResult';
 import { RelativeTime } from '@/components/ui/RelativeTime';
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function EnhanceWorkspace({ defaultExample, onboard, autorun }: Props = {}) {
+  const { t } = useT();
   const [result, setResult] = useState<EnhanceResponse | null>(null);
   const [history, setHistory] = useState<EnhanceResponse[]>([]);
   const [seed] = useState(defaultExample ?? '');

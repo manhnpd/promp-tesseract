@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function AcceptInviteForm({ token, teamName }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [loading, setLoading] = useState(false);

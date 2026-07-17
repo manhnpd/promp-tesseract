@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Link2, Loader2, AlertTriangle, ArrowRight, Copy, Check } from 'lucide-react';
 import { Button, Card, Badge } from '@/components/enhance/Select';
 
@@ -25,6 +26,7 @@ const EXAMPLES = [
 ];
 
 export function ChainClient() {
+  const { t } = useT();
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

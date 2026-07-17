@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import {
   MessageCircle,
   Pencil,
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function CommentSection({ promptId }: Props) {
+  const { t } = useT();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [comments, setComments] = useState<CommentRow[] | null>(null);
   const [showForm, setShowForm] = useState(false);

@@ -808,3 +808,5 @@ const EN_EXTRA: Dict = {
 const _merge = Object.assign(VI, VI_EXTRA);
 const _mergeEn = Object.assign(EN, EN_EXTRA);
 const _ = _merge; const __ = _mergeEn; // satisfy noUnused
+
+// Settings page (added 2026-07-17)

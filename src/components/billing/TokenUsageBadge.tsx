@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Coins, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -61,6 +62,7 @@ function colorFor(pct: number): {
 const POLL_INTERVAL_MS = 30_000;
 
 export function TokenUsageBadge() {
+  const { t } = useT();
   const router = useRouter();
   const [user, setUser] = useState<MeUser | null>(null);
   const [loaded, setLoaded] = useState(false);

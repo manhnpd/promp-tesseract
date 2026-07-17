@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Pencil } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import type { EnhanceChange } from '@/lib/types';
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function ExplainPanel({ changes }: Props) {
+  const { t } = useT();
   if (!changes.length) return null;
   return (
     <ol className="space-y-2">

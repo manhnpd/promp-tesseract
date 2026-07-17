@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 
@@ -18,6 +19,7 @@ const EXAMPLES = [
  * Renders a cluster of pill-style buttons. Pure client component.
  */
 export function HeroTryItCTA() {
+  const { t } = useT();
   const router = useRouter();
   const search = useSearchParams();
   const autorun = search.get('autorun') === '1';

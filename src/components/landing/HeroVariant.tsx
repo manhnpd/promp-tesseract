@@ -1,6 +1,7 @@
 'use client';
 
 import { Sparkles, Wand2, Trophy } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { useEffect, useRef } from 'react';
 import { HeroTryItCTA } from './HeroTryItCTA';
 import type { AbVariant } from '@/lib/ab';
@@ -14,6 +15,7 @@ interface Props {
  * Fires an exposure event exactly once per page load (sessionStorage dedup).
  */
 export function HeroVariant({ variant }: Props) {
+  const { t } = useT();
   const sentRef = useRef(false);
 
   useEffect(() => {

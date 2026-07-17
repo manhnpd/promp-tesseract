@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Mail, Loader2, Copy, Check } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function InviteDialog({ teamId }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);

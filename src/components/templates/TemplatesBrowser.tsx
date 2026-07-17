@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -33,6 +34,7 @@ export function TemplatesBrowser({
   initialCategory?: string;
   initialSubCategory?: string;
 } = {}) {
+  const { t } = useT();
   const router = useRouter();
   const search = useSearchParams();
   const isValidCategory = (v: string): v is TemplateCategory =>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Loader2, Shield, ShieldCheck, ChevronDown } from 'lucide-react';
 import { Card } from '@/components/enhance/Select';
@@ -31,6 +32,7 @@ const PLAN_STYLES: Record<AdminUserRowExt['plan'], string> = {
 };
 
 export function UsersClient({ users: initial }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const [users, setUsers] = useState(initial);
   const [search, setSearch] = useState('');

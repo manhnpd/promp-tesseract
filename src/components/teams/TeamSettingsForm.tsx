@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Save, LogOut, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -35,6 +36,7 @@ export function TeamSettingsForm({
   isOwner,
   isCurrentUserOwner,
 }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState(currentName);

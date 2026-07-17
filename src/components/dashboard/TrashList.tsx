@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Trash2, RotateCcw } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function TrashList({ items: initial }: Props) {
+  const { t } = useT();
   const [items, setItems] = useState(initial);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [emptying, setEmptying] = useState(false);

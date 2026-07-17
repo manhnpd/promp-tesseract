@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, ShoppingCart } from 'lucide-react';
@@ -44,6 +45,7 @@ interface IntentData {
 }
 
 export function PurchaseButton({ listingId, priceCents, currency }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [loading, setLoading] = useState(false);

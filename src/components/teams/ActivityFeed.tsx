@@ -1,6 +1,7 @@
 'use client';
 
 import { MessageSquare, UserPlus, Share2, Share } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import type { TeamEvent } from '@/lib/teams/activity';
 
@@ -58,6 +59,7 @@ function truncate(s: string, n: number) {
 }
 
 export function ActivityFeed({ events }: Props) {
+  const { t } = useT();
   if (events.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card/30 p-8 text-center text-sm text-muted-foreground">

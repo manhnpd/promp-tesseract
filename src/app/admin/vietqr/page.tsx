@@ -13,7 +13,7 @@ export default function VietQrAdminPage() {
     <AdminGuard>
       <Suspense
         fallback={
-          <div className="p-8 text-center text-muted-foreground">Đang tải…</div>
+          <div className="p-8 text-center text-muted-foreground">t('common.loading')</div>
         }
       >
         <VietQrClient />

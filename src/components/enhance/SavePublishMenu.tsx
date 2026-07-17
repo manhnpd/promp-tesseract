@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import {
   Bookmark,
   Globe,
@@ -28,6 +29,7 @@ interface MetadataSuggestion {
 }
 
 export function SavePublishMenu({ result }: Props) {
+  const { t } = useT();
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   const [published, setPublished] = useState(false);

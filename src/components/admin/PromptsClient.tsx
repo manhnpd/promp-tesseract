@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -24,6 +25,7 @@ interface Props {
 type Filter = 'all' | 'public' | 'private';
 
 export function PromptsClient({ prompts: initial }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, PartyPopper } from 'lucide-react';
 import { Button } from '@/components/enhance/Select';
@@ -8,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 
 /** Shown on /settings?upgraded=1 after returning from Stripe Checkout. */
 export function StripeWelcome() {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
 

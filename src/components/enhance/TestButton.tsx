@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { FlaskConical, Loader2 } from 'lucide-react';
 import { Button } from './Select';
 import { MagicRefine } from './MagicRefine';
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function TestButton({ prompt, model = 'claude-haiku', onPromptChange }: Props) {
+  const { t } = useT();
   const [loading, setLoading] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

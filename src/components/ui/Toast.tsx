@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useCallback, useState, useRef, type ReactNode } from 'react';
+import { useT } from '@/lib/i18n';
 import { CheckCircle2, XCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +39,7 @@ export function useToast(): ToastApi {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useT();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const counterRef = useRef(0);
 

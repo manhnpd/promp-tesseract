@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import type { Template } from '@/data/templates';
 import { TEMPLATE_CATEGORIES } from '@/data/templates';
@@ -27,6 +28,7 @@ export function TemplateDetailModal({
   stats,
   authState,
 }: TemplateDetailModalProps) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [copied, setCopied] = useState(false);

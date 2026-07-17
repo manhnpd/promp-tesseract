@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Key, Copy, Trash2, Plus, Loader2, Check } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
 import { useToast } from '@/components/ui/Toast';
@@ -15,6 +16,7 @@ interface ApiKeyRow {
 }
 
 export function ApiKeyManager() {
+  const { t } = useT();
   const [keys, setKeys] = useState<ApiKeyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);

@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import {
   Check,
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export function EnhanceResult({ result }: Props) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [currentEnhanced, setCurrentEnhanced] = useState(result.enhanced);
   const toast = useToast();

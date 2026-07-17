@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, Banknote } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -26,6 +27,7 @@ function formatPrice(cents: number, currency: string): string {
  * is hidden by the parent (or shows a "VND only" tooltip).
  */
 export function VNPayButton({ listingId, priceCents, currency }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [loading, setLoading] = useState(false);

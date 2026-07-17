@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function CancelInviteButton({ teamId, inviteId, email }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);

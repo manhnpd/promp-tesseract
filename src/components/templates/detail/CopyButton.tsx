@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
@@ -33,6 +34,7 @@ export async function copyTextToClipboard(text: string): Promise<void> {
 }
 
 export function CopyButton({ text, className }: CopyButtonProps) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   const toast = useToast();
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

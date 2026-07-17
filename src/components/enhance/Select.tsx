@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { useT } from '@/lib/i18n';
 import type { ButtonHTMLAttributes, SelectHTMLAttributes } from 'react';
 import { forwardRef } from 'react';
 
@@ -57,6 +58,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
 Select.displayName = 'Select';
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  const { t } = useT();
   return (
     <div
       className={cn(

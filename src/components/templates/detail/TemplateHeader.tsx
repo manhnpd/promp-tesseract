@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useT } from '@/lib/i18n';
 import { ArrowLeft, ArrowRight, Check, Copy, Lock } from 'lucide-react';
 import type { Template } from '@/data/templates';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,7 @@ export function TemplateHeader({
   onCopy,
   onUse,
 }: TemplateHeaderProps) {
+  const { t } = useT();
   const isPro = authState === 'pro';
   const user = authState !== 'anonymous';
 

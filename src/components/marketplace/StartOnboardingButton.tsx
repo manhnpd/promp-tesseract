@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Loader2, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function StartOnboardingButton({ className, label = 'Bắt đầu onboarding Stripe' }: Props) {
+  const { t } = useT();
   const [loading, setLoading] = useState(false);
   const toast = useToast();
 

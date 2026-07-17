@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import {
   Loader2,
@@ -113,6 +114,7 @@ function formatPricePreview(whole: number, currency: Currency): string {
 }
 
 export function NewListingForm({ mode = 'create', initial }: FormProps = {}) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   // localStorage autosave only in create mode — in edit mode we don't want

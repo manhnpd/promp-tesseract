@@ -1,6 +1,7 @@
 'use client';
 
 import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer } from 'recharts';
+import { useT } from '@/lib/i18n';
 import type { EnhanceResponse } from '@/lib/types';
 
 interface Props {
@@ -16,6 +17,7 @@ const LABELS: Record<keyof EnhanceResponse['quality'], string> = {
 };
 
 export function QualityScore({ quality }: Props) {
+  const { t } = useT();
   const data = (Object.keys(quality) as Array<keyof typeof quality>).map((k) => ({
     dimension: LABELS[k],
     score: quality[k],

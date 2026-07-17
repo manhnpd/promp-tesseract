@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function TemplateCard({ template }: Props) {
+  const { t } = useT();
   const router = useRouter();
 
   function use(e?: React.MouseEvent) {

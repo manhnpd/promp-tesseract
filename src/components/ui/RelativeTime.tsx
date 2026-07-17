@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 
 /**
  * Live-updating relative time. Re-renders every 30 seconds so timestamps
@@ -46,6 +47,7 @@ export function RelativeTime({
   className,
   showAbsoluteTitle = true,
 }: Props) {
+  const { t } = useT();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -100,6 +101,7 @@ const PROVIDERS: Array<{
  * POST /api/payment/{vnpay,momo,sepay}/create endpoints.
  */
 export function CheckoutClient({ listing, isLoggedIn }: CheckoutClientProps) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [provider, setProvider] = useState<ProviderId>('vnpay');

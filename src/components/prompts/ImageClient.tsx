@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Sparkles, Loader2, AlertTriangle, Copy, Check } from 'lucide-react';
 import { Button, Card, Badge } from '@/components/enhance/Select';
 
@@ -22,6 +23,7 @@ const EXAMPLES = [
 ];
 
 export function ImageClient() {
+  const { t } = useT();
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

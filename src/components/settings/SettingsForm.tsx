@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Save, Trash2, Loader2 } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function SettingsForm({ initial, backend }: Props) {
+  const { t } = useT();
   const toast = useToast();
   const [name, setName] = useState(initial.name);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>(

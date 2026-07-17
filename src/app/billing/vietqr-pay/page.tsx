@@ -8,7 +8,7 @@ export default function VietQrPayPage() {
     <Suspense
       fallback={
         <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
-          <p className="text-muted-foreground">Đang tải…</p>
+          <p className="text-muted-foreground">t('common.loading')</p>
         </main>
       }
     >

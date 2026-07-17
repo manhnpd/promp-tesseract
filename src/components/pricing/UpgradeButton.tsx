@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Loader2, Sparkles, Crown, Building } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function UpgradeButton({ plan, label, icon, href, className, feature }: Props) {
+  const { t } = useT();
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const toast = useToast();

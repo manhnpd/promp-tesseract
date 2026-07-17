@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import type {
   AIModel,
   EnhanceRequest,
@@ -65,6 +66,7 @@ const PERSONAS: Array<{ value: Persona; label: string }> = [
 ];
 
 export function EnhanceControls({ onChange, value, disabled }: Props) {
+  const { t } = useT();
   const [framework, setFramework] = useState<Framework>(value.framework ?? 'auto');
   const [model, setModel] = useState<AIModel>(value.model ?? 'gemini-flash');
   const [granularity, setGranularity] = useState<Granularity>(

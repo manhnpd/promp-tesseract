@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { Loader2, Sparkles, Mail, Check } from 'lucide-react';
 import { Button, Card } from '@/components/enhance/Select';
 
 export function ForgotPasswordForm() {
+  const { t } = useT();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);

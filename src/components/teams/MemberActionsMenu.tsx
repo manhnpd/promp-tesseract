@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Trash2, UserCog } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -42,6 +43,7 @@ export function MemberActionsMenu({
   isSelf,
   isOwner,
 }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);

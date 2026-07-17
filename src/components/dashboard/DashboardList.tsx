@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import {
   Trash2,
@@ -41,6 +42,7 @@ interface Props {
 type Sort = 'newest' | 'oldest' | 'most_viewed';
 
 export function DashboardList({ prompts: initial }: Props) {
+  const { t } = useT();
   const [prompts, setPrompts] = useState(initial);
   const [busyId, setBusyId] = useState<number | string | null>(null);
   const [search, setSearch] = useState('');

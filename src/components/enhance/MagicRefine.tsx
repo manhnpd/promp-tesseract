@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import {
   Sparkles,
   Loader2,
@@ -58,6 +59,7 @@ const newIterId = () => nextIterId++;
  * export the whole conversation as Markdown / JSON.
  */
 export function MagicRefine({ enhancedPrompt, output, onApplied }: Props) {
+  const { t } = useT();
   const toast = useToast();
   const [iterations, setIterations] = useState<Iteration[]>([]);
   /** `feedback` for the next refine() — local form state. */

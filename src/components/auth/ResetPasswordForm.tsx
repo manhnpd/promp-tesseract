@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense as ReactSuspense } from 'react';
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -152,6 +153,7 @@ function ResetPasswordInner() {
 }
 
 export function ResetPasswordForm() {
+  const { t } = useT();
   return (
     <ReactSuspense>
       <ResetPasswordInner />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { AlertCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,6 +15,7 @@ import { cn } from '@/lib/utils';
 const POLL_INTERVAL_MS = 60_000;
 
 export function PaymentFailedBanner() {
+  const { t } = useT();
   const [failedCount, setFailedCount] = useState(0);
   const [dismissed, setDismissed] = useState(false);
 

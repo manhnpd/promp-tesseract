@@ -1,6 +1,7 @@
 'use client';
 
 import { Crown, Sparkles, Building } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { Card } from '@/components/enhance/Select';
 import Link from 'next/link';
 
@@ -15,6 +16,7 @@ const PLAN_META = {
 };
 
 export function PlanCard({ plan }: Props) {
+  const { t } = useT();
   const meta = PLAN_META[plan];
   const Icon = meta.icon;
 

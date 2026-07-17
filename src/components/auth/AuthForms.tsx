@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useId, useEffect } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -67,6 +68,7 @@ function oauthErrorMessage(code: string | null): string | null {
  * but user can switch tabs without navigating.
  */
 export function AuthForm({ initialMode = 'login', providers }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const search = useSearchParams();
   // Default after auth: signup -> onboard flow (?), login -> dashboard

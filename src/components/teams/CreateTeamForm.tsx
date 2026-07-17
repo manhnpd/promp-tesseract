@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2 } from 'lucide-react';
 import { Card } from '@/components/enhance/Select';
 import { useToast } from '@/components/ui/Toast';
 
 export function CreateTeamForm() {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState('');

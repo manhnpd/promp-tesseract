@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { useHotkeys } from '@/lib/hooks/useHotkeys';
 
@@ -21,6 +22,7 @@ const BINDINGS: Binding[] = [
 ];
 
 export function openShortcutsHelp() {
+  const { t } = useT();
   window.dispatchEvent(new CustomEvent(OPEN_EVENT));
 }
 

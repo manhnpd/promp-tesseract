@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { XCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
@@ -17,6 +18,7 @@ interface Props {
  * Backend: POST /api/stripe/cancel-subscription
  */
 export function CancelSubscriptionButton({ plan }: Props) {
+  const { t } = useT();
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);

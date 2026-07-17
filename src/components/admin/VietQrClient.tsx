@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import {
   QrCode,
@@ -30,6 +31,7 @@ interface Payment {
 type Filter = 'pending' | 'confirmed';
 
 export function VietQrClient() {
+  const { t } = useT();
   const router = useRouter();
   const toast = useToast();
   const [filter, setFilter] = useState<Filter>('pending');
@@ -132,7 +134,7 @@ export function VietQrClient() {
 
       {/* List */}
       {loading && payments.length === 0 ? (
-        <Card className="p-8 text-center text-muted-foreground">Đang tải…</Card>
+        <Card className="p-8 text-center text-muted-foreground">t('common.loading')</Card>
       ) : payments.length === 0 ? (
         <Card className="p-12 text-center">
           {filter === 'pending' ? (

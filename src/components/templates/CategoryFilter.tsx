@@ -1,6 +1,7 @@
 'use client';
 
 import { TEMPLATE_CATEGORIES, type TemplateCategory } from '@/data/templates';
+import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function CategoryFilter({ active, onChange, counts }: Props) {
+  const { t } = useT();
   const items: Array<{ id: TemplateCategory | 'all'; name: string; icon: string }> = [
     { id: 'all', name: 'Tất cả', icon: '✨' },
     ...TEMPLATE_CATEGORIES,

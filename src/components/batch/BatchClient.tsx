@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, type DragEvent } from 'react';
+import { useT } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -55,6 +56,7 @@ export function BatchClient({
   initialLimit = 20,
   initialPlan = 'free',
 }: Props) {
+  const { t } = useT();
   const [text, setText] = useState('');
   const [items, setItems] = useState<string[]>([]);
   const [results, setResults] = useState<BatchItem[] | null>(null);

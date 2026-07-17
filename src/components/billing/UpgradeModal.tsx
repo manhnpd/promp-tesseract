@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Sparkles, Building, Loader2, Check } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -59,6 +60,7 @@ const PLAN_CARDS: Array<{
  * Shows plan options inline + 1-click checkout (Stripe → VietQR fallback).
  */
 export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props) {
+  const { t } = useT();
   const [loading, setLoading] = useState<Plan | null>(null);
   const router = useRouter();
   const toast = useToast();

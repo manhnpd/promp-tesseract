@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import type { Template } from '@/data/templates';
 import { cn } from '@/lib/utils';
 import { CopyButton } from './CopyButton';
@@ -13,6 +14,7 @@ interface TemplatePromptProps {
 }
 
 export function TemplatePrompt({ template, tokens }: TemplatePromptProps) {
+  const { t } = useT();
   const [showPrompt, setShowPrompt] = useState(true);
   const [visibleText, isDone] = useTypewriter(showPrompt ? template.prompt : '', 4);
   const promptLines = useMemo(() => template.prompt.split('\n'), [template.prompt]);

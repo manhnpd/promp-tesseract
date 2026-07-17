@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useT } from '@/lib/i18n';
 import { diffText } from '@/lib/diff';
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
  * `original.trim()` empty => render enhanced as fully-added.
  */
 export function DiffView({ original, enhanced, animated = true }: Props) {
+  const { t } = useT();
   const parts = useMemo(() => diffText(original, enhanced), [original, enhanced]);
 
   if (!original.trim()) {

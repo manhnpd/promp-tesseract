@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { CreditCard, ExternalLink, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
@@ -18,6 +19,7 @@ interface Props {
  * Uses Stripe's billing portal session API. Returns a `url` we redirect to.
  */
 export function StripePortalButton({ customerId }: Props) {
+  const { t } = useT();
   const toast = useToast();
   const [loading, setLoading] = useState(false);
 
