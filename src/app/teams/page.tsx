@@ -6,17 +6,23 @@ import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { queryAll } from '@/lib/db';
 import { CreateTeamForm } from '@/components/teams/CreateTeamForm';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
-export const metadata = {
-  title: 'Teams · PrompTesseract',
-  description: 'Tạo team, mời thành viên, chia sẻ prompt và cộng tác.',
-};
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('team.title', locale)} · PrompTesseract`,
+    description: serverT('team.metaDescription', locale),
+  };
+}
 
 export const dynamic = 'force-dynamic';
 
 export default async function TeamsPage() {
   const user = await dataGetUser();
   if (!user) redirect('/login?next=/teams');
+  const locale = await getServerLocale();
+  const t = (k: string) => serverT(k, locale);
 
   const teams = await queryAll<{
     id: number;
@@ -45,10 +51,10 @@ export default async function TeamsPage() {
           <div>
             <h1 className="flex items-center gap-2 text-3xl font-bold sm:text-4xl">
               <Users className="h-7 w-7 text-primary" />
-              Teams
+              {t('team.title')}
             </h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">
-              Tạo team, mời thành viên qua email, chia sẻ prompt và cộng tác với nhau.
+              {t('team.subtitle')}
             </p>
           </div>
         </div>
@@ -59,11 +65,11 @@ export default async function TeamsPage() {
 
         <section className="mt-10">
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
-            Teams của bạn ({teams.length})
+            {t('team.yourTeams')} ({teams.length})
           </h2>
           {teams.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-card/30 p-12 text-center">
-              <p className="text-muted-foreground">Chưa có team nào. Tạo team đầu tiên ở trên.</p>
+              <p className="text-muted-foreground">{t('team.empty')}</p>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">

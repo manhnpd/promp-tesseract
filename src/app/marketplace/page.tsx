@@ -4,11 +4,15 @@ import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataListPublishedListings } from '@/lib/marketplace/queries';
 import { ListingCard } from '@/components/marketplace/ListingCard';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
-export const metadata = {
-  title: 'Marketplace · PrompTesseract',
-  description: 'Mua prompt chất lượng cao từ cộng đồng. Thanh toán Stripe an toàn.',
-};
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('marketplace.title', locale)} · PrompTesseract`,
+    description: serverT('marketplace.metaDescription', locale),
+  };
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +30,8 @@ const CATEGORIES = [
 ];
 
 export default async function MarketplacePage({ searchParams }: SearchParams) {
+  const locale = await getServerLocale();
+  const t = (k: string) => serverT(k, locale);
   const params = await searchParams;
   const category = params.category ?? 'all';
   const sort = (params.sort ?? 'newest') as 'newest' | 'popular' | 'price_asc' | 'price_desc';
@@ -115,7 +121,7 @@ export default async function MarketplacePage({ searchParams }: SearchParams) {
         {listings.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-dashed border-border bg-card/30 p-12 text-center">
             <p className="text-muted-foreground">
-              Chưa có prompt nào trong danh mục này. Hãy là người đầu tiên bán prompt!
+              {t('marketplace.emptyState')}
             </p>
           </div>
         ) : (

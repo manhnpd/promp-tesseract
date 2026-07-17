@@ -7,17 +7,23 @@ import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { TagPills } from '@/components/prompts/TagPills';
 import { Thumbnail } from '@/components/gallery/Thumbnail';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // Bust build-time static cache: gallery content changes whenever a user
 // publishes a prompt, so we re-query Turso on every request.
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Gallery · Prompt công khai từ cộng đồng',
-  description: 'Khám phá các prompt hay đã được tối ưu bởi cộng đồng.',
-};
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('gallery.title', locale)} · PrompTesseract`,
+    description: serverT('gallery.metaDescription', locale),
+  };
+}
 
 export default async function GalleryPage() {
+  const locale = await getServerLocale();
+  const t = (k: string) => serverT(k, locale);
   const rows = await dataListPublicPrompts(60);
   const trending = await listTrending(6).catch(() => []);
 
@@ -36,9 +42,9 @@ export default async function GalleryPage() {
       <main className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h1 className="text-3xl font-bold sm:text-4xl">Gallery</h1>
+            <h1 className="text-3xl font-bold sm:text-4xl">{t('gallery.title')}</h1>
             <p className="mt-2 text-muted-foreground">
-              {rows.length} prompt công khai — được vote bởi cộng đồng.
+              {rows.length} {t('gallery.subtitle')}
             </p>
           </div>
           <Link
@@ -52,7 +58,7 @@ export default async function GalleryPage() {
         {trending.length > 0 ? (
           <section className="mt-6">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-              <span>🔥</span> Trending tuần này
+              <span>🔥</span> {t('gallery.trending')}
             </h2>
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {trending.map((p) => {
