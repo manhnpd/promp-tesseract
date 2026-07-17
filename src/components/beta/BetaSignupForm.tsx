@@ -60,7 +60,11 @@ export function BetaSignupForm() {
           .
         </p>
         <a
-          href="/signup"
+          href={`/signup?beta=${
+            typeof window !== 'undefined'
+              ? new URLSearchParams(window.location.search).get('key') ?? ''
+              : ''
+          }`}
           className="mt-6 inline-flex h-10 items-center rounded-lg bg-primary px-6 font-medium text-primary-foreground"
         >
           Tạo tài khoản ngay →

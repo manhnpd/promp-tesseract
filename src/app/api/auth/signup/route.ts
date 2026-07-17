@@ -37,6 +37,32 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Phase 2: beta program — if the user passed the BETA_SIGNUP_CODE
+  // (e.g. via ?beta=KEY in the URL) and it matches the env var, auto-
+  // upgrade them to the Pro plan. The /beta page links to /signup?beta=KEY
+  // and only the 50 invited users get the code.
+  const betaCode = (() => {
+    try {
+      const url = new URL(req.url);
+      return url.searchParams.get('beta') ?? '';
+    } catch {
+      return '';
+    }
+  })();
+  if (
+    betaCode &&
+    process.env.BETA_SIGNUP_CODE &&
+    betaCode === process.env.BETA_SIGNUP_CODE
+  ) {
+    try {
+      const { setUserPlan } = await import('@/lib/subscriptions');
+      await setUserPlan(Number(user.id), 'pro', { resetUsage: true });
+    } catch (err) {
+      // Log but don't fail the signup — the user can still use Free.
+      console.error('[signup] beta auto-upgrade failed', err);
+    }
+  }
+
   // For SQLite path, also start a local session
   if (!isSupabaseConfigured()) {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
