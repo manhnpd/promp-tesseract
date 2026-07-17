@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Card } from '@/components/enhance/Select';
@@ -41,6 +42,50 @@ interface Props {
 }
 
 type Sort = 'newest' | 'oldest' | 'most_viewed';
+
+/**
+ * Export filtered prompts as JSON or CSV. Triggers a client-side
+ * download — no server roundtrip needed. Default file name uses
+ * today's date for easy archiving.
+ */
+function exportPrompts(prompts: Prompt[], sort: Sort): void {
+  if (typeof window === 'undefined' || prompts.length === 0) return;
+  const ts = new Date().toISOString().slice(0, 10);
+  // Offer JSON or CSV via a tiny confirm. Default JSON, Escape = CSV.
+  const fmt = window.confirm('OK = xuất JSON, Cancel = xuất CSV')
+    ? 'json'
+    : 'csv';
+  let blob: Blob;
+  let filename: string;
+  if (fmt === 'json') {
+    blob = new Blob([JSON.stringify(prompts, null, 2)], { type: 'application/json' });
+    filename = `prompts-${ts}.json`;
+  } else {
+    const header = [
+      'id', 'slug', 'framework', 'language', 'isPublic',
+      'viewCount', 'createdAt', 'original', 'enhanced', 'tags',
+    ];
+    const escape = (v: unknown) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = prompts.map((p) => [
+      p.id, p.slug, '', '', p.isPublic, p.viewCount, p.createdAt,
+      p.original, p.enhanced, (p.tags ?? []).join(';'),
+    ].map(escape).join(','));
+    blob = new Blob([[header.join(','), ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8',
+    });
+    filename = `prompts-${ts}.csv`;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  // Revoke after the click is handled by the browser.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function DashboardList({ prompts: initial }: Props) {
   const { t } = useT();
@@ -198,6 +243,15 @@ export function DashboardList({ prompts: initial }: Props) {
           <option value="oldest">Cũ nhất</option>
           <option value="most_viewed">Xem nhiều</option>
         </select>
+        <button
+          type="button"
+          onClick={() => exportPrompts(filtered, sort)}
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary sm:w-auto"
+          title="Xuất JSON / CSV"
+        >
+          <Download className="h-4 w-4" />
+          <span className="hidden sm:inline">Xuất</span>
+        </button>
         <Link
           href="/dashboard/trash"
           className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary sm:w-auto"
