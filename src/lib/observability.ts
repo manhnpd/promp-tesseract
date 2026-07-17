@@ -63,17 +63,12 @@ function getPostHog(): PostHog | null {
   try {
     // Lazy import so the SDK doesn't crash on the server (where window
     // is undefined and posthog-js throws on construction).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const posthog = require('posthog-js').default as typeof import('posthog-js').default;
     posthog.init(key, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
       capture_pageview: false, // we'll capture manually on enhance events
       capture_pageleave: true,
       autocapture: false, // explicit only
-      // Don't double-init if Next.js HMR re-evaluates the module
-      loaded: (_posthog) => {
-        _posthog = _posthog;
-      },
     });
     _posthog = posthog;
     return posthog;
@@ -143,7 +138,6 @@ function initSentry(): boolean {
   // sentry.{client,server,edge}.config.ts files. This is a fallback for
   // if those haven't been generated yet.
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Sentry = require('@sentry/nextjs') as typeof import('@sentry/nextjs');
     if (typeof window === 'undefined' && !Sentry.getClient()) {
       Sentry.init({ dsn, tracesSampleRate: 0.1, environment: process.env.NODE_ENV });
@@ -163,7 +157,6 @@ export function captureException(err: unknown, context?: Record<string, unknown>
       logger.error('[observability] unhandled error', err, context);
       return;
     }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Sentry = require('@sentry/nextjs') as typeof import('@sentry/nextjs');
     Sentry.captureException(err, { extra: context });
   } catch (sentryErr) {
@@ -182,7 +175,6 @@ export function captureMessage(
       logger.info(`[observability] ${level}: ${msg}`, context);
       return;
     }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Sentry = require('@sentry/nextjs') as typeof import('@sentry/nextjs');
     Sentry.captureMessage(msg, { level, extra: context });
   } catch (err) {
