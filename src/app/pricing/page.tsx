@@ -6,11 +6,15 @@ import { UpgradeButton } from '@/components/pricing/UpgradeButton';
 import { dataGetUser } from '@/lib/data';
 import { getUserPlan } from '@/lib/subscriptions';
 import { cn } from '@/lib/utils';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
-export const metadata = {
-  title: 'Pricing · PrompTesseract',
-  description: 'Các gói giá cho PrompTesseract — Free, Pro, Team.',
-};
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('pricing.title', locale)} · PrompTesseract`,
+    description: serverT('pricing.metaDescription', locale),
+  };
+}
 
 const FAQS = [
   {

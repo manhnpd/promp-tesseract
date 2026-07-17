@@ -8,7 +8,13 @@ import {
 } from '@/lib/audit';
 import { AuditClient } from '@/components/admin/AuditClient';
 
-export const metadata = { title: 'Admin · Audit Log' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Admin · Audit Log · PrompTesseract` };
+}
+
 
 interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

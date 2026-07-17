@@ -34,11 +34,15 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export const metadata = {
-  title: 'Templates · Prompt mẫu có sẵn',
-  description:
-    '50+ prompt template được tuyển chọn cho marketing, content, engineering, sales, support, research. Một click đùng, tự động tối ưu theo framework.',
-};
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('templates.title', locale)} · PrompTesseract`,
+    description: serverT('templates.metaDescription', locale),
+  };
+}
 
 type TemplateWithMetadata = Template;
 

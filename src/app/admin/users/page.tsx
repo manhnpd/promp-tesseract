@@ -5,7 +5,13 @@ import { listAllUsers } from '@/lib/admin-queries';
 import { getUserAccount } from '@/lib/subscriptions';
 import { UsersClient, type AdminUserRowExt } from '@/components/admin/UsersClient';
 
-export const metadata = { title: 'Admin · Người dùng' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Admin · Người dùng · PrompTesseract` };
+}
+
 
 export default async function AdminUsersPage() {
   return (

@@ -4,7 +4,13 @@ import { dataGetUser } from '@/lib/data';
 import { getAdminStats } from '@/lib/admin-queries';
 import { OverviewClient } from '@/components/admin/OverviewClient';
 
-export const metadata = { title: 'Admin · Tổng quan' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Admin · Tổng quan · PrompTesseract` };
+}
+
 
 export default async function AdminOverviewPage() {
   return (

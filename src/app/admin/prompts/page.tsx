@@ -4,7 +4,13 @@ import { dataGetUser } from '@/lib/data';
 import { listAllPrompts } from '@/lib/admin-queries';
 import { PromptsClient } from '@/components/admin/PromptsClient';
 
-export const metadata = { title: 'Admin · Prompts' };
+import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return { title: `Admin · Prompts · PrompTesseract` };
+}
+
 
 export default async function AdminPromptsPage() {
   return (
