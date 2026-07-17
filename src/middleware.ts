@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { AB_COOKIE, pickRandomVariant } from '@/lib/ab';
 import { generateNonce } from '@/lib/security/nonce';
 import { buildProductionCsp, buildDevCsp } from '@/lib/security/csp';
+import { checkLimit } from '@/lib/security/rate-limit';
+import { PERMISSIONS_POLICY } from '@/lib/security/permissions';
 
 /**
  * Adds security headers + per-request CSP nonce to every response.
@@ -16,7 +18,7 @@ const PROTECTED_PREFIXES = ['/api/prompts/private', '/api/v1/keys'];
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isProtected =
@@ -24,15 +26,35 @@ export function middleware(req: NextRequest) {
     PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
 
   if (isProtected) {
-    const hasSession =
-      req.cookies.has('pt_session') ||
-      Array.from(req.cookies.getAll()).some((c) => c.name.includes('-auth-token'));
+    // Explicit cookie list — substring match was fragile and would
+    // silently break when a new auth provider changed cookie names.
+    const SESSION_COOKIES = ['pt_session', 'sb-access-token', 'sb-auth-token'];
+    const hasSession = SESSION_COOKIES.some((n) => req.cookies.has(n));
     if (!hasSession) {
       const url = req.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('next', pathname);
       return NextResponse.redirect(url);
     }
+  }
+
+  // Rate limit: bucketFor() returns null for non-API paths, so the
+  // call is a no-op for marketing pages. Exceeded → 429 with JSON
+  // body and Retry-After header.
+  const limitResult = await checkLimit({ pathname, headers: req.headers });
+  if (!limitResult.ok) {
+    return NextResponse.json(
+      { error: 'rate_limited', bucket: limitResult.bucket, resetAt: limitResult.resetAt },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(limitResult.retryAfter ?? 60),
+          'X-RateLimit-Limit': String(limitResult.limit ?? 0),
+          'X-RateLimit-Remaining': '0',
+          'X-RateLimit-Reset': String(limitResult.resetAt ?? 0),
+        },
+      },
+    );
   }
 
   // Add security headers to the response
@@ -59,7 +81,12 @@ export function middleware(req: NextRequest) {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.headers.set('Permissions-Policy', PERMISSIONS_POLICY);
+  if (limitResult.limit) {
+    response.headers.set('X-RateLimit-Limit', String(limitResult.limit));
+    response.headers.set('X-RateLimit-Remaining', String(limitResult.remaining ?? 0));
+    response.headers.set('X-RateLimit-Reset', String(limitResult.resetAt ?? 0));
+  }
   return response;
 }
 
