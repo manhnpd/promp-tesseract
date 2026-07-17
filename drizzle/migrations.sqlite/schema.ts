@@ -9,16 +9,7 @@ export const users = sqliteTable("users", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 	updatedAt: text("updated_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const prompts = sqliteTable("prompts", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -48,16 +39,7 @@ export const prompts = sqliteTable("prompts", {
 			columns: [table.duplicatedFrom],
 			foreignColumns: [table.id],
 			name: "prompts_duplicated_from_prompts_id_fk"
-		})).onDelete("set null"),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+		})).onDelete("set null"),]);
 
 export const tags = sqliteTable("tags", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -67,32 +49,14 @@ export const tags = sqliteTable("tags", {
 	color: text().default("gray"),
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const promptTags = sqliteTable("prompt_tags", {
 	promptId: integer("prompt_id").notNull().references(() => prompts.id, { onDelete: "cascade" } ),
 	tagId: integer("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" } ),
 },
 (table) => [
-	primaryKey({ columns: [table.promptId, table.tagId], name: "prompt_tags_prompt_id_tag_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.promptId, table.tagId], name: "prompt_tags_prompt_id_tag_id_pk"})]);
 
 export const folders = sqliteTable("folders", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -102,16 +66,7 @@ export const folders = sqliteTable("folders", {
 	color: text().default("gray"),
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const promptLikes = sqliteTable("prompt_likes", {
 	promptId: integer("prompt_id").notNull().references(() => prompts.id, { onDelete: "cascade" } ),
@@ -121,16 +76,7 @@ export const promptLikes = sqliteTable("prompt_likes", {
 (table) => [
 	index("idx_likes_user").on(table.userId),
 	index("idx_likes_prompt").on(table.promptId),
-	primaryKey({ columns: [table.promptId, table.userId], name: "prompt_likes_prompt_id_user_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.promptId, table.userId], name: "prompt_likes_prompt_id_user_id_pk"})]);
 
 export const subscriptions = sqliteTable("subscriptions", {
 	userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" } ),
@@ -141,16 +87,7 @@ export const subscriptions = sqliteTable("subscriptions", {
 	stripeSubscriptionId: text("stripe_subscription_id"),
 	updatedAt: text("updated_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const vietqrPayments = sqliteTable("vietqr_payments", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -166,16 +103,7 @@ export const vietqrPayments = sqliteTable("vietqr_payments", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	index("idx_vietqr_status").on(table.status, table.createdAt),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	index("idx_vietqr_status").on(table.status, table.createdAt),]);
 
 export const teams = sqliteTable("teams", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -186,16 +114,7 @@ export const teams = sqliteTable("teams", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 	updatedAt: text("updated_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const teamMembers = sqliteTable("team_members", {
 	teamId: integer("team_id").notNull().references(() => teams.id, { onDelete: "cascade" } ),
@@ -204,16 +123,7 @@ export const teamMembers = sqliteTable("team_members", {
 	joinedAt: text("joined_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	primaryKey({ columns: [table.teamId, table.userId], name: "team_members_team_id_user_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.teamId, table.userId], name: "team_members_team_id_user_id_pk"})]);
 
 export const teamInvites = sqliteTable("team_invites", {
 	id: text().primaryKey(),
@@ -226,16 +136,7 @@ export const teamInvites = sqliteTable("team_invites", {
 	acceptedAt: text("accepted_at"),
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const promptTeamShares = sqliteTable("prompt_team_shares", {
 	promptId: integer("prompt_id").notNull().references(() => prompts.id, { onDelete: "cascade" } ),
@@ -245,16 +146,7 @@ export const promptTeamShares = sqliteTable("prompt_team_shares", {
 	sharedAt: text("shared_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	primaryKey({ columns: [table.promptId, table.teamId], name: "prompt_team_shares_prompt_id_team_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.promptId, table.teamId], name: "prompt_team_shares_prompt_id_team_id_pk"})]);
 
 export const promptComments = sqliteTable("prompt_comments", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -272,16 +164,7 @@ export const promptComments = sqliteTable("prompt_comments", {
 			columns: [table.parentId],
 			foreignColumns: [table.id],
 			name: "prompt_comments_parent_id_prompt_comments_id_fk"
-		})).onDelete("cascade"),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+		})).onDelete("cascade"),]);
 
 export const promptReviews = sqliteTable("prompt_reviews", {
 	promptId: integer("prompt_id").notNull().references(() => prompts.id, { onDelete: "cascade" } ),
@@ -291,16 +174,7 @@ export const promptReviews = sqliteTable("prompt_reviews", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	primaryKey({ columns: [table.promptId, table.reviewerId], name: "prompt_reviews_prompt_id_reviewer_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.promptId, table.reviewerId], name: "prompt_reviews_prompt_id_reviewer_id_pk"})]);
 
 export const stripeConnectAccounts = sqliteTable("stripe_connect_accounts", {
 	userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" } ),
@@ -313,16 +187,7 @@ export const stripeConnectAccounts = sqliteTable("stripe_connect_accounts", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 	updatedAt: text("updated_at").default("sql`(datetime('now'))`"),
 },
-(table) => [
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+(table) => []);
 
 export const marketplaceListings = sqliteTable("marketplace_listings", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -344,16 +209,7 @@ export const marketplaceListings = sqliteTable("marketplace_listings", {
 },
 (table) => [
 	index("idx_marketplace_listings_category").on(table.category, table.status),
-	index("idx_marketplace_listings_status_published").on(table.status, table.publishedAt),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	index("idx_marketplace_listings_status_published").on(table.status, table.publishedAt),]);
 
 export const marketplaceSales = sqliteTable("marketplace_sales", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -381,16 +237,7 @@ export const marketplaceSales = sqliteTable("marketplace_sales", {
 (table) => [
 	index("idx_marketplace_sales_vnpay_ref").on(table.vnpayTxnRef),
 	index("idx_marketplace_sales_seller").on(table.sellerId, table.createdAt),
-	index("idx_marketplace_sales_buyer").on(table.buyerId, table.createdAt),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	index("idx_marketplace_sales_buyer").on(table.buyerId, table.createdAt),]);
 
 export const templateUses = sqliteTable("template_uses", {
 	id: integer().primaryKey({ autoIncrement: true }),
@@ -400,16 +247,7 @@ export const templateUses = sqliteTable("template_uses", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	index("idx_template_uses_template_id").on(table.templateId, table.createdAt),
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	index("idx_template_uses_template_id").on(table.templateId, table.createdAt),]);
 
 export const templateFavorites = sqliteTable("template_favorites", {
 	userId: integer("user_id").notNull(),
@@ -417,14 +255,5 @@ export const templateFavorites = sqliteTable("template_favorites", {
 	createdAt: text("created_at").default("sql`(datetime('now'))`"),
 },
 (table) => [
-	primaryKey({ columns: [table.userId, table.templateId], name: "template_favorites_user_id_template_id_pk"})
-	check("team_members_check_1", sql`role IN ('owner','admin','member','viewer'`),
-	check("team_invites_check_2", sql`role IN ('admin','member','viewer'`),
-	check("prompt_team_shares_check_3", sql`permission IN ('read','write','admin'`),
-	check("prompt_reviews_check_4", sql`rating BETWEEN 1 AND 5`),
-	check("marketplace_listings_check_5", sql`status IN ('draft','published','unlisted','removed'`),
-	check("marketplace_sales_check_6", sql`payment_method IN ('stripe','vnpay','momo','sepay','mock'`),
-	check("marketplace_sales_check_7", sql`status IN ('pending','succeeded','refunded','failed'`),
-	check("template_uses_check_8", sql`action IN ('view', 'use', 'copy'`),
-]);
+	primaryKey({ columns: [table.userId, table.templateId], name: "template_favorites_user_id_template_id_pk"})]);
 
