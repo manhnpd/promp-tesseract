@@ -39,7 +39,7 @@ export function AuthShell({
 }: Props) {
   const { t } = useT();
   return (
-    <div className="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden">
+    <main className="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden">
       {/* Decorative gradient orbs — visible on right side too */}
       <div
         aria-hidden="true"
@@ -127,6 +127,6 @@ export function AuthShell({
           <span className="text-sm font-bold">PrompTesseract</span>
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

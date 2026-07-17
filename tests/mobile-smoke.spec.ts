@@ -23,7 +23,8 @@ const pages: MobilePage[] = [
   {
     name: 'landing and enhance workspace',
     path: '/',
-    mainCta: (page) => page.getByRole('link', { name: /Thử miễn phí/i }).first(),
+    mainCta: (page) =>
+      page.getByRole('button', { name: /Optimize prompt|Tối ưu prompt/i }).first(),
   },
   {
     name: 'dashboard',
