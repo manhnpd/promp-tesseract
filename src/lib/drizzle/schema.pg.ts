@@ -280,7 +280,7 @@ export const marketplaceSales = pgTable('marketplace_sales', {
   unique('marketplace_sales_vnpay_txn_ref_key').on(table.vnpayTxnRef),
   unique('marketplace_sales_momo_order_id_key').on(table.momoOrderId),
   unique('marketplace_sales_sepay_order_id_key').on(table.sepayOrderId),
-  check('marketplace_sales_payment_method_check', sql`payment_method IN ('stripe','vnpay','momo','sepay','mock')`),
+  check('marketplace_sales_payment_method_check', sql`payment_method IN ('stripe','vnpay','momo','sepay')`),
   check('marketplace_sales_status_check', sql`status IN ('pending','succeeded','refunded','failed')`),
 ]);
 

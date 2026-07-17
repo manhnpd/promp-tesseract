@@ -45,7 +45,7 @@ export interface MarketplaceSale {
   listing_id: number;
   buyer_id: number;
   seller_id: number;
-  payment_method: 'stripe' | 'vnpay' | 'momo' | 'sepay' | 'mock';
+  payment_method: 'stripe' | 'vnpay' | 'momo' | 'sepay';
   stripe_payment_intent_id: string | null;
   vnpay_txn_ref: string | null;
   momo_order_id: string | null;
@@ -308,7 +308,7 @@ export interface CreateSaleArgs {
   amountCents: number;
   platformFeeCents: number;
   currency: string;
-  paymentMethod: 'stripe' | 'vnpay' | 'momo' | 'sepay' | 'mock';
+  paymentMethod: 'stripe' | 'vnpay' | 'momo' | 'sepay';
   stripePaymentIntentId?: string | null;
   vnpayTxnRef?: string | null;
   momoOrderId?: string | null;

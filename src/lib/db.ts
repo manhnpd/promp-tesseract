@@ -198,7 +198,7 @@ async function ensureSchema() {
         buyer_id INTEGER NOT NULL,
         seller_id INTEGER NOT NULL,
         stripe_payment_intent_id TEXT UNIQUE,
-        payment_method TEXT NOT NULL DEFAULT 'stripe' CHECK (payment_method IN ('stripe','vnpay','momo','sepay','mock')),
+        payment_method TEXT NOT NULL DEFAULT 'stripe' CHECK (payment_method IN ('stripe','vnpay','momo','sepay')),
         vnpay_txn_ref TEXT UNIQUE,
         momo_order_id TEXT UNIQUE,
         momo_trans_id TEXT,
