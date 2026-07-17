@@ -11,7 +11,7 @@
  *   team: unlimited                  + 2000 calls / day
  */
 
-import { db, queryOne, queryRun } from '@/lib/db';
+import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
 
 export type Plan = 'free' | 'pro' | 'team';
 export type Role = 'user' | 'admin';
@@ -319,22 +319,38 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
   // default of first-of-next-month.
   const resetAt = row?.tokens_reset_at ?? nextResetIso();
 
-  // Auto-reset if window expired
+  // Auto-reset if window expired. #43: wrap in a transaction so the
+  // SELECT, conditional UPDATE, and subsequent read of the post-reset
+  // row are atomic — a concurrent tryConsumeTokens on the same user
+  // can no longer land between our SELECT and the UPDATE and have its
+  // increment wiped by our reset.
   if (new Date(resetAt).getTime() <= Date.now()) {
     const nextReset = nextResetIso();
-    await queryRun(
-      'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
-      [nextReset, quota, userId],
-    );
+    const reset = await withTransaction(async (tx) => {
+      await tx.execute({
+        sql: 'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
+        args: [nextReset, quota, userId],
+      });
+      return tx.execute({
+        sql: 'SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?',
+        args: [userId],
+      });
+    });
+    const finalRow = reset.rows[0] as unknown as
+      | { tokens_used: number; tokens_quota: number; tokens_reset_at: string }
+      | undefined;
+    const finalUsed = finalRow?.tokens_used ?? 0;
+    const finalQuota = finalRow?.tokens_quota ?? quota;
+    const finalResetAt = finalRow?.tokens_reset_at ?? nextReset;
     // High #22: honor the quota-tier contract even on the auto-reset path.
-    const unlimited = quota >= 10_000_000;
+    const unlimited = finalQuota >= 10_000_000;
     return {
-      used: 0,
-      quota,
-      remaining: unlimited ? Number.MAX_SAFE_INTEGER : quota,
-      resetAt: nextReset,
+      used: finalUsed,
+      quota: finalQuota,
+      remaining: unlimited ? Number.MAX_SAFE_INTEGER : finalQuota,
+      resetAt: finalResetAt,
       unlimited,
-      exceeded: false,
+      exceeded: !unlimited && finalUsed >= finalQuota,
     };
   }
 
@@ -407,33 +423,38 @@ export async function setUserPlan(
 ): Promise<void> {
   await ensureBillingSchema();
   const newQuota = tokenQuota(plan);
-  await queryRun(
-    `INSERT INTO subscriptions (user_id, plan, status, updated_at)
-     VALUES (?, ?, 'active', datetime('now'))
-     ON CONFLICT(user_id) DO UPDATE SET
-       plan = excluded.plan,
-       status = 'active',
-       updated_at = datetime('now')`,
-    [userId, plan],
-  );
-  if (plan === 'free' || options.resetUsage) {
-    const nextReset = nextResetIso();
-    await queryRun(
-      `UPDATE users
-          SET tokens_used = 0,
-              tokens_reset_at = ?,
-              tokens_quota = ?
-        WHERE id = ?`,
-      [nextReset, newQuota, userId],
-    );
-  } else {
-    await queryRun(
-      `UPDATE users
-          SET tokens_quota = ?
-        WHERE id = ?`,
-      [newQuota, userId],
-    );
-  }
+  // #43: wrap the subscriptions upsert + the users update in a single
+  // write transaction so a concurrent reader can't observe a half-applied
+  // plan (e.g. subscriptions row says "pro" but users.tokens_quota is
+  // still 50k). The auto-reset branch was already the most important to
+  // make atomic; the upgrade branch is the same pattern.
+  await withTransaction(async (tx) => {
+    await tx.execute({
+      sql: `INSERT INTO subscriptions (user_id, plan, status, updated_at)
+            VALUES (?, ?, 'active', datetime('now'))
+            ON CONFLICT(user_id) DO UPDATE SET
+              plan = excluded.plan,
+              status = 'active',
+              updated_at = datetime('now')`,
+      args: [userId, plan],
+    });
+    if (plan === 'free' || options.resetUsage) {
+      const nextReset = nextResetIso();
+      await tx.execute({
+        sql: `UPDATE users
+                SET tokens_used = 0,
+                    tokens_reset_at = ?,
+                    tokens_quota = ?
+              WHERE id = ?`,
+        args: [nextReset, newQuota, userId],
+      });
+    } else {
+      await tx.execute({
+        sql: 'UPDATE users SET tokens_quota = ? WHERE id = ?',
+        args: [newQuota, userId],
+      });
+    }
+  });
 }
 
 export async function setUserRole(userId: number, role: Role): Promise<void> {

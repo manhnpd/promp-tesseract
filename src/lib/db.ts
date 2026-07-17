@@ -328,6 +328,32 @@ export async function queryRun(
   };
 }
 
+/**
+ * Run `fn` inside a libSQL write transaction. On libSQL the transaction
+ * is serialized per-connection; a concurrent caller on the same Client
+ * will block until commit. Used by getTokenUsage (auto-reset + read) and
+ * setUserPlan (upsert + update) where the read-then-write window would
+ * otherwise race with tryConsumeTokens.
+ */
+export async function withTransaction<T>(
+  fn: (tx: { execute: Client['execute'] }) => Promise<T>,
+): Promise<T> {
+  const c = await getClient();
+  const tx = await c.transaction('write');
+  try {
+    const out = await fn({ execute: tx.execute.bind(tx) });
+    await tx.commit();
+    return out;
+  } catch (e) {
+    try {
+      await tx.rollback();
+    } catch {
+      /* ignore rollback errors */
+    }
+    throw e;
+  }
+}
+
 /* ====================================================================== */
 /*  Backwards-compat: keep `db.prepare()` object that LOOKS synchronous.  */
 /*  In practice, data.ts uses queryOne/queryAll/queryRun directly.        */
