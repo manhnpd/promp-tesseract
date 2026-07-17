@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Key, CheckCircle2, Info } from 'lucide-react';
+import { CheckCircle2, Info } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
@@ -7,6 +7,7 @@ import { SettingsForm } from '@/components/settings/SettingsForm';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { UsageStats } from '@/components/settings/UsageStats';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
+import { SettingsTabs } from '@/components/settings/SettingsTabs';
 import { getUserPlan } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -43,11 +44,12 @@ export default async function SettingsPage({
 
   const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
+  const backend = process.env.NEXT_PUBLIC_SUPABASE_URL ? 'supabase' : 'sqlite';
 
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
+      <main className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <h1 className="text-3xl font-bold">{t('page.settings')}</h1>
         <p className="mt-1 text-muted-foreground">{t('settings.subtitle')}</p>
 
@@ -63,45 +65,41 @@ export default async function SettingsPage({
           </div>
         ) : null}
 
-        <div className="mt-8 space-y-6">
-          <div className="flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <p>
-              {t('settings.vietqrNotice')}
-            </p>
-          </div>
-
-          <UsageStats userId={user.id} />
-
-          <PlanCard plan={plan} />
-
-          <section className="rounded-2xl border border-border bg-card/40 p-6">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold">
-                  <Key className="h-5 w-5 text-primary" />
-                  API Keys
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('settings.apiKeysDesc')}{' '}
-                  <Link href="/docs/api" className="font-medium text-primary hover:underline">
-                    /docs/api
-                  </Link>
-                  .
-                </p>
-              </div>
-            </div>
-            <ApiKeyManager />
-          </section>
-
-          <SettingsForm
-            initial={{
-              email: user.email,
-              name: user.name ?? '',
-            }}
-            backend={process.env.NEXT_PUBLIC_SUPABASE_URL ? 'supabase' : 'sqlite'}
-          />
+        <div className="mt-6 flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <p>{t('settings.vietqrNotice')}</p>
         </div>
+
+        <SettingsTabs
+          usage={<UsageStats userId={user.id} />}
+          plan={<PlanCard plan={plan} />}
+          apiKeys={
+            <section className="rounded-2xl border border-border bg-card/40 p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold">API Keys</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('settings.apiKeysDesc')}{' '}
+                    <Link href="/docs/api" className="font-medium text-primary hover:underline">
+                      /docs/api
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </div>
+              <ApiKeyManager />
+            </section>
+          }
+          profile={
+            <SettingsForm
+              initial={{
+                email: user.email,
+                name: user.name ?? '',
+              }}
+              backend={backend}
+            />
+          }
+        />
       </main>
       <Footer />
     </>
