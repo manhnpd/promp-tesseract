@@ -1,31 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { AB_COOKIE, pickRandomVariant } from '@/lib/ab';
+import { generateNonce } from '@/lib/security/nonce';
+import { buildProductionCsp, buildDevCsp } from '@/lib/security/csp';
 
 /**
- * Adds security headers to every response.
+ * Adds security headers + per-request CSP nonce to every response.
+ * Production uses a strict nonce-based CSP; dev keeps the loose
+ * CSP so the App Router dev runtime (HMR, fast refresh) works.
+ *
  * Next.js still runs `middleware` on edge; we don't break anything.
  */
 
-const CSP = [
-  "default-src 'self'",
-  // script-src: Stripe.js loads from js.stripe.com; existing inline/eval kept
-  // for the App Router dev runtime — tighten in production audit follow-up.
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com",
-  "style-src 'self' 'unsafe-inline' https://js.stripe.com",
-  "img-src 'self' data: https: https://*.stripe.com",
-  "font-src 'self' data: https://js.stripe.com",
-  // connect-src: AI providers + Stripe API (PaymentIntents, Connect webhooks).
-  "connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.stripe.com",
-  // frame-src: Stripe Elements iframes (Payment Element, Connect onboarding).
-  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
-  "worker-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://hooks.stripe.com",
-].join('; ');
-
 const PROTECTED_PATHS = ['/settings', '/dashboard', '/batch'];
 const PROTECTED_PREFIXES = ['/api/prompts/private', '/api/v1/keys'];
+
+const IS_PROD = process.env.NODE_ENV === 'production';
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -60,7 +49,12 @@ export function middleware(req: NextRequest) {
     });
   }
 
-  response.headers.set('Content-Security-Policy', CSP);
+  // Per-request CSP nonce. Set as x-nonce so app/layout.tsx can
+  // pass it to <Script> components and inline <script> tags.
+  const nonce = generateNonce();
+  response.headers.set('x-nonce', nonce);
+  const csp = IS_PROD ? buildProductionCsp(nonce) : buildDevCsp();
+  response.headers.set('Content-Security-Policy', csp);
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
