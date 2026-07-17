@@ -318,11 +318,22 @@ export async function tryConsumeTokens(
 }
 
 /**
- * Set the user's plan. If upgrading to pro/team, also raises their quota
- * immediately. If downgrading back to free, leaves tokens_used as-is and
- * caps quota at the free tier limit.
+ * Set the user's plan.
+ *
+ * - Upgrade (pro/team): raise `tokens_quota` immediately; keep `tokens_used`
+ *   and the reset window intact so the user keeps whatever they've already
+ *   consumed this month.
+ * - Downgrade (free): reset `tokens_used = 0` and re-anchor
+ *   `tokens_reset_at` to the first of next month. Without this, a Pro user
+ *   who burned 800k tokens and then canceled would land on the free tier
+ *   with `tokens_quota = 50_000` but `tokens_used = 800_000` — locked out
+ *   for the rest of the month.
  */
-export async function setUserPlan(userId: number, plan: Plan): Promise<void> {
+export async function setUserPlan(
+  userId: number,
+  plan: Plan,
+  options: { resetUsage?: boolean } = {},
+): Promise<void> {
   await ensureBillingSchema();
   const newQuota = tokenQuota(plan);
   await queryRun(
@@ -334,12 +345,24 @@ export async function setUserPlan(userId: number, plan: Plan): Promise<void> {
        updated_at = datetime('now')`,
     [userId, plan],
   );
-  await queryRun(
-    `UPDATE users
-        SET tokens_quota = ?
-      WHERE id = ?`,
-    [newQuota, userId],
-  );
+  if (plan === 'free' || options.resetUsage) {
+    const nextReset = nextResetIso();
+    await queryRun(
+      `UPDATE users
+          SET tokens_used = 0,
+              tokens_reset_at = ?,
+              tokens_quota = ?
+        WHERE id = ?`,
+      [nextReset, newQuota, userId],
+    );
+  } else {
+    await queryRun(
+      `UPDATE users
+          SET tokens_quota = ?
+        WHERE id = ?`,
+      [newQuota, userId],
+    );
+  }
 }
 
 export async function setUserRole(userId: number, role: Role): Promise<void> {
