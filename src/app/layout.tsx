@@ -3,6 +3,7 @@ import { Fraunces, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
+import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
 import { CookieConsent } from '@/components/ui/CookieConsent';
 import { QuotaExhaustedBanner } from '@/components/billing/QuotaExhaustedBanner';
 import { PaymentFailedBanner } from '@/components/billing/PaymentFailedBanner';
@@ -122,6 +123,7 @@ export default function RootLayout({
           <CookieConsent />
           <CommandPalette />
           <ShortcutsHelp />
+          <FeedbackWidget />
         </ToastProvider>
       </body>
     </html>
