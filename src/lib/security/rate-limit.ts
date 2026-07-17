@@ -18,7 +18,7 @@ export type RateLimitBucket =
 
 export interface BucketConfig {
   /** Regex or function matching the path. */
-  match: (pathname: string) => boolean;
+  match: (_pathname: string) => boolean;
   /** Limit value. */
   limit: number;
   /** Window length in seconds. */
@@ -84,6 +84,29 @@ export interface CheckLimitResult {
 
 const TEST_BYPASS_HEADER = 'x-test-bypass-ratelimit';
 
+async function rateLimitIdentifier(pathname: string, headers: Headers): Promise<string> {
+  if (/^\/api\/v1\/enhance(\/|$)/.test(pathname)) {
+    const headerKey = headers.get('x-api-key')?.trim();
+    const authorization = headers.get('authorization') ?? '';
+    const bearerKey = authorization.match(/^Bearer\s+(po_live_[A-Za-z0-9_-]+)$/)?.[1];
+    const apiKey = headerKey || bearerKey;
+
+    if (apiKey) {
+      // Never put a raw credential in Redis or the in-memory bucket map.
+      const digest = await globalThis.crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(apiKey),
+      );
+      const hash = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+      return `api-key:${hash}`;
+    }
+  }
+
+  return `ip:${getClientId(headers)}`;
+}
+
 /**
  * Check rate limit for a request. Returns the bucket that matched
  * (or null) and whether the request is allowed.
@@ -102,7 +125,7 @@ export async function checkLimit(input: CheckLimitInput): Promise<CheckLimitResu
     }
   }
 
-  const clientId = getClientId(input.headers);
+  const clientId = await rateLimitIdentifier(input.pathname, input.headers);
   const key = `rl:${clientId}:${bucket.bucket}`;
 
   // Adapt the primitive to our key.

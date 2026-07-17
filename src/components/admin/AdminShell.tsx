@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   me: AdminUser;
-  active: 'overview' | 'users' | 'prompts' | 'audit';
+  active: 'overview' | 'users' | 'prompts' | 'audit' | 'beta';
   children: React.ReactNode;
 }
 

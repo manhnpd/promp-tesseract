@@ -261,3 +261,66 @@ export async function adminBulkUnpublish(ids: number[]): Promise<{
   }
   return { updated, failed };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2: beta_signups + feedback (in-app widget submissions)
+// ---------------------------------------------------------------------------
+
+export interface BetaSignupRow {
+  id: number;
+  email: string;
+  name: string | null;
+  use_case: string | null;
+  source: string | null;
+  user_id: number | null;
+  created_at: string;
+}
+
+export interface FeedbackRow {
+  id: number;
+  user_id: number | null;
+  category: string;
+  message: string;
+  page: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export async function listBetaSignups(limit = 200): Promise<BetaSignupRow[]> {
+  return queryAll<BetaSignupRow>(
+    'SELECT id, email, name, use_case, source, user_id, created_at FROM beta_signups ORDER BY created_at DESC LIMIT ?',
+    [limit],
+  );
+}
+
+export async function listFeedback(limit = 200): Promise<FeedbackRow[]> {
+  return queryAll<FeedbackRow>(
+    'SELECT id, user_id, category, message, page, user_agent, created_at FROM feedback ORDER BY created_at DESC LIMIT ?',
+    [limit],
+  );
+}
+
+export async function getBetaStats(): Promise<{
+  total: number;
+  withUser: number;
+  todayCount: number;
+  bySource: Array<{ source: string; count: number }>;
+  byUseCase: Array<{ use_case: string; count: number }>;
+}> {
+  const total = (await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM beta_signups'))?.n ?? 0;
+  const withUser =
+    (await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM beta_signups WHERE user_id IS NOT NULL'))
+      ?.n ?? 0;
+  const todayCount =
+    (await queryOne<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM beta_signups WHERE created_at LIKE ?",
+      [`${new Date().toISOString().slice(0, 10)}%`],
+    ))?.n ?? 0;
+  const bySource = await queryAll<{ source: string; count: number }>(
+    "SELECT COALESCE(source, '(unknown)') AS source, COUNT(*) AS count FROM beta_signups GROUP BY source ORDER BY count DESC",
+  );
+  const byUseCase = await queryAll<{ use_case: string; count: number }>(
+    "SELECT COALESCE(use_case, '(unspecified)') AS use_case, COUNT(*) AS count FROM beta_signups GROUP BY use_case ORDER BY count DESC",
+  );
+  return { total, withUser, todayCount, bySource, byUseCase };
+}

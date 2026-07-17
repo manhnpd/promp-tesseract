@@ -26,15 +26,23 @@ export interface ModelGateResult {
 
 export async function enforceModelGate(
   requested: AIModel | undefined,
+  authenticatedUserId?: number,
 ): Promise<ModelGateResult> {
   // Default to gemini-flash if not specified
   const desired: AIModel = requested ?? 'gemini-flash';
 
+  // API routes authenticated by an API key can pass the resolved user ID.
+  // Cookie-authenticated routes continue to use the session lookup below.
+  let userId = authenticatedUserId;
+  if (userId === undefined) {
+    const { dataGetUser } = await import('@/lib/data');
+    const user = await dataGetUser();
+    userId = user ? Number(user.id) : undefined;
+  }
+
   // For anonymous users, just enforce gemini-flash silently (no upgrade nag
   // — they're not logged in and might sign up later).
-  const { dataGetUser } = await import('@/lib/data');
-  const user = await dataGetUser();
-  if (!user) {
+  if (userId === undefined) {
     if (desired === 'gemini-flash') {
       return { model: 'gemini-flash' };
     }
@@ -51,7 +59,7 @@ export async function enforceModelGate(
     };
   }
 
-  const plan = await getUserPlan(Number(user.id));
+  const plan = await getUserPlan(userId);
   if (!isModelAllowed(plan, desired)) {
     return {
       model: 'gemini-flash',

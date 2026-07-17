@@ -1,0 +1,469 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PrompTesseract Public API",
+    "version": "1.0.0",
+    "description": "Tối ưu prompt bằng CO-STAR, CRISPE, RISEN hoặc APE qua REST API. Tạo và quản lý API key tại [`/api/v1/keys`](/api/v1/keys) sau khi đăng nhập. Bearer API keys remain supported for backwards compatibility, but new integrations should use `X-API-Key`.",
+    "contact": {
+      "name": "PrompTesseract",
+      "url": "/signup"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Máy chủ hiện tại"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Enhance",
+      "description": "Tối ưu và kiểm tra trạng thái dịch vụ prompt"
+    }
+  ],
+  "paths": {
+    "/api/v1/enhance": {
+      "get": {
+        "tags": ["Enhance"],
+        "summary": "Kiểm tra trạng thái API",
+        "description": "Health check nhẹ, không cần API key và không truy cập cơ sở dữ liệu.",
+        "operationId": "getEnhanceHealth",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API đang hoạt động.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" },
+                "example": {
+                  "status": "ok",
+                  "endpoint": "/api/v1/enhance",
+                  "timestamp": "2026-07-18T08:30:00.000Z"
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Enhance"],
+        "summary": "Tối ưu một prompt",
+        "description": "Viết lại prompt theo framework đã chọn và trả về giải thích từng thay đổi cùng điểm chất lượng 5 chiều. Giới hạn 60 yêu cầu/phút cho mỗi API key. Kết quả có thể dùng một model dự phòng nếu provider ưu tiên tạm thời không khả dụng.",
+        "operationId": "enhancePrompt",
+        "security": [
+          { "ApiKeyAuth": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/EnhanceRequest" },
+              "examples": {
+                "costarVietnamese": {
+                  "summary": "CO-STAR bằng tiếng Việt",
+                  "value": {
+                    "prompt": "Viết bài marketing cho ứng dụng quản lý chi tiêu cá nhân",
+                    "model": "gemini-flash",
+                    "framework": "costar",
+                    "granularity": "moderate",
+                    "language": "vi",
+                    "outputFormat": "markdown",
+                    "persona": "marketer"
+                  }
+                },
+                "automaticEnglish": {
+                  "summary": "Tự động chọn framework bằng tiếng Anh",
+                  "value": {
+                    "prompt": "Create an onboarding email sequence for a project management tool",
+                    "framework": "auto",
+                    "language": "en"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prompt đã được tối ưu thành công.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EnhanceResponse" },
+                "example": {
+                  "original": "Viết bài marketing cho ứng dụng quản lý chi tiêu cá nhân",
+                  "enhanced": "Bạn là chuyên gia content marketing trong lĩnh vực fintech...",
+                  "changes": [
+                    {
+                      "what": "Bổ sung vai trò và bối cảnh",
+                      "why": "Giúp model hiểu chuyên môn và đối tượng cần hướng tới."
+                    }
+                  ],
+                  "model": "gemini-flash",
+                  "tokensUsed": 640,
+                  "framework": "costar",
+                  "quality": {
+                    "clarity": 94,
+                    "specificity": 91,
+                    "completeness": 90,
+                    "structure": 95,
+                    "effectiveness": 92
+                  },
+                  "createdAt": "2026-07-18T08:30:00.000Z",
+                  "tokens": {
+                    "input": 380,
+                    "output": 260
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON không hợp lệ hoặc dữ liệu request không vượt qua validation.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "examples": {
+                  "invalidJson": {
+                    "value": {
+                      "error": "invalid_json",
+                      "message": "Request body must be valid JSON."
+                    }
+                  },
+                  "validation": {
+                    "value": {
+                      "error": "validation",
+                      "message": "Request body is invalid.",
+                      "issues": [
+                        { "path": ["prompt"], "msg": "String must contain at least 1 character(s)" }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu API key, sai định dạng, API key không tồn tại hoặc đã bị thu hồi.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "examples": {
+                  "missingKey": {
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Provide a valid X-API-Key header."
+                    }
+                  },
+                  "invalidKey": {
+                    "value": {
+                      "error": "invalid_key",
+                      "message": "API key không hợp lệ hoặc đã bị thu hồi."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Model được yêu cầu không khả dụng trong gói hiện tại.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "example": {
+                  "error": "model_locked",
+                  "message": "Model này chỉ dành cho gói Pro/Team.",
+                  "upgradeUrl": "/pricing"
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "500": {
+            "description": "Lỗi máy chủ ngoài dự kiến.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "example": {
+                  "error": "internal_error",
+                  "message": "An unexpected error occurred."
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Các AI provider không trả về kết quả hợp lệ hoặc đều tạm thời thất bại.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "example": {
+                  "error": "ai_failed",
+                  "message": "All AI providers failed or quota exhausted."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "API key có dạng `po_live_…`. Đăng nhập rồi gọi [`POST /api/v1/keys`](/api/v1/keys) hoặc mở dashboard để tạo key."
+      }
+    },
+    "headers": {
+      "XRateLimitLimit": {
+        "description": "Tổng số request được phép trong cửa sổ hiện tại (60).",
+        "schema": { "type": "integer", "example": 60 }
+      },
+      "XRateLimitRemaining": {
+        "description": "Số request còn lại trong cửa sổ hiện tại.",
+        "schema": { "type": "integer", "minimum": 0, "example": 59 }
+      },
+      "XRateLimitReset": {
+        "description": "Thời điểm reset cửa sổ theo Unix timestamp (giây).",
+        "schema": { "type": "integer", "format": "int64", "example": 1784363460 }
+      },
+      "RetryAfter": {
+        "description": "Số giây cần chờ trước khi thử lại.",
+        "schema": { "type": "integer", "minimum": 1, "example": 42 }
+      }
+    },
+    "responses": {
+      "RateLimited": {
+        "description": "Đã vượt giới hạn 60 request/phút cho API key hiện tại.",
+        "headers": {
+          "Retry-After": { "$ref": "#/components/headers/RetryAfter" },
+          "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" },
+          "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" },
+          "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": {
+              "error": "rate_limited",
+              "bucket": "api-general",
+              "resetAt": 1784363460
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "EnhanceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prompt"],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "Prompt gốc cần tối ưu."
+          },
+          "model": {
+            "type": "string",
+            "enum": ["claude-haiku", "gpt-4o-mini", "gemini-flash"],
+            "default": "gemini-flash",
+            "description": "Model ưu tiên. Claude Haiku và GPT-4o mini yêu cầu gói hỗ trợ model nâng cao. Provider có thể fallback khi gặp lỗi tạm thời."
+          },
+          "framework": {
+            "type": "string",
+            "enum": ["costar", "crispe", "risen", "ape", "auto"],
+            "default": "auto",
+            "description": "Framework prompt engineering; `auto` để PrompTesseract tự chọn."
+          },
+          "granularity": {
+            "type": "string",
+            "enum": ["minimal", "moderate", "rewrite"],
+            "default": "moderate",
+            "description": "Mức độ can thiệp vào prompt gốc."
+          },
+          "language": {
+            "type": "string",
+            "enum": ["vi", "en"],
+            "default": "en",
+            "description": "Ngôn ngữ của prompt được tối ưu."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": ["paragraph", "bullet", "numbered", "table", "json", "code", "markdown"],
+            "default": "markdown",
+            "description": "Định dạng đầu ra mong muốn."
+          },
+          "persona": {
+            "type": "string",
+            "enum": ["general", "expert", "teacher", "developer", "marketer", "analyst", "creative", "support"],
+            "default": "general",
+            "description": "Vai trò chuyên môn áp dụng cho prompt."
+          }
+        }
+      },
+      "EnhanceResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["original", "enhanced", "changes", "model", "tokensUsed", "framework", "quality", "createdAt", "tokens"],
+        "properties": {
+          "original": {
+            "type": "string",
+            "description": "Prompt gốc đã gửi."
+          },
+          "enhanced": {
+            "type": "string",
+            "description": "Prompt đã được tối ưu."
+          },
+          "changes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EnhanceChange" }
+          },
+          "model": {
+            "type": "string",
+            "enum": ["claude-haiku", "gpt-4o-mini", "gemini-flash"],
+            "description": "Model thực tế đã trả kết quả sau fallback."
+          },
+          "tokensUsed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tổng token đầu vào và đầu ra."
+          },
+          "framework": {
+            "type": "string",
+            "enum": ["costar", "crispe", "risen", "ape", "auto"]
+          },
+          "quality": { "$ref": "#/components/schemas/QualityScore" },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tokens": {
+            "type": "object",
+            "deprecated": true,
+            "description": "Chi tiết token cho client v1 cũ. Dùng `tokensUsed` cho tích hợp mới.",
+            "additionalProperties": false,
+            "required": ["input", "output"],
+            "properties": {
+              "input": { "type": "integer", "minimum": 0 },
+              "output": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      },
+      "EnhanceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "why"],
+        "properties": {
+          "what": { "type": "string", "description": "Nội dung đã thay đổi." },
+          "why": { "type": "string", "description": "Lý do của thay đổi." }
+        }
+      },
+      "QualityScore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clarity", "specificity", "completeness", "structure", "effectiveness"],
+        "properties": {
+          "clarity": { "type": "number", "minimum": 0, "maximum": 100 },
+          "specificity": { "type": "number", "minimum": 0, "maximum": 100 },
+          "completeness": { "type": "number", "minimum": 0, "maximum": 100 },
+          "structure": { "type": "number", "minimum": 0, "maximum": 100 },
+          "effectiveness": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "endpoint", "timestamp"],
+        "properties": {
+          "status": { "type": "string", "const": "ok" },
+          "endpoint": { "type": "string", "const": "/api/v1/enhance" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "msg"],
+        "properties": {
+          "path": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                { "type": "integer" }
+              ]
+            }
+          },
+          "msg": { "type": "string" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "examples": ["validation", "unauthorized", "invalid_key", "model_locked", "rate_limited", "ai_failed"]
+          },
+          "message": { "type": "string" },
+          "issues": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ValidationIssue" }
+          },
+          "bucket": { "type": "string" },
+          "resetAt": { "type": "integer", "format": "int64" },
+          "upgradeUrl": { "type": "string" },
+          "currentPlan": { "type": "string" },
+          "requestedModel": { "type": "string" },
+          "allowedModels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["claude-haiku", "gpt-4o-mini", "gemini-flash"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -71,6 +71,27 @@ describe('checkLimit (in-memory backend)', () => {
     expect(r.ok).toBe(true);
   });
 
+  it('uses separate per-key buckets for the public v1 enhance API', async () => {
+    const first = await checkLimit({
+      pathname: '/api/v1/enhance',
+      headers: new Headers({
+        'x-api-key': 'po_live_rate_limit_test_a',
+        'x-forwarded-for': '10.0.0.30',
+      }),
+    });
+    const second = await checkLimit({
+      pathname: '/api/v1/enhance',
+      headers: new Headers({
+        'x-api-key': 'po_live_rate_limit_test_b',
+        'x-forwarded-for': '10.0.0.30',
+      }),
+    });
+
+    expect(first.bucket).toBe('api-general');
+    expect(first.remaining).toBe(59);
+    expect(second.remaining).toBe(59);
+  });
+
   it('different buckets have separate counters', async () => {
     const headers = new Headers({ 'x-forwarded-for': '10.0.0.5' });
     for (let i = 0; i < 5; i++) await checkLimit({ pathname: '/api/auth/login', headers });
