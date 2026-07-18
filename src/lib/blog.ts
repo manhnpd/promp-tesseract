@@ -32,6 +32,21 @@ export const BLOG_POSTS: BlogPostMeta[] = [
       'CO-STAR là gì',
     ],
   },
+  {
+    slug: 'crispe-framework-huong-dan-cho-nguoi-moi',
+    title: 'CRISPE Framework là gì? Hướng dẫn cho người mới bắt đầu',
+    description:
+      'CRISPE là khung viết prompt chuyên sâu cho nghiên cứu và phân tích. So sánh CRISPE với CO-STAR, RISEN, APE kèm ví dụ thực tế.',
+    publishedAt: '2026-07-18T00:00:00.000Z',
+    readingMinutes: 7,
+    keywords: [
+      'CRISPE framework',
+      'viết prompt AI',
+      'prompt engineering tiếng Việt',
+      'CRISPE là gì',
+      'prompt phân tích',
+    ],
+  },
 ];
 
 export function listBlogPosts(): BlogPostMeta[] {
