@@ -63,6 +63,21 @@ export const BLOG_POSTS: BlogPostMeta[] = [
       'workflow automation',
     ],
   },
+  {
+    slug: 'ape-framework-huong-dan-cho-nguoi-moi',
+    title: 'APE Framework là gì? Hướng dẫn cho người mới bắt đầu',
+    description:
+      'APE là khung viết prompt đơn giản nhất — chỉ 3 thành phần. Phù hợp prompt ngắn, prototype nhanh và người mới bắt đầu với ChatGPT.',
+    publishedAt: '2026-07-18T00:00:00.000Z',
+    readingMinutes: 6,
+    keywords: [
+      'APE framework',
+      'viết prompt AI',
+      'prompt engineering tiếng Việt',
+      'APE là gì',
+      'prompt cho người mới',
+    ],
+  },
 ];
 
 export function listBlogPosts(): BlogPostMeta[] {
