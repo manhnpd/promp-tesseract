@@ -47,6 +47,22 @@ export const BLOG_POSTS: BlogPostMeta[] = [
       'prompt phân tích',
     ],
   },
+  {
+    slug: 'risen-framework-huong-dan-cho-nguoi-moi',
+    title: 'RISEN Framework là gì? Hướng dẫn cho người mới bắt đầu',
+    description:
+      'RISEN là khung viết prompt tối ưu cho code, workflow và task lặp lại. So sánh với CO-STAR, CRISPE, APE kèm ví dụ refactor code thực tế.',
+    publishedAt: '2026-07-18T00:00:00.000Z',
+    readingMinutes: 7,
+    keywords: [
+      'RISEN framework',
+      'viết prompt AI',
+      'prompt engineering tiếng Việt',
+      'RISEN là gì',
+      'prompt cho code',
+      'workflow automation',
+    ],
+  },
 ];
 
 export function listBlogPosts(): BlogPostMeta[] {
