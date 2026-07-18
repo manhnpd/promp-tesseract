@@ -78,6 +78,21 @@ export const BLOG_POSTS: BlogPostMeta[] = [
       'prompt cho người mới',
     ],
   },
+  {
+    slug: '5-loi-pho-bien-khi-dung-chatgpt-tieng-viet',
+    title: '5 lỗi phổ biến khi dùng ChatGPT mà người Việt hay mắc',
+    description:
+      'Tổng hợp 5 lỗi phổ biến nhất khi người Việt viết prompt cho ChatGPT — từ prompt mơ hồ, thiếu context, đến trộn lẫn Việt-Anh — kèm cách sửa.',
+    publishedAt: '2026-07-18T00:00:00.000Z',
+    readingMinutes: 8,
+    keywords: [
+      'lỗi dùng ChatGPT',
+      'ChatGPT tiếng Việt',
+      'cách viết prompt',
+      'mẹo dùng ChatGPT',
+      'prompt engineering tiếng Việt',
+    ],
+  },
 ];
 
 export function listBlogPosts(): BlogPostMeta[] {
