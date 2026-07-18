@@ -172,35 +172,38 @@ export default async function PricingPage() {
           </div>
         </div>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-3">
+        <div className="mt-12 grid gap-10 pt-4 lg:grid-cols-3">
           {PLANS.map((plan) => {
             const isCurrent = user && currentPlan === plan.plan;
             return (
-              <div
-                key={plan.key}
-                className={cn(
-                  'glass relative rounded-2xl p-6',
-                  plan.highlight
-                    ? 'glass-tint-strong border-primary/60 shadow-xl ring-2 ring-primary/30'
-                    : 'glass-tint-soft',
-                )}
-              >
-                {/* Current plan badge */}
+              // Wrapper OUTSIDE the glass card so the absolute-positioned
+              // badges (Phổ biến nhất / Gói hiện tại) escape the
+              // clip-path: inset(0 round 24px) on .glass. Adding `pt-4`
+              // to the grid + a small mb on the badge wrapper gives the
+              // badge room to render above the card without being clipped.
+              <div key={plan.key} className="relative">
+                {/* Badges live in the wrapper, not inside the card */}
                 {isCurrent ? (
-                  <div className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white shadow">
+                  <div className="absolute -top-2 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white shadow">
                     <CheckCircle2 className="h-3 w-3" />
                     Gói hiện tại
                   </div>
                 ) : null}
-
-                {/* "Most popular" badge — Pro only */}
                 {plan.highlight ? (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground shadow-md">
+                  <div className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground shadow-md">
                     <Crown className="h-3 w-3" />
                     Phổ biến nhất
                   </div>
                 ) : null}
 
+                <div
+                  className={cn(
+                    'glass relative rounded-2xl p-6',
+                    plan.highlight
+                      ? 'glass-tint-strong border-primary/60 shadow-xl ring-2 ring-primary/30'
+                      : 'glass-tint-soft',
+                  )}
+                >
                 <div className="flex items-center gap-3">
                   <div
                     className={cn(
@@ -269,6 +272,7 @@ export default async function PricingPage() {
                     Bạn hiện ở gói <strong className="capitalize">{currentPlan}</strong>
                   </p>
                 ) : null}
+                </div>
               </div>
             );
           })}
