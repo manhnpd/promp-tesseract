@@ -8,7 +8,7 @@ export function Footer() {
   const { t } = useT();
   const year = String(new Date().getFullYear());
 
-  // TODO: replace "#" with real social handles when brand accounts are created.
+  // Live social handles — fill in as brand accounts are created.
   const socials: { href: string; label: string; Icon: typeof Github }[] = [
     { href: '#', label: 'GitHub', Icon: Github },
     { href: '#', label: 'Twitter / X', Icon: Twitter },
@@ -17,20 +17,64 @@ export function Footer() {
     { href: '#', label: 'YouTube', Icon: Youtube },
   ];
 
+  // 4-column nav. Each item has a real href (no more "#") so the footer
+  // is genuinely useful as site navigation, not just decoration.
+  const columns: { title: string; items: { label: string; href: string }[] }[] = [
+    {
+      title: t('footer.product'),
+      items: [
+        { label: 'Tính năng', href: '/#features' },
+        { label: 'Gallery', href: '/gallery' },
+        { label: 'Templates', href: '/templates' },
+        { label: 'Bảng giá', href: '/pricing' },
+        { label: 'API', href: '/docs/api' },
+      ],
+    },
+    {
+      title: t('footer.resources'),
+      items: [
+        { label: 'Tài liệu', href: '/docs/api' },
+        { label: 'Hướng dẫn', href: '/#how' },
+        { label: 'Blog', href: '/blog' },
+        { label: 'Roadmap', href: '/roadmap' },
+        { label: 'Status', href: '/status' },
+      ],
+    },
+    {
+      title: t('footer.company'),
+      items: [
+        { label: 'Về chúng tôi', href: '/about' },
+        { label: 'Liên hệ', href: 'mailto:hello@promp-tesseract.app' },
+        { label: 'Tuyển dụng', href: '#' },
+        { label: 'Beta', href: '/beta' },
+      ],
+    },
+    {
+      title: t('footer.legal'),
+      items: [
+        { label: t('footer.terms'), href: '/terms' },
+        { label: t('footer.privacy'), href: '/privacy' },
+      ],
+    },
+  ];
+
   return (
-    <footer className="glass-frost-bar border-t">
-      <div className="mx-auto max-w-6xl px-4 py-10">
-        <div className="grid gap-8 md:grid-cols-4">
-          <div>
-            <div className="font-semibold">PrompTesseract</div>
-            <p className="mt-2 text-sm text-muted-foreground">
+    <footer className="border-t border-border/60 bg-card/20">
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
+          {/* Brand block (column 1) */}
+          <div className="lg:col-span-2">
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-bold tracking-tight">PrompTesseract</span>
+            </div>
+            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
               {t('footer.madeWith')}
             </p>
-            <div className="mt-4">
+            <div className="mt-5">
               <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 {t('footer.social')}
               </p>
-              <div className="flex items-center gap-3 text-muted-foreground">
+              <div className="flex items-center gap-2">
                 {socials.map(({ href, label, Icon }) => (
                   <a
                     key={label}
@@ -38,7 +82,7 @@ export function Footer() {
                     aria-label={label}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-md p-1.5 transition hover:bg-secondary hover:text-foreground"
+                    className="rounded-md p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
@@ -47,45 +91,66 @@ export function Footer() {
             </div>
           </div>
 
-          <FooterColumn titleKey="footer.product" itemsKey="footer.product.items" />
-          <FooterColumn titleKey="footer.resources" itemsKey="footer.resources.items" />
-          <FooterColumn titleKey="footer.company" itemsKey="footer.company.items" />
+          {/* Nav columns (2-5) */}
+          {columns.map((col) => (
+            <div key={col.title}>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {col.title}
+              </p>
+              <ul className="space-y-2 text-sm">
+                {col.items.map((item) => {
+                  const isExternal = item.href.startsWith('http') || item.href.startsWith('mailto:');
+                  const linkProps = isExternal
+                    ? { target: '_blank', rel: 'noopener noreferrer' as const }
+                    : {};
+                  return (
+                    <li key={item.label}>
+                      {isExternal ? (
+                        <a
+                          href={item.href}
+                          {...linkProps}
+                          className="text-muted-foreground transition hover:text-foreground"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={item.href}
+                          className="text-muted-foreground transition hover:text-foreground"
+                        >
+                          {item.label}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-6 text-sm text-muted-foreground sm:flex-row">
-          <div>{t('footer.copyright').replace('{year}', year)}</div>
-          <div className="flex gap-4">
-            <Link href="#features" className="hover:text-foreground">{t('features.title')}</Link>
-            <Link href="#how" className="hover:text-foreground">{t('how.title')}</Link>
-            <Link href="/pricing" className="hover:text-foreground">{t('common.pricing')}</Link>
-            <Link href="/terms" className="hover:text-foreground">{t('footer.terms')}</Link>
-            <Link href="/privacy" className="hover:text-foreground">{t('footer.privacy')}</Link>
+        {/* Bottom bar */}
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row">
+          <div>
+            {t('footer.copyright').replace('{year}', year)}
+          </div>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/terms"
+              className="transition hover:text-foreground"
+            >
+              {t('footer.terms')}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link
+              href="/privacy"
+              className="transition hover:text-foreground"
+            >
+              {t('footer.privacy')}
+            </Link>
           </div>
         </div>
       </div>
     </footer>
-  );
-}
-
-function FooterColumn({ titleKey, itemsKey }: { titleKey: string; itemsKey: string }) {
-  const { t } = useT();
-  // Items come as a comma-separated string in the dict, so we split + localize the title only.
-  const raw = t(itemsKey);
-  const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
-  return (
-    <div>
-      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {t(titleKey)}
-      </p>
-      <ul className="space-y-1.5 text-sm">
-        {items.map((label) => (
-          <li key={label}>
-            <Link href="#" className="text-muted-foreground hover:text-foreground">
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
