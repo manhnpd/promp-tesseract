@@ -23,7 +23,7 @@ export function VietQrContent() {
   const plan: Plan = planParam === 'team' ? 'team' : 'pro';
 
   const [step, setStep] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
   const [bankName, setBankName] = useState('');
   const [accountNo, setAccountNo] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -55,7 +55,7 @@ export function VietQrContent() {
           setErrorMsg(body.message ?? `Lỗi ${res.status}`);
           return;
         }
-        setQrDataUrl(body.qrDataUrl);
+        setQrImageUrl(body.qrImageUrl);
         setBankName(body.bank.code);
         setAccountNo(body.bank.accountNo);
         setAccountName(body.bank.accountName);
@@ -164,12 +164,13 @@ export function VietQrContent() {
                 </button>
               </div>
             </div>
-          ) : qrDataUrl ? (
+          ) : qrImageUrl ? (
             <div className="flex justify-center">
               <img
-                src={qrDataUrl}
+                src={qrImageUrl}
                 alt={`VietQR thanh toán ${formatVnd(amountVnd)} cho gói ${details.name}`}
                 className="h-72 w-72 rounded-xl border border-border bg-white p-2"
+                crossOrigin="anonymous"
               />
             </div>
           ) : null}
