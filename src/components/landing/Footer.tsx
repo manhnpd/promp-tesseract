@@ -20,21 +20,6 @@ export function Footer() {
   return (
     <footer className="glass-frost-bar border-t">
       <div className="mx-auto max-w-6xl px-4 py-10">
-        {/* "Backed by" placeholder */}
-        <div className="mb-6 flex flex-col items-center justify-center gap-2 border-b border-border/60 pb-6 text-center">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {t('footer.backedBy')}
-          </p>
-          {/* TODO: replace placeholders with real logo wall when backers confirmed */}
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm font-semibold text-muted-foreground/70">
-            <span>Maker Community VN</span>
-            <span aria-hidden>·</span>
-            <span>AI Builders VN</span>
-            <span aria-hidden>·</span>
-            <span>Prompt Engineers VN</span>
-          </div>
-        </div>
-
         <div className="grid gap-8 md:grid-cols-4">
           <div>
             <div className="font-semibold">PrompTesseract</div>
