@@ -69,43 +69,64 @@ export function UpgradeModal({ open, onClose, reason = 'quota', resetAt }: Props
   async function checkout(plan: Exclude<Plan, 'free'>) {
     setLoading(plan);
     try {
-      // Stripe removed — no VN support. Subscription billing goes
-      // through VietQR (admin-confirmed bank transfer).
-      const vqrRes = await fetch('/api/billing/vietqr-checkout', {
+      // PayOS preferred — auto-redirect with webhook confirmation.
+      // Fall back to VietQR if PayOS env vars are not set.
+      const payosRes = await fetch('/api/billing/payos-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
-        sessionId?: string;
+      const payosBody = (await payosRes.json().catch(() => ({}))) as {
+        checkoutUrl?: string;
         error?: string;
+        message?: string;
       };
-      if (vqrRes.status === 401) {
+      if (payosRes.status === 401) {
         toast.warning('Vui lòng đăng nhập', 'Đăng nhập trước khi nâng cấp');
         router.push(`/login?next=/pricing`);
         return;
       }
-      if (vqrRes.ok && vqrBody.sessionId) {
-        router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
+      if (payosRes.ok && payosBody.checkoutUrl) {
+        // Let the API route redirect (sets the cookie) then bounce.
+        window.location.href = payosBody.checkoutUrl;
         return;
       }
-      // VietQR unavailable — show informative error.
+      // PayOS not configured — fall back to VietQR (admin-confirmed).
       if (
-        vqrBody.error === 'vietqr_disabled' ||
-        vqrBody.error === 'vietqr_misconfigured'
+        payosBody.error === 'payos_disabled' ||
+        payosBody.error === 'payos_rejected'
       ) {
-        toast.error(
-          'Thanh toán chưa sẵn sàng',
-          'VietQR chưa cấu hình. Liên hệ support@promp-tesseract.app để bật thanh toán.',
-        );
+        const vqrRes = await fetch('/api/billing/vietqr-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        const vqrBody = (await vqrRes.json().catch(() => ({}))) as {
+          sessionId?: string;
+          error?: string;
+          message?: string;
+        };
+        if (vqrRes.ok && vqrBody.sessionId) {
+          router.push(`/billing/vietqr-pay?session_id=${vqrBody.sessionId}&plan=${plan}`);
+          return;
+        }
+        if (
+          vqrBody.error === 'vietqr_disabled' ||
+          vqrBody.error === 'vietqr_misconfigured'
+        ) {
+          toast.error(
+            'Thanh toán chưa sẵn sàng',
+            'VietQR và PayOS chưa cấu hình. Liên hệ support@promp-tesseract.app.',
+          );
+        } else {
+          toast.error('Lỗi thanh toán', vqrBody.message ?? 'Vui lòng thử lại.');
+        }
         return;
       }
-      toast.error('Không thể kết nối thanh toán', 'Vui lòng thử lại sau.');
+      // PayOS errored for some other reason.
+      toast.error('Lỗi thanh toán', payosBody.message ?? 'Vui lòng thử lại.');
     } catch (err) {
-      toast.error(
-        'Lỗi kết nối',
-        err instanceof Error ? err.message : 'Vui lòng thử lại sau.',
-      );
+      toast.error('Lỗi kết nối', err instanceof Error ? err.message : 'Vui lòng thử lại.');
     } finally {
       setLoading(null);
     }
