@@ -13,7 +13,7 @@ export function Footer() {
     { href: '#', label: 'GitHub', Icon: Github },
     { href: '#', label: 'Twitter / X', Icon: Twitter },
     { href: '#', label: 'LinkedIn', Icon: Linkedin },
-    { href: '#', label: 'Facebook', Icon: Facebook },
+    { href: 'https://www.facebook.com/profile.php?id=61591916615488', label: 'Facebook', Icon: Facebook },
     { href: '#', label: 'YouTube', Icon: Youtube },
   ];
 
