@@ -1,4 +1,5 @@
 import { dataListPublicPrompts } from '@/lib/data';
+import { BLOG_POSTS } from '@/lib/blog';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -12,6 +13,9 @@ export default async function sitemap() {
     '/pricing',
     '/docs',
     '/about',
+    '/blog',
+    '/roadmap',
+    '/status',
     '/privacy',
     '/terms',
     '/login',
@@ -47,6 +51,16 @@ export default async function sitemap() {
     }
   } catch {
     /* table may not exist yet */
+  }
+
+  // Blog posts — high priority (0.8) since they're fresh content.
+  for (const post of BLOG_POSTS) {
+    dynamic.push({
+      url: `${APP_URL}/blog/${post.slug}`,
+      lastModified: new Date(post.publishedAt),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    });
   }
 
   return [...staticRoutes, ...dynamic];
