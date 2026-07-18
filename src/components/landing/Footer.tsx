@@ -60,38 +60,42 @@ export function Footer() {
 
   return (
     <footer className="border-t border-border/60 bg-card/20">
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
-          {/* Brand block (column 1) */}
-          <div className="lg:col-span-2">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+        {/* Brand row: always full width, 2-col on md+ (brand + tagline side by side) */}
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
+          <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-bold tracking-tight">PrompTesseract</span>
             </div>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
               {t('footer.madeWith')}
             </p>
-            <div className="mt-5">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {t('footer.social')}
-              </p>
-              <div className="flex items-center gap-2">
-                {socials.map(({ href, label, Icon }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    aria-label={label}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-md p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-                  >
-                    <Icon className="h-4 w-4" />
-                  </a>
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* Nav columns (2-5) */}
+          {/* Social icons — right-aligned on md+, wraps below on mobile */}
+          <div className="sm:text-right">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground sm:sr-only">
+              {t('footer.social')}
+            </p>
+            <div className="flex flex-wrap items-center gap-1 sm:justify-end">
+              {socials.map(({ href, label, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                >
+                  <Icon className="h-4 w-4" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Nav columns row: 2-col on mobile, 4-col on lg+ */}
+        <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-x-8 md:mt-10 md:grid-cols-4 md:gap-y-0">
           {columns.map((col) => (
             <div key={col.title}>
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -109,14 +113,14 @@ export function Footer() {
                         <a
                           href={item.href}
                           {...linkProps}
-                          className="text-muted-foreground transition hover:text-foreground"
+                          className="inline-block py-1 text-muted-foreground transition hover:text-foreground"
                         >
                           {item.label}
                         </a>
                       ) : (
                         <Link
                           href={item.href}
-                          className="text-muted-foreground transition hover:text-foreground"
+                          className="inline-block py-1 text-muted-foreground transition hover:text-foreground"
                         >
                           {item.label}
                         </Link>
