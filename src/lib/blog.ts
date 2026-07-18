@@ -1,0 +1,45 @@
+/**
+ * Blog post registry. Each post is hardcoded here for now — we can
+ * migrate to MDX or a CMS later without changing the public shape
+ * (slug, title, description, publishedAt, readingMinutes, body).
+ *
+ * Adding a post: write the page component at
+ * `src/app/blog/<slug>/page.tsx` and add the entry below.
+ */
+
+export interface BlogPostMeta {
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: string; // ISO
+  readingMinutes: number;
+  /** Target SEO keywords (used in metadata + JSON-LD keywords) */
+  keywords: string[];
+}
+
+export const BLOG_POSTS: BlogPostMeta[] = [
+  {
+    slug: 'co-star-framework-huong-dan-cho-nguoi-moi',
+    title: 'CO-STAR Framework là gì? Hướng dẫn cho người mới bắt đầu',
+    description:
+      'CO-STAR là khung viết prompt phổ biến nhất hiện nay. Bài viết giải thích từng chữ cái, ví dụ thực tế và so sánh với CRISPE, RISEN, APE.',
+    publishedAt: '2026-07-18T00:00:00.000Z',
+    readingMinutes: 6,
+    keywords: [
+      'CO-STAR framework',
+      'viết prompt AI',
+      'prompt engineering tiếng Việt',
+      'CO-STAR là gì',
+    ],
+  },
+];
+
+export function listBlogPosts(): BlogPostMeta[] {
+  return [...BLOG_POSTS].sort(
+    (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+  );
+}
+
+export function getBlogPost(slug: string): BlogPostMeta | undefined {
+  return BLOG_POSTS.find((p) => p.slug === slug);
+}
