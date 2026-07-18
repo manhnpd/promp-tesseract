@@ -23,6 +23,16 @@ import { setUserPlan } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
+/**
+ * GET handler — PayOS performs a "URL validation" check before saving
+ * a webhook URL. It sends a GET request and expects a 2xx response.
+ * Without this, the dashboard shows "Webhook url không hoạt động"
+ * even when the POST handler is correct.
+ */
+export function GET() {
+  return NextResponse.json({ ok: true, message: 'PayOS webhook ready' });
+}
+
 export async function POST(req: NextRequest) {
   const cfg = getPayOSConfig();
   if (!cfg) {
