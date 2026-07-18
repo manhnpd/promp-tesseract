@@ -67,9 +67,6 @@ export function Footer() {
             <div className="flex items-center gap-2">
               <span className="text-lg font-bold tracking-tight">PrompTesseract</span>
             </div>
-            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              {t('footer.madeWith')}
-            </p>
           </div>
 
           {/* Social icons — right-aligned on md+, wraps below on mobile */}
