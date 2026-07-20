@@ -1,0 +1,102 @@
+'use client';
+
+/**
+ * StripeCheckout — thin client wrapper for /billing/checkout?provider=stripe.
+ *
+ * POSTs `{ plan }` to /api/stripe/checkout. On 2xx, redirects to `data.url`
+ * (the Stripe-hosted Checkout Session). On non-2xx, shows an error card
+ * (matching the PayOSCheckout error pattern) and surfaces transient
+ * failures via useToast.
+ *
+ * Lives at /billing/checkout (unified entry) — the legacy
+ * /billing/stripe/* routes are unaffected.
+ */
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Loader2, XCircle, ArrowLeft } from 'lucide-react';
+import { Card } from '@/components/enhance/Select';
+import { useToast } from '@/components/ui/Toast';
+import { useT } from '@/lib/i18n';
+
+type Step = 'loading' | 'error';
+
+interface StripeCheckoutProps {
+  plan: 'pro' | 'team';
+}
+
+interface StripeCheckoutResponse {
+  url?: string;
+  error?: string;
+  message?: string;
+}
+
+export function StripeCheckout({ plan }: StripeCheckoutProps) {
+  const { t } = useT();
+  const toast = useToast();
+  const [step, setStep] = useState<Step>('loading');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/stripe/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        const body = (await res.json().catch(() => ({}))) as StripeCheckoutResponse;
+        if (cancelled) return;
+        if (!res.ok || !body.url) {
+          setStep('error');
+          setErrorMsg(body.message ?? t('error.serverError'));
+          toast.error(t('error.serverError'), body.message ?? `Lỗi ${res.status}`);
+          return;
+        }
+        // Success — bounce to Stripe.
+        window.location.href = body.url;
+      } catch (err) {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : t('error.generic');
+        setStep('error');
+        setErrorMsg(message);
+        toast.error(t('error.network'), message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [plan, t, toast]);
+
+  if (step === 'loading') {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16">
+        <Card className="glass w-full p-8 text-center">
+          <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+          <h1 className="mt-4 text-lg font-semibold">Đang chuyển đến Stripe…</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Mở cổng thanh toán Stripe để hoàn tất giao dịch.
+          </p>
+        </Card>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16">
+      <Card className="glass w-full p-8 text-center">
+        <XCircle className="mx-auto h-10 w-10 text-red-500" />
+        <h1 className="mt-4 text-lg font-semibold">Không thể tạo thanh toán</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{errorMsg}</p>
+        <Link
+          href="/pricing"
+          className="mt-6 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+        >
+          <ArrowLeft className="h-3 w-3" />
+          Quay lại bảng giá
+        </Link>
+      </Card>
+    </main>
+  );
+}

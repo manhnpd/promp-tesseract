@@ -199,6 +199,15 @@ export async function ensureBillingSchema(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id)`,
   );
 
+  // Phase 4B (Agent Casso) — add `casso_reference` to vietqr_payments so the
+  // Casso auto-confirm webhook can stamp the upstream bank transaction ID on
+  // the row. Idempotent ALTER (wraps "duplicate column" errors).
+  try {
+    await db.queryRun(`ALTER TABLE vietqr_payments ADD COLUMN casso_reference TEXT`);
+  } catch {
+    /* column already exists */
+  }
+
   // Monotonic per-period counter for invoice numbering. Keyed by
   // 'YYYY-MM' (UTC) so the same period bucket never sees a duplicate
   // number even under concurrent `generateInvoiceNumber()` calls — the
@@ -458,13 +467,14 @@ export async function resetPaymentFailed(userId: number): Promise<void> {
  * Check whether a webhook event has already been processed.
  *
  * Each caller passes a `gateway` (`stripe`, `payos`, `momo`, `vnpay`,
- * `sepay`, `mp_stripe`) and a stable `eventId` per provider:
+ * `sepay`, `mp_stripe`, `casso`) and a stable `eventId` per provider:
  *   - Stripe    → `evt_xxx`
  *   - Stripe MP → `evt_xxx` (namespace via `mp_stripe`)
  *   - PayOS     → `<sha256 of data + signature>`
  *   - MoMo      → `<orderId>:<transId>`
  *   - VNPay     → `<txnRef>:<payDate>`
  *   - SePay     → `<orderId>:<reference>`
+ *   - Casso     → `<tid>:<description>`
  *
  * Returns true if the event_id is already in `processed_events` — the
  * caller should short-circuit (ack the gateway and skip the handler).
@@ -473,7 +483,7 @@ export async function resetPaymentFailed(userId: number): Promise<void> {
  * processed for future replays.
  */
 export async function isWebhookEventProcessed(
-  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay',
+  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
   eventId: string,
 ): Promise<boolean> {
   await ensureBillingSchema();
@@ -491,7 +501,7 @@ export async function isWebhookEventProcessed(
  * the next retry will hit `isWebhookEventProcessed` and short-circuit.
  */
 export async function recordWebhookEvent(
-  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay',
+  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
   eventId: string,
   type: string,
 ): Promise<void> {

@@ -1,180 +1,28 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import {
-  Loader2,
-  XCircle,
-  Copy,
-  ArrowLeft,
-  CheckCircle2,
-} from 'lucide-react';
-import { Card } from '@/components/enhance/Select';
-import { getCsrfHeaders } from '@/lib/client/csrf';
-import { useToast } from '@/components/ui/Toast';
-
-type Step = 'loading' | 'redirecting' | 'error' | 'succeeded';
-
-interface CheckoutResponse {
-  sessionId: string;
-  orderCode: string;
-  plan: string;
-  amountVnd: number;
-  checkoutUrl: string;
-  expiresAt: string;
-}
-
-const PLAN_DETAILS: Record<string, { name: string; quota: string }> = {
-  pro: { name: 'Pro', quota: '1.000.000 token / tháng' },
-  team: { name: 'Team', quota: 'Không giới hạn token' },
-};
-
-function formatVnd(n: number): string {
-  return new Intl.NumberFormat('vi-VN').format(n) + 'đ';
-}
-
-export function PayosCheckoutContent() {
-  const toast = useToast();
-  const router = useRouter();
-  const search = useSearchParams();
-
-  const plan = (search.get('plan') ?? 'pro') as 'pro' | 'team';
-  const status = search.get('status');
-
-  const [step, setStep] = useState<Step>('loading');
-  const [errorMsg, setErrorMsg] = useState('');
-  const [data, setData] = useState<CheckoutResponse | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  // Returned from PayOS (status=...) — show the result.
-  useEffect(() => {
-    if (status === 'succeeded') {
-      setStep('succeeded');
-      const t = setTimeout(() => router.replace('/dashboard'), 1500);
-      return () => clearTimeout(t);
-    }
-    if (status === 'cancel') {
-      setStep('error');
-      setErrorMsg('Bạn đã hủy thanh toán. Có thể thử lại bất cứ lúc nào.');
-    }
-  }, [status, router]);
-
-  // Initial fetch: create checkout link and redirect to PayOS.
-  useEffect(() => {
-    if (status) return; // we're on a return-URL branch
-    if (!plan || !PLAN_DETAILS[plan]) {
-      setStep('error');
-      setErrorMsg('Thiếu hoặc sai plan. Vui lòng bắt đầu từ /pricing.');
-      return;
-    }
-    let cancelled = false;
-    setStep('loading');
-    void (async () => {
-      try {
-        const csrf = await getCsrfHeaders('POST');
-        const res = await fetch('/api/billing/payos-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...csrf },
-          body: JSON.stringify({ plan }),
-        });
-        const body = await res.json();
-        if (cancelled) return;
-        if (!res.ok) {
-          setStep('error');
-          setErrorMsg(body.message ?? `Lỗi ${res.status}`);
-          return;
-        }
-        setData(body);
-        setStep('redirecting');
-        window.location.href = body.checkoutUrl;
-      } catch (err) {
-        if (cancelled) return;
-        setStep('error');
-        setErrorMsg(err instanceof Error ? err.message : 'Lỗi không xác định');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [plan, status]);
-
-  async function copyCheckoutUrl() {
-    if (!data?.checkoutUrl) return;
-    try {
-      await navigator.clipboard.writeText(data.checkoutUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Không copy được — hãy copy thủ công từ thanh địa chỉ.');
+/**
+ * Redirect wrapper (Phase 4A) — the unified entry is /billing/checkout.
+ *
+ * Preserves every search param (status, orderCode, plan, ...) so PayOS's
+ * success/cancel return URLs continue to work after this wrapper takes
+ * over. The PayOSCheckout component reads `status` and `orderCode` from
+ * useSearchParams and renders the right branch.
+ */
+export default async function PayosCheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const query = new URLSearchParams();
+  query.set('provider', 'payos');
+  for (const [key, value] of Object.entries(params)) {
+    if (value == null) continue;
+    if (Array.isArray(value)) {
+      for (const v of value) query.append(key, v);
+    } else {
+      query.set(key, value);
     }
   }
-
-  const details = PLAN_DETAILS[plan] ?? PLAN_DETAILS.pro!;
-
-  if (step === 'succeeded') {
-    return (
-      <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
-        <CheckCircle2 className="h-12 w-12 text-emerald-500" />
-        <h1 className="mt-4 text-2xl font-bold">Thanh toán thành công!</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Đang kích hoạt gói <strong>{details.name}</strong>...
-        </p>
-        <Link
-          href="/dashboard"
-          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground"
-        >
-          Vào dashboard →
-        </Link>
-      </main>
-    );
-  }
-
-  return (
-    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16">
-      {step === 'loading' || step === 'redirecting' ? (
-        <Card className="glass w-full p-8 text-center">
-          <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
-          <h1 className="mt-4 text-lg font-semibold">Đang chuyển đến PayOS…</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Mở cổng thanh toán PayOS để hoàn tất giao dịch.
-          </p>
-          {data?.checkoutUrl ? (
-            <div className="mt-4">
-              <button
-                onClick={copyCheckoutUrl}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              >
-                <Copy className="h-3 w-3" />
-                {copied ? 'Đã copy' : 'Copy link thanh toán'}
-              </button>
-            </div>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {step === 'error' ? (
-        <Card className="glass w-full p-8 text-center">
-          <XCircle className="mx-auto h-10 w-10 text-red-500" />
-          <h1 className="mt-4 text-lg font-semibold">Không thể tạo thanh toán</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{errorMsg}</p>
-          <Link
-            href="/pricing"
-            className="mt-6 inline-flex items-center gap-1 text-sm text-primary hover:underline"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Quay lại bảng giá
-          </Link>
-        </Card>
-      ) : null}
-    </main>
-  );
-}
-
-export default function PayosCheckoutPage() {
-  return (
-    <Suspense fallback={null}>
-      <PayosCheckoutContent />
-    </Suspense>
-  );
+  redirect(`/billing/checkout?${query.toString()}`);
 }

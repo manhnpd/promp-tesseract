@@ -8,13 +8,21 @@ import {
   ArrowLeft,
   Activity,
   QrCode,
+  BarChart3,
 } from 'lucide-react';
 import type { AdminUser } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 
 interface Props {
   me: AdminUser;
-  active: 'overview' | 'users' | 'prompts' | 'audit' | 'beta' | 'invoices';
+  active:
+    | 'overview'
+    | 'users'
+    | 'prompts'
+    | 'audit'
+    | 'beta'
+    | 'invoices'
+    | 'billing';
   children: React.ReactNode;
 }
 
@@ -22,6 +30,7 @@ const TABS = [
   { key: 'overview' as const, label: 'Tổng quan', href: '/admin', icon: LayoutDashboard },
   { key: 'vietqr' as const, label: 'VietQR', href: '/admin/vietqr', icon: QrCode },
   { key: 'invoices' as const, label: 'Hoá đơn', href: '/admin/billing/invoices', icon: FileText },
+  { key: 'billing' as const, label: 'Billing', href: '/admin/billing', icon: BarChart3 },
   { key: 'users' as const, label: 'Người dùng', href: '/admin/users', icon: UsersIcon },
   { key: 'prompts' as const, label: 'Prompts', href: '/admin/prompts', icon: FileText },
   { key: 'audit' as const, label: 'Audit Log', href: '/admin/audit', icon: Activity },

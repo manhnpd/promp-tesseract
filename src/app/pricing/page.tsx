@@ -2,9 +2,12 @@ import Link from 'next/link';
 import { Check, X, Sparkles, Crown, Building, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
-import { UpgradeButton } from '@/components/pricing/UpgradeButton';
+import { UpgradeButton, type UpgradeProvider, type UpgradeCurrency, type UpgradeCycle } from '@/components/pricing/UpgradeButton';
+import { CurrencyToggle, type Currency } from '@/components/pricing/CurrencyToggle';
+import { BillingCycleToggle, type Cycle } from '@/components/pricing/BillingCycleToggle';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan } from '@/lib/subscriptions';
+import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD, hasStripe } from '@/lib/subscriptions';
+import { isPayOSConfigured } from '@/lib/payment/payos';
 import { cn } from '@/lib/utils';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -47,89 +50,6 @@ const FAQS = [
   },
 ];
 
-const TRUST_BADGES = [
-  { label: 'VNPay', sub: 'Chuyển khoản VN' },
-  { label: 'MoMo', sub: 'Ví điện tử' },
-  { label: 'SePay', sub: 'Ngân hàng API' },
-  { label: 'VietQR', sub: 'QR ngân hàng' },
-];
-
-const PLANS = [
-  {
-    key: 'free' as const,
-    name: 'Free',
-    icon: Sparkles,
-    plan: 'free' as const,
-    price: '$0',
-    period: 'mãi mãi',
-    desc: 'Cho cá nhân dùng thử',
-    cta: 'Bắt đầu miễn phí',
-    href: '/',
-    quota: '50.000 token / tháng',
-    features: [
-      '50.000 token AI / tháng',
-      '15 lượt enhance / ngày',
-      'Hỗ trợ Gemini 2.5 Flash',
-      'Quality Score + Diff + Explanation',
-      'Magic Refine',
-      'Public Gallery',
-      'Lưu tối đa 100 prompts',
-      'PWA install',
-    ],
-    highlight: false,
-  },
-  {
-    key: 'pro' as const,
-    name: 'Pro',
-    icon: Crown,
-    plan: 'pro' as const,
-    price: '$9',
-    period: '/tháng',
-    yearlyPrice: '$86',
-    yearlyNote: 'tiết kiệm 20%',
-    desc: 'Cho creator chuyên nghiệp',
-    cta: 'Nâng cấp Pro',
-    href: '#',
-    quota: '1.000.000 token / tháng',
-    features: [
-      '1.000.000 token AI / tháng',
-      '300 lượt enhance / ngày',
-      'Tất cả LLM (Claude, GPT-4o, Gemini Pro)',
-      'BYOK — dùng API key riêng của bạn',
-      'Export batch (CSV/JSON)',
-      'Prompt Chaining không giới hạn',
-      'Priority email support',
-      'Không quảng cáo',
-    ],
-    highlight: true,
-  },
-  {
-    key: 'team' as const,
-    name: 'Team',
-    icon: Building,
-    plan: 'team' as const,
-    price: '$29',
-    period: '/user/tháng',
-    desc: 'Cho team 5+ người',
-    cta: 'Liên hệ sales',
-    href: '#',
-    quota: 'Không giới hạn token',
-    features: [
-      'Token không giới hạn',
-      '2000 lượt enhance / ngày',
-      'Tất cả Pro features',
-      'Shared workspace',
-      'Audit log',
-      'Admin dashboard nâng cao',
-      'SSO (SAML, OIDC)',
-      'Custom branding',
-      'SLA 99.9% uptime',
-    ],
-    highlight: false,
-  },
-];
-
-// Feature-by-feature comparison table (M4)
 const COMPARISON: Array<{
   label: string;
   free: string | boolean;
@@ -150,9 +70,178 @@ const COMPARISON: Array<{
   { label: 'Priority support', free: false, pro: 'Email', team: '24/7 + SLA' },
 ];
 
-export default async function PricingPage() {
+interface PlanCardConfig {
+  key: 'free' | 'pro' | 'team';
+  name: string;
+  icon: typeof Sparkles;
+  plan: 'free' | 'pro' | 'team';
+  desc: string;
+  cta: string;
+  href: string;
+  quota: string;
+  features: string[];
+  highlight: boolean;
+}
+
+/**
+ * Resolve the price + period for a plan based on the user's currency/cycle
+ * choice. Falls back to USD/monthly if the user didn't pick anything yet.
+ */
+function priceFor(
+  planKey: 'free' | 'pro' | 'team',
+  currency: Currency,
+  cycle: Cycle,
+): { price: string; period: string; yearlyLine: string | null } {
+  if (planKey === 'free') {
+    return { price: '$0', period: 'mãi mãi', yearlyLine: null };
+  }
+  if (currency === 'vnd') {
+    const monthly = PLAN_PRICES_VND[planKey].monthly;
+    const yearly = PLAN_PRICES_VND[planKey].yearly;
+    if (cycle === 'yearly') {
+      const formattedYearly = new Intl.NumberFormat('vi-VN').format(yearly);
+      return {
+        price: `${formattedYearly} ₫`,
+        period: '/năm',
+        yearlyLine: `${new Intl.NumberFormat('vi-VN').format(monthly)} ₫ /tháng`,
+      };
+    }
+    return {
+      price: `${new Intl.NumberFormat('vi-VN').format(monthly)} ₫`,
+      period: '/tháng',
+      yearlyLine: `${new Intl.NumberFormat('vi-VN').format(yearly)} ₫ /năm (tiết kiệm 20%)`,
+    };
+  }
+  // USD
+  const monthly = PLAN_PRICES_USD[planKey].monthly;
+  const yearly = PLAN_PRICES_USD[planKey].yearly;
+  if (cycle === 'yearly') {
+    return {
+      price: `$${yearly}`,
+      period: '/năm',
+      yearlyLine: `$${monthly}/tháng`,
+    };
+  }
+  return {
+    price: `$${monthly}`,
+    period: planKey === 'team' ? '/user/tháng' : '/tháng',
+    yearlyLine: `$${yearly}/năm (tiết kiệm 20%)`,
+  };
+}
+
+/**
+ * Pick the best available provider for self-checkout on the pricing page.
+ *
+ * Priority: Stripe → VietQR → PayOS. None configured → return null and
+ * let the page render the button as disabled (label: "Liên hệ sales").
+ *
+ * NOTE: Stripe is intentionally first because the existing
+ * /api/billing/payos-checkout route handler does the same priority when
+ * building line items. Keeping the order consistent prevents a Stripe-only
+ * deploy from accidentally falling back to PayOS.
+ */
+function bestAvailableProvider(): UpgradeProvider | null {
+  if (hasStripe()) return 'stripe';
+  if (process.env.ENABLE_VIETQR === 'true') return 'vietqr';
+  if (isPayOSConfigured()) return 'payos';
+  return null;
+}
+
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ currency?: string; cycle?: string }>;
+}) {
   const user = await dataGetUser();
   const currentPlan = user ? await getUserPlan(Number(user.id)) : 'free';
+
+  const params = await searchParams;
+  const currency: Currency = params.currency === 'vnd' ? 'vnd' : 'usd';
+  const cycle: Cycle = params.cycle === 'yearly' ? 'yearly' : 'monthly';
+
+  const provider = bestAvailableProvider();
+  const noGateway = provider === null;
+
+  // Trust badges — only show configured subscription gateways. The legacy
+  // VNPay/MoMo/SePay badges are intentionally removed here: those gateways
+  // are marketplace-only (one-time listings), not subscription billing.
+  const trustBadges: Array<{ label: string; sub: string }> = [];
+  if (hasStripe()) {
+    trustBadges.push({ label: 'Stripe', sub: 'Thẻ quốc tế' });
+  }
+  if (process.env.ENABLE_VIETQR === 'true') {
+    trustBadges.push({ label: 'VietQR', sub: 'QR ngân hàng' });
+  }
+  if (isPayOSConfigured()) {
+    trustBadges.push({ label: 'PayOS', sub: 'QR + ATM' });
+  }
+
+  const plans: PlanCardConfig[] = [
+    {
+      key: 'free',
+      name: 'Free',
+      icon: Sparkles,
+      plan: 'free',
+      desc: 'Cho cá nhân dùng thử',
+      cta: 'Bắt đầu miễn phí',
+      href: '/',
+      quota: '50.000 token / tháng',
+      features: [
+        '50.000 token AI / tháng',
+        '15 lượt enhance / ngày',
+        'Hỗ trợ Gemini 2.5 Flash',
+        'Quality Score + Diff + Explanation',
+        'Magic Refine',
+        'Public Gallery',
+        'Lưu tối đa 100 prompts',
+        'PWA install',
+      ],
+      highlight: false,
+    },
+    {
+      key: 'pro',
+      name: 'Pro',
+      icon: Crown,
+      plan: 'pro',
+      desc: 'Cho creator chuyên nghiệp',
+      cta: 'Nâng cấp Pro',
+      href: '#',
+      quota: '1.000.000 token / tháng',
+      features: [
+        '1.000.000 token AI / tháng',
+        '300 lượt enhance / ngày',
+        'Tất cả LLM (Claude, GPT-4o, Gemini Pro)',
+        'BYOK — dùng API key riêng của bạn',
+        'Export batch (CSV/JSON)',
+        'Prompt Chaining không giới hạn',
+        'Priority email support',
+        'Không quảng cáo',
+      ],
+      highlight: true,
+    },
+    {
+      key: 'team',
+      name: 'Team',
+      icon: Building,
+      plan: 'team',
+      desc: 'Cho team 5+ người',
+      cta: 'Liên hệ sales',
+      href: '#',
+      quota: 'Không giới hạn token',
+      features: [
+        'Token không giới hạn',
+        '2000 lượt enhance / ngày',
+        'Tất cả Pro features',
+        'Shared workspace',
+        'Audit log',
+        'Admin dashboard nâng cao',
+        'SSO (SAML, OIDC)',
+        'Custom branding',
+        'SLA 99.9% uptime',
+      ],
+      highlight: false,
+    },
+  ];
 
   return (
     <>
@@ -164,17 +253,33 @@ export default async function PricingPage() {
             Bắt đầu miễn phí. Nâng cấp bất cứ lúc nào. Hủy dễ dàng.
           </p>
 
-          {/* Yearly discount callout (M4) */}
-          <div className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-            <Sparkles className="h-4 w-4" />
-            Tiết kiệm <strong className="mx-1">20%</strong>
-            khi thanh toán theo năm — áp dụng cho gói Pro
-          </div>
+          {cycle === 'monthly' ? (
+            <div className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+              <Sparkles className="h-4 w-4" />
+              Tiết kiệm <strong className="mx-1">20%</strong>
+              khi thanh toán theo năm — áp dụng cho gói Pro
+            </div>
+          ) : null}
         </div>
 
+        {/* Toggles */}
+        <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <CurrencyToggle />
+          <BillingCycleToggle />
+        </div>
+
+        {noGateway ? (
+          <p className="mx-auto mt-4 max-w-md text-center text-sm text-amber-700 dark:text-amber-300">
+            Chưa có cổng thanh toán nào được cấu hình. Vui lòng liên hệ support@promp-tesseract.app.
+          </p>
+        ) : null}
+
         <div className="mt-12 grid gap-10 pt-4 lg:grid-cols-3">
-          {PLANS.map((plan) => {
+          {plans.map((plan) => {
             const isCurrent = user && currentPlan === plan.plan;
+            const price = priceFor(plan.key, currency, cycle);
+            const upgradeCurrency = currency as UpgradeCurrency;
+            const upgradeCycle = cycle as UpgradeCycle;
             return (
               // Wrapper OUTSIDE the glass card so the absolute-positioned
               // badges (Phổ biến nhất / Gói hiện tại) escape the
@@ -219,12 +324,12 @@ export default async function PricingPage() {
                 </div>
 
                 <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-4xl font-bold">{plan.price}</span>
-                  <span className="text-sm text-muted-foreground">{plan.period}</span>
+                  <span className="text-4xl font-bold">{price.price}</span>
+                  <span className="text-sm text-muted-foreground">{price.period}</span>
                 </div>
-                {plan.yearlyPrice ? (
+                {plan.key !== 'free' && price.yearlyLine ? (
                   <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
-                    hoặc <strong>{plan.yearlyPrice}/năm</strong> ({plan.yearlyNote})
+                    hoặc <strong>{price.yearlyLine}</strong>
                   </p>
                 ) : null}
                 <p className="mt-2 text-sm text-muted-foreground">{plan.desc}</p>
@@ -263,6 +368,10 @@ export default async function PricingPage() {
                     }
                     href={plan.href}
                     feature={plan.highlight}
+                    provider={provider ?? 'vietqr'}
+                    disabled={noGateway}
+                    currency={upgradeCurrency}
+                    cycle={upgradeCycle}
                     className="mt-6"
                   />
                 )}
@@ -278,7 +387,7 @@ export default async function PricingPage() {
           })}
         </div>
 
-        {/* Feature-by-feature comparison table (M4) */}
+        {/* Feature-by-feature comparison table */}
         <section className="mt-16">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-2xl font-bold sm:text-3xl">So sánh chi tiết tính năng</h2>
@@ -336,25 +445,34 @@ export default async function PricingPage() {
           </div>
         </section>
 
-        {/* Trust badges */}
-        <div className="mt-12 rounded-2xl border border-border bg-card/30 p-6">
-          <p className="text-center text-xs uppercase tracking-wider text-muted-foreground">
-            Thanh toán an toàn qua
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {TRUST_BADGES.map((b) => (
-              <div
-                key={b.label}
-                className="flex flex-col items-center justify-center rounded-lg border border-border/60 bg-card/40 py-3"
-              >
-                <span className="text-sm font-semibold text-foreground">{b.label}</span>
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {b.sub}
-                </span>
-              </div>
-            ))}
+        {/* Trust badges — only show configured subscription gateways */}
+        {trustBadges.length > 0 ? (
+          <div className="mt-12 rounded-2xl border border-border bg-card/30 p-6">
+            <p className="text-center text-xs uppercase tracking-wider text-muted-foreground">
+              Thanh toán an toàn qua
+            </p>
+            <div
+              className={cn(
+                'mt-4 grid gap-3',
+                trustBadges.length === 1 && 'grid-cols-1 max-w-xs mx-auto',
+                trustBadges.length === 2 && 'grid-cols-2 max-w-md mx-auto',
+                trustBadges.length >= 3 && 'grid-cols-2 sm:grid-cols-3',
+              )}
+            >
+              {trustBadges.map((b) => (
+                <div
+                  key={b.label}
+                  className="flex flex-col items-center justify-center rounded-lg border border-border/60 bg-card/40 py-3"
+                >
+                  <span className="text-sm font-semibold text-foreground">{b.label}</span>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {b.sub}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {/* FAQ */}
         <section className="mt-16">
