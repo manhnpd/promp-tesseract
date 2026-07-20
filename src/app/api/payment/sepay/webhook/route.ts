@@ -13,6 +13,7 @@ import {
 import { verifySepayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -82,6 +83,14 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 200 });
   }
 
+  // Dedup: <order_id>:<reference>. SePay may retry on non-2xx, and a
+  // captured-and-replayed webhook could re-trigger side effects. The
+  // sale-row idempotency below still acts as a second line of defense.
+  const dedupKey = `${payload.order_id}:${payload.reference ?? ''}`;
+  if (await isWebhookEventProcessed('sepay', dedupKey)) {
+    return new NextResponse(null, { status: 200 });
+  }
+
   // Idempotency
   if (sale.status === 'succeeded') {
     return new NextResponse(null, { status: 200 });
@@ -126,6 +135,7 @@ export async function POST(req: NextRequest) {
         listing_id: sale.listing_id,
       },
     }).catch(() => {/* noop */});
+    await recordWebhookEvent('sepay', dedupKey, 'sepay.succeeded');
     return new NextResponse(null, { status: 200 });
   }
 

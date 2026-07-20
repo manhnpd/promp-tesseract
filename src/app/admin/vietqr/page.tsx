@@ -1,10 +1,9 @@
 import { Suspense } from 'react';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { VietQrClient } from '@/components/admin/VietQrClient';
+import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export const dynamic = 'force-dynamic';
-
-import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const locale = await getServerLocale();
@@ -12,12 +11,13 @@ export async function generateMetadata() {
 }
 
 
-export default function VietQrAdminPage() {
+export default async function VietQrAdminPage() {
+  const locale = await getServerLocale();
   return (
     <AdminGuard>
       <Suspense
         fallback={
-          <div className="p-8 text-center text-muted-foreground">t('common.loading')</div>
+          <div className="p-8 text-center text-muted-foreground">{serverT('common.loading', locale)}</div>
         }
       >
         <VietQrClient />

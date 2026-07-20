@@ -9,6 +9,7 @@ import {
 import { verifyVnpayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -52,6 +53,15 @@ export async function POST(req: NextRequest) {
   const responseCode = params.vnp_ResponseCode;
   if (!txnRef) {
     return NextResponse.json({ RspCode: '01', Message: 'Missing txnRef' }, { status: 200 });
+  }
+
+  // Dedup: <txnRef>:<payDate>. VNPay retries up to 3 times over 24h on
+  // non-`00`/`01` RspCode, so we short-circuit replays at the event-id
+  // level. The sale-row idempotency below still acts as a second line
+  // of defense for any cross-channel replays.
+  const dedupKey = `${txnRef}:${params.vnp_PayDate ?? ''}`;
+  if (await isWebhookEventProcessed('vnpay', dedupKey)) {
+    return NextResponse.json({ RspCode: '00', Message: 'Already processed' }, { status: 200 });
   }
 
   // Replay protection (#45): vnp_PayDate is yyyyMMddHHmmss in GMT+7.
@@ -141,6 +151,7 @@ export async function POST(req: NextRequest) {
         listing_id: sale.listing_id,
       },
     }).catch(() => {/* noop */});
+    await recordWebhookEvent('vnpay', dedupKey, 'vnpay.succeeded');
     return NextResponse.json({ RspCode: '00', Message: 'Success' }, { status: 200 });
   }
 
@@ -161,6 +172,7 @@ export async function POST(req: NextRequest) {
       message: status.message,
     },
   }).catch(() => {/* noop */});
+  await recordWebhookEvent('vnpay', dedupKey, 'vnpay.failed');
   return NextResponse.json({ RspCode: '00', Message: `Marked failed: ${status.message}` }, { status: 200 });
 }
 

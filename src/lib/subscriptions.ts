@@ -43,6 +43,15 @@ export interface UserAccount {
   /** Phase 5: dunning counter. Increments on `invoice.payment_failed`,
    *  resets on `invoice.payment_succeeded`. */
   payment_failed_count: number;
+  /** Phase 3 (Agent 4): ISO timestamp of the user's most recent VietQR
+   *  row that did NOT land in `confirmed`. Used by the VietQR retry
+   *  banner (mirrors `payment_failed_count` for the Stripe flow).
+   *  `null` if the user has never started a VietQR session. */
+  vietqr_last_failed_at: string | null;
+  /** Phase 3 (Agent 4): most-recent non-confirmed VietQR order_code, if
+   *  any — surfaced to the UI so the banner can deep-link to a retry
+   *  page that pre-populates the QR session. */
+  vietqr_last_failed_order_code: string | null;
 }
 
 /* ====================================================================== */
@@ -116,6 +125,10 @@ export async function ensureBillingSchema(): Promise<void> {
   // handler; the webhook route checks this table first and short-circuits
   // replays. PRIMARY KEY on event_id makes the post-handler INSERT
   // safe under concurrent retries (only the first one wins).
+  // The same table is reused for PayOS + VND-provider dedup: we use
+  // the gateway-prefixed `event_id` (`stripe:evt_xxx`, `payos:<sha256>`,
+  // `momo:orderId`, `vnpay:txnRef`, `sepay:orderId`) so a single
+  // dedup table covers every provider.
   await db.queryRun(`
     CREATE TABLE IF NOT EXISTS processed_events (
       event_id TEXT PRIMARY KEY,
@@ -123,6 +136,22 @@ export async function ensureBillingSchema(): Promise<void> {
       processed_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+  // Add a `gateway` column to processed_events for fast filtering / metrics.
+  // Idempotent ALTER — wrapped in try/catch since the column may already exist.
+  try {
+    await db.queryRun(
+      `ALTER TABLE processed_events ADD COLUMN gateway TEXT DEFAULT 'stripe'`,
+    );
+  } catch {
+    /* column already exists */
+  }
+  try {
+    await db.queryRun(
+      `CREATE INDEX IF NOT EXISTS idx_processed_events_gateway ON processed_events(gateway, processed_at DESC)`,
+    );
+  } catch {
+    /* index may already exist */
+  }
 
   // Daily call counter — Critical #4. Used by every AI route to enforce
   // the per-plan daily call limit (free: 15, pro: 300, team: 2000).
@@ -134,6 +163,50 @@ export async function ensureBillingSchema(): Promise<void> {
       day TEXT NOT NULL,
       calls INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, day)
+    )
+  `);
+
+  // Phase 3 — VAT invoices. Owned by Agent 1 (foundation); consumed by
+  // Agent 2 (API routes), Agent 3 (refunds / PayOS sync), Agent 4 (email
+  // + PDF rendering). Each invoice is uniquely numbered via
+  // `invoice_counters` (monotonic per UTC month) and pinned to a Stripe
+  // or PayOS reference for reconciliation.
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      invoice_number TEXT UNIQUE NOT NULL,
+      plan TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL,
+      vat_vnd INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'VND',
+      status TEXT NOT NULL DEFAULT 'issued'
+        CHECK (status IN ('draft','issued','paid','refunded','void')),
+      issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+      paid_at TEXT,
+      refunded_at TEXT,
+      stripe_invoice_id TEXT,
+      payos_order_code TEXT,
+      pdf_path TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+  await db.queryRun(
+    `CREATE INDEX IF NOT EXISTS idx_invoices_user ON invoices(user_id, issued_at DESC)`,
+  );
+  await db.queryRun(`CREATE INDEX IF NOT EXISTS idx_invoices_paid ON invoices(paid_at)`);
+  await db.queryRun(
+    `CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id)`,
+  );
+
+  // Monotonic per-period counter for invoice numbering. Keyed by
+  // 'YYYY-MM' (UTC) so the same period bucket never sees a duplicate
+  // number even under concurrent `generateInvoiceNumber()` calls — the
+  // SELECT + INSERT/UPDATE pair runs inside a write transaction.
+  await db.queryRun(`
+    CREATE TABLE IF NOT EXISTS invoice_counters (
+      period TEXT PRIMARY KEY,
+      last_seq INTEGER NOT NULL DEFAULT 0
     )
   `);
 }
@@ -200,6 +273,93 @@ export function tokenQuota(plan: Plan): number {
 
 export function isUnlimited(plan: Plan): boolean {
   return plan === 'team';
+}
+
+/* ====================================================================== */
+/*  Central plan registry — single source of truth for prices + features  */
+/* ====================================================================== */
+
+/**
+ * Monthly VND prices per plan. Used by:
+ *   - `/api/billing/payos-checkout` (line items)
+ *   - `/api/billing/vietqr-checkout` (QR amount)
+ *   - `/api/admin/billing/confirm-vietqr` (fraud-guard minimum)
+ *   - `src/app/billing/vietqr-pay/VietQrContent.tsx` (UI display)
+ *   - `src/app/billing/page.tsx` (current plan price)
+ *
+ * USD prices are Stripe-configured via `STRIPE_PRICE_PRO` / `STRIPE_PRICE_TEAM`
+ * env vars; we only mirror the public-facing display numbers here so the
+ * pricing page can render a USD number without importing Stripe.
+ *
+ * Yearly prices are -20% off the monthly equivalent (computed on demand).
+ */
+export const PLAN_PRICES_VND: Record<Plan, { monthly: number; yearly: number }> = {
+  free: { monthly: 0, yearly: 0 },
+  pro: { monthly: 225_000, yearly: 2_160_000 }, // 225k × 12 × 0.8
+  team: { monthly: 725_000, yearly: 6_960_000 }, // 725k × 12 × 0.8
+};
+
+export const PLAN_PRICES_USD: Record<Plan, { monthly: number; yearly: number }> = {
+  free: { monthly: 0, yearly: 0 },
+  pro: { monthly: 9, yearly: 86 }, // matches existing copy
+  team: { monthly: 29, yearly: 278 },
+};
+
+/**
+ * Plan display labels — used in checkout descriptions, billing page, emails.
+ */
+export const PLAN_LABELS: Record<Plan, string> = {
+  free: 'Free',
+  pro: 'Pro',
+  team: 'Team',
+};
+
+/**
+ * Marketing copy per plan, surfaced on /pricing and /settings.
+ */
+export const PLAN_FEATURES: Record<Plan, string[]> = {
+  free: ['dailyLimit', 'monthlyTokens', 'support'],
+  pro: ['allModels', 'dailyLimit', 'monthlyTokens', 'apiKey'],
+  team: ['allModels', 'unlimited', 'apiKey', 'team', 'priority'],
+};
+
+/**
+ * The minimum amount (VND) the admin-confirm guard will accept for a plan.
+ * Lower than the actual price to give a small grace window (anti-typo, not
+ * anti-fraud). Same as the legacy `EXPECTED_PLAN_MIN_VND` in confirm-vietqr
+ * but pulled into the central registry.
+ */
+export const PLAN_MINIMUM_VND: Record<Exclude<Plan, 'free'>, number> = {
+  pro: 199_000,
+  team: 1_990_000,
+};
+
+export interface PlanInfo {
+  name: string;
+  monthlyVnd: number;
+  yearlyVnd: number;
+  monthlyUsd: number;
+  yearlyUsd: number;
+  features: string[];
+}
+
+export function getPlanInfo(plan: Plan): PlanInfo {
+  return {
+    name: PLAN_LABELS[plan],
+    monthlyVnd: PLAN_PRICES_VND[plan].monthly,
+    yearlyVnd: PLAN_PRICES_VND[plan].yearly,
+    monthlyUsd: PLAN_PRICES_USD[plan].monthly,
+    yearlyUsd: PLAN_PRICES_USD[plan].yearly,
+    features: PLAN_FEATURES[plan],
+  };
+}
+
+/**
+ * True iff the given VND amount is at or above the minimum charged for `plan`.
+ * Used by admin confirm + Casso auto-confirm + future VND refund flows.
+ */
+export function meetsPlanMinimum(plan: Exclude<Plan, 'free'>, amountVnd: number): boolean {
+  return amountVnd >= PLAN_MINIMUM_VND[plan];
 }
 
 /* ====================================================================== */
@@ -288,6 +448,64 @@ export async function resetPaymentFailed(userId: number): Promise<void> {
       WHERE user_id = ?`,
     [userId],
   );
+}
+
+/* ====================================================================== */
+/*  Webhook dedup helpers (shared across all payment providers)          */
+/* ====================================================================== */
+
+/**
+ * Check whether a webhook event has already been processed.
+ *
+ * Each caller passes a `gateway` (`stripe`, `payos`, `momo`, `vnpay`,
+ * `sepay`, `mp_stripe`) and a stable `eventId` per provider:
+ *   - Stripe    → `evt_xxx`
+ *   - Stripe MP → `evt_xxx` (namespace via `mp_stripe`)
+ *   - PayOS     → `<sha256 of data + signature>`
+ *   - MoMo      → `<orderId>:<transId>`
+ *   - VNPay     → `<txnRef>:<payDate>`
+ *   - SePay     → `<orderId>:<reference>`
+ *
+ * Returns true if the event_id is already in `processed_events` — the
+ * caller should short-circuit (ack the gateway and skip the handler).
+ *
+ * Use `recordWebhookEvent` after the handler completes to mark it
+ * processed for future replays.
+ */
+export async function isWebhookEventProcessed(
+  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay',
+  eventId: string,
+): Promise<boolean> {
+  await ensureBillingSchema();
+  const fullId = `${gateway}:${eventId}`;
+  const seen = await queryOne<{ 1: number }>(
+    'SELECT 1 AS "1" FROM processed_events WHERE event_id = ?',
+    [fullId],
+  );
+  return !!seen;
+}
+
+/**
+ * Record a webhook event in the dedup table after successful processing.
+ * Fail-open: if the INSERT errors (e.g. concurrent retry already inserted),
+ * the next retry will hit `isWebhookEventProcessed` and short-circuit.
+ */
+export async function recordWebhookEvent(
+  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay',
+  eventId: string,
+  type: string,
+): Promise<void> {
+  await ensureBillingSchema();
+  const fullId = `${gateway}:${eventId}`;
+  try {
+    await queryRun(
+      `INSERT OR IGNORE INTO processed_events (event_id, type, gateway, processed_at)
+       VALUES (?, ?, ?, datetime('now'))`,
+      [fullId, type, gateway],
+    );
+  } catch (err) {
+    console.error('[processed_events] insert failed', { gateway, eventId, type, err });
+  }
 }
 
 export async function getUserPlan(userId: number): Promise<Plan> {
@@ -553,6 +771,22 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     row.plan && row.status === 'active' && (row.plan === 'pro' || row.plan === 'team')
       ? row.plan
       : 'free';
+
+  // Phase 3 (Agent 4): parallel query for the most-recent VietQR row
+  // that did NOT land in `confirmed`. Used by the VietQR dunning banner
+  // on /billing. We mirror the read shape of the existing
+  // payment_failed_count pattern — single left join, ordered DESC, no
+  // destructive writes. Missing table / no rows → nulls.
+  const vietqrRow = await queryOne<{ created_at: string; order_code: string }>(
+    `SELECT created_at, order_code
+       FROM vietqr_payments
+      WHERE user_id = ?
+        AND status != 'confirmed'
+      ORDER BY datetime(created_at) DESC
+      LIMIT 1`,
+    [userId],
+  ).catch(() => null);
+
   return {
     id: row.id,
     email: row.email,
@@ -565,5 +799,7 @@ export async function getUserAccount(userId: number): Promise<UserAccount | null
     subscription_status: row.status,
     current_period_end: row.current_period_end,
     payment_failed_count: row.payment_failed_count ?? 0,
+    vietqr_last_failed_at: vietqrRow?.created_at ?? null,
+    vietqr_last_failed_order_code: vietqrRow?.order_code ?? null,
   };
 }

@@ -12,14 +12,23 @@
  *      side of /api/billing/vietqr-checkout also uses).
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryOne } from '@/lib/db';
+import { createHash } from 'node:crypto';
+import { db, queryOne, queryRun } from '@/lib/db';
 import {
   getPayOSConfig,
   payOSStatusFromCode,
   verifyPayOSWebhook,
   type PayOSWebhookPayload,
 } from '@/lib/payment/payos';
-import { setUserPlan } from '@/lib/subscriptions';
+import {
+  ensureBillingSchema,
+  isWebhookEventProcessed,
+  PLAN_PRICES_VND,
+  recordWebhookEvent,
+  setUserPlan,
+} from '@/lib/subscriptions';
+import { captureServer } from '@/lib/observability.server';
+import { generateInvoiceNumber } from '@/lib/invoice';
 
 export const runtime = 'nodejs';
 
@@ -32,6 +41,8 @@ export const runtime = 'nodejs';
 export function GET() {
   return NextResponse.json({ ok: true, message: 'PayOS webhook ready' });
 }
+
+const FIVE_MIN_MS = 5 * 60_000;
 
 export async function POST(req: NextRequest) {
   const cfg = getPayOSConfig();
@@ -49,13 +60,43 @@ export async function POST(req: NextRequest) {
   }
 
   if (!verifyPayOSWebhook(payload, cfg.checksumKey)) {
-    console.warn('[payos/webhook] signature verification failed', payload);
+    console.error('[payos/webhook] signature verification failed', {
+      code: payload.code,
+      desc: payload.desc,
+      orderCode: payload.data?.orderCode,
+    });
     return new NextResponse(null, { status: 401 });
   }
 
   const { data } = payload;
   const orderCode = String(data.orderCode);
   const status = payOSStatusFromCode(payload.code);
+
+  // Replay protection: PayOS payload includes `transactionDateTime`
+  // (ISO 8601). Reject events older than 5 minutes — without this, a
+  // captured-and-replayed webhook could re-trigger the upgrade flow.
+  if (data.transactionDateTime) {
+    const ts = Date.parse(data.transactionDateTime);
+    if (Number.isFinite(ts)) {
+      const ageMs = Date.now() - ts;
+      if (ageMs > FIVE_MIN_MS) {
+        console.warn('[payos/webhook] stale event, ignoring', {
+          ageMs,
+          orderCode,
+        });
+        return new NextResponse(null, { status: 200 });
+      }
+    }
+  }
+
+  // Dedup: stable sha256 of data+signature. The signature is included
+  // so identical payloads signed by different secret keys can't collide.
+  const dedupKey = createHash('sha256')
+    .update(JSON.stringify(data) + payload.signature)
+    .digest('hex');
+  if (await isWebhookEventProcessed('payos', dedupKey)) {
+    return NextResponse.json({ received: true, dedup: true });
+  }
 
   // Find the pending row. PayOS is async; we may receive duplicate
   // deliveries, so the UPDATE is idempotent.
@@ -71,10 +112,12 @@ export async function POST(req: NextRequest) {
 
   // Mark the row with the new status. We use a 'status' column that
   // was added in the original schema with the default 'pending' and
-  // constrained to ('pending','succeeded','refunded','failed').
+  // allowed values ('pending','confirmed','succeeded','cancelled',
+  // 'failed','expired','refunded') per the centralized billing schema.
   if (status === 'succeeded') {
     try {
       await db.ready();
+      await ensureBillingSchema();
       await db.queryRun(
         `UPDATE vietqr_payments
            SET status = 'succeeded',
@@ -95,16 +138,54 @@ export async function POST(req: NextRequest) {
       // /admin/vietqr (which queries vietqr_payments by order_code).
       return new NextResponse(null, { status: 500 });
     }
-  } else if (status === 'cancelled') {
+
+    // Phase 3 Agent 2 — record a VAT invoice row for the charge so
+    // /api/billing/invoices shows it, and so future refunds can flip
+    // it to 'refunded'. The amount_vnd stored is the price (not
+    // price+vat); vat_vnd is 10% of that; total = price + vat. This
+    // mirrors the convention used by the monthly-invoice cron
+    // (src/app/api/cron/issue-monthly-invoices/route.ts) so all
+    // invoices read the same way downstream.
     try {
-      await db.queryRun(
-        `UPDATE vietqr_payments SET status = 'failed' WHERE order_code = ?`,
-        [orderCode],
+      const plan = row.plan as 'pro' | 'team';
+      const amountVnd =
+        typeof data.amount === 'number' && data.amount > 0
+          ? data.amount
+          : PLAN_PRICES_VND[plan].monthly;
+      const vatVnd = Math.round(amountVnd * 0.1);
+      const invoiceNumber = await generateInvoiceNumber();
+      await queryRun(
+        `INSERT INTO invoices (
+            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
+            status, issued_at, paid_at, payos_order_code
+         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'), ?)`,
+        [row.user_id, invoiceNumber, plan, amountVnd, vatVnd, orderCode],
       );
     } catch (err) {
-      console.error('[payos/webhook] failed to mark failed', err);
+      // Invoice insert failure is non-fatal — the user is upgraded and
+      // the vietqr_payments row is succeeded. Admin can re-trigger the
+      // invoice from the cron or from /admin/billing.
+      console.error('[payos/webhook] invoice insert failed', err);
     }
+
+    // Phase 2: server-side funnel event. Amount is in VND × 1 (minor
+    // unit = VND for this gateway), so amount_minor === amount_vnd.
+    captureServer('payment_completed', {
+      gateway: 'payos',
+      plan: row.plan,
+      amount_minor: data.amount ?? 0,
+      currency: 'VND',
+      user_id: row.user_id,
+      order_code: orderCode,
+    });
   } else {
+    captureServer('payment_failed', {
+      gateway: 'payos',
+      plan: row.plan as 'pro' | 'team' | undefined,
+      reason: payload.code,
+      user_id: row.user_id,
+      order_code: orderCode,
+    });
     try {
       await db.queryRun(
         `UPDATE vietqr_payments SET status = 'failed' WHERE order_code = ?`,
@@ -114,6 +195,8 @@ export async function POST(req: NextRequest) {
       console.error('[payos/webhook] failed to mark failed', err);
     }
   }
+
+  await recordWebhookEvent('payos', dedupKey, `payos.${status}`);
 
   // PayOS expects a 200 JSON ack.
   return NextResponse.json({ received: true });

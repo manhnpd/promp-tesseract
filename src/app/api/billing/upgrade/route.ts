@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { setUserPlan, type Plan } from '@/lib/subscriptions';
+import { setUserPlan, PLAN_PRICES_VND, type Plan } from '@/lib/subscriptions';
+import { db, queryRun } from '@/lib/db';
+import { generateInvoiceNumber } from '@/lib/invoice';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -58,6 +60,30 @@ export async function POST(req: NextRequest) {
   const targetUserId = parsed.data.userId ?? Number(actor.id);
   const plan: Plan = parsed.data.plan;
   await setUserPlan(targetUserId, plan);
+
+  // Phase 3 Agent 2 — admin override gets an invoice row too so the
+  // billing page shows a history entry. Free upgrades get no invoice
+  // (zero amount), paid upgrades get a manual admin invoice with no
+  // gateway reference.
+  if (plan === 'pro' || plan === 'team') {
+    try {
+      await db.ready();
+      const amountVnd = PLAN_PRICES_VND[plan].monthly;
+      const vatVnd = Math.round(amountVnd * 0.1);
+      const invoiceNumber = await generateInvoiceNumber();
+      await queryRun(
+        `INSERT INTO invoices (
+            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
+            status, issued_at, paid_at
+         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'))`,
+        [targetUserId, invoiceNumber, plan, amountVnd, vatVnd],
+      );
+    } catch (err) {
+      // Best-effort — admin override succeeds even if the invoice
+      // insert fails. Console so it's visible in Vercel logs.
+      console.error('[billing/upgrade] invoice insert failed', err);
+    }
+  }
 
   return NextResponse.json({
     success: true,

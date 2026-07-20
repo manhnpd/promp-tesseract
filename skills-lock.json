@@ -6,6 +6,12 @@
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
       "computedHash": "4eabc66183767153e404b39d1b839b1c37f2d82d86f0a0d7e880a579d8d62336"
+    },
+    "writing-plans": {
+      "source": "davila7/claude-code-templates",
+      "sourceType": "github",
+      "skillPath": "cli-tool/components/skills/development/writing-plans/SKILL.md",
+      "computedHash": "4b0ae396cc9e8353485b3aaf41398f7fd71e12d9667cf3b9695f21148aa14dd5"
     }
   }
 }

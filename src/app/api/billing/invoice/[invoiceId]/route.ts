@@ -1,0 +1,153 @@
+/**
+ * GET /api/billing/invoice/[invoiceId]
+ *
+ * Streams the VAT invoice PDF for a single invoice. The `invoiceId` is
+ * the invoice number `PT-YYYYMM-NNNN`, URL-encoded (the dashes survive
+ * but `+` / `=` / spaces get safely decoded by `decodeURIComponent`).
+ *
+ * Authorization: owner OR admin. Anyone else gets 403. Anonymous
+ * callers get 401. This mirrors the invoice-list endpoint's policy so
+ * the two never disagree.
+ *
+ * On miss: 404 (invoice or user). On render failure: 500 (the renderer
+ * is sync-fast for our single-line-item layout, so a failure here is
+ * almost always an upstream bug worth surfacing). The route caches the
+ * result for an hour — invoices are immutable once `issued_at` is set.
+ */
+
+import { NextResponse, type NextRequest } from 'next/server';
+import { db, queryOne } from '@/lib/db';
+import { dataGetUser } from '@/lib/data';
+import { isAdminUser } from '@/lib/admin';
+import { ensureBillingSchema } from '@/lib/subscriptions';
+import { renderInvoicePdf } from '@/lib/pdf';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+interface InvoiceRow {
+  invoice_number: string;
+  user_id: number;
+  plan: string;
+  amount_vnd: number;
+  vat_vnd: number;
+  currency: string;
+  status: string;
+  issued_at: string;
+  paid_at: string | null;
+}
+
+interface UserRow {
+  id: number;
+  email: string;
+  name: string | null;
+}
+
+export async function GET(
+  _req: NextRequest,
+  ctx: { params: Promise<{ invoiceId: string }> },
+) {
+  const me = await dataGetUser();
+  if (!me) {
+    return NextResponse.json(
+      { error: 'unauthorized', message: 'Vui lòng đăng nhập.' },
+      { status: 401 },
+    );
+  }
+
+  const { invoiceId } = await ctx.params;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(invoiceId);
+  } catch {
+    return NextResponse.json(
+      { error: 'invalid_invoice_id', message: 'Mã hoá đơn không hợp lệ.' },
+      { status: 400 },
+    );
+  }
+  const safeId = decoded.trim();
+  if (!safeId) {
+    return NextResponse.json(
+      { error: 'invalid_invoice_id', message: 'Mã hoá đơn không hợp lệ.' },
+      { status: 400 },
+    );
+  }
+
+  await db.ready();
+  await ensureBillingSchema();
+
+  const invoice = await queryOne<InvoiceRow>(
+    `SELECT invoice_number, user_id, plan, amount_vnd, vat_vnd,
+            currency, status, issued_at, paid_at
+       FROM invoices
+       WHERE invoice_number = ?`,
+    [safeId],
+  );
+  if (!invoice) {
+    return NextResponse.json(
+      { error: 'not_found', message: 'Không tìm thấy hoá đơn.' },
+      { status: 404 },
+    );
+  }
+
+  const admin = await isAdminUser(me);
+  const currentUserId = Number(me.id);
+  if (!admin && Number(invoice.user_id) !== currentUserId) {
+    return NextResponse.json(
+      { error: 'forbidden', message: 'Bạn không có quyền truy cập hoá đơn này.' },
+      { status: 403 },
+    );
+  }
+
+  const owner = await queryOne<UserRow>(
+    `SELECT id, email, name FROM users WHERE id = ?`,
+    [Number(invoice.user_id)],
+  );
+  if (!owner) {
+    return NextResponse.json(
+      { error: 'not_found', message: 'Không tìm thấy chủ sở hữu hoá đơn.' },
+      { status: 404 },
+    );
+  }
+
+  const amountVnd = Number(invoice.amount_vnd ?? 0);
+  const vatVnd = Number(invoice.vat_vnd ?? 0);
+
+  let pdfBytes: Uint8Array;
+  try {
+    pdfBytes = await renderInvoicePdf({
+      invoiceNumber: String(invoice.invoice_number ?? safeId),
+      userName: owner.name,
+      userEmail: owner.email,
+      plan: String(invoice.plan ?? 'pro'),
+      amountVnd,
+      vatVnd,
+      totalVnd: amountVnd + vatVnd,
+      currency: String(invoice.currency ?? 'VND'),
+      issuedAt: String(invoice.issued_at ?? ''),
+    });
+  } catch (err) {
+    console.error('[billing/invoice] renderInvoicePdf failed', err);
+    return NextResponse.json(
+      {
+        error: 'render_failed',
+        message: 'Không thể tạo PDF. Vui lòng thử lại sau.',
+      },
+      { status: 500 },
+    );
+  }
+
+  // Buffer.from(...) coerces Uint8Array<ArrayBufferLike> (from pdf-lib)
+  // into a Node Buffer, which TypeScript's BodyInit accepts without the
+  // strict ArrayBuffer-bound variance that the typed lib has.
+  const pdfBuffer = Buffer.from(pdfBytes);
+
+  return new NextResponse(pdfBuffer, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="invoice-${safeId}.pdf"`,
+      'Cache-Control': 'private, max-age=3600',
+    },
+  });
+}

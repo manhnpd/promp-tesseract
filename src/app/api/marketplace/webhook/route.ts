@@ -5,7 +5,11 @@ import {
   dataClearSaleDisputed,
   dataMarkSaleRefunded,
 } from '@/lib/marketplace/queries';
-import { getStripe } from '@/lib/subscriptions';
+import {
+  getStripe,
+  isWebhookEventProcessed,
+  recordWebhookEvent,
+} from '@/lib/subscriptions';
 import { logAudit } from '@/lib/audit';
 import { queryOne } from '@/lib/db';
 
@@ -40,6 +44,13 @@ export async function POST(req: NextRequest) {
     const msg = err instanceof Error ? err.message : 'signature verification failed';
     console.error('[marketplace/webhook] signature error:', msg);
     return NextResponse.json({ error: 'invalid_signature', message: msg }, { status: 400 });
+  }
+
+  // Dedup: namespace as `mp_stripe:<event.id>` so we don't collide with
+  // the subscription Stripe webhook (different secrets, different events).
+  // Without this, a Stripe retry could double-process marketplace sales.
+  if (await isWebhookEventProcessed('mp_stripe', event.id)) {
+    return NextResponse.json({ received: true, dedup: true });
   }
 
   try {
@@ -192,5 +203,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'handler_failed', message: msg }, { status: 500 });
   }
 
+  await recordWebhookEvent('mp_stripe', event.id, event.type);
   return NextResponse.json({ received: true });
 }

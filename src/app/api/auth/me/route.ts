@@ -59,6 +59,8 @@ export async function GET() {
         status: account.subscription_status,
         currentPeriodEnd: account.current_period_end,
         paymentFailedCount: account.payment_failed_count,
+        vietqrLastFailedAt: account.vietqr_last_failed_at,
+        vietqrLastFailedOrderCode: account.vietqr_last_failed_order_code,
       },
     },
   });

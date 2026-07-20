@@ -2,19 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { db } from '@/lib/db';
-import type { Plan } from '@/lib/subscriptions';
+import { PLAN_PRICES_VND } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
 const Schema = z.object({
   plan: z.enum(['pro', 'team']),
 });
-
-const PRICES_VND: Record<Plan, number> = {
-  free: 0,
-  pro: 9 * 25_000, // ~225,000 VND
-  team: 29 * 25_000, // ~725,000 VND
-};
 
 // vietqr.io image URL — public, no API key needed.
 // Pattern: https://img.vietqr.io/image/{BANK}-{ACCOUNT}-{TEMPLATE}.png
@@ -91,7 +85,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { plan } = parsed.data;
-  const amountVnd = PRICES_VND[plan];
+  const amountVnd = PLAN_PRICES_VND[plan].monthly;
   const orderCode = `PT${Date.now()}${Math.floor(Math.random() * 100)}`.slice(0, 20);
   const addInfo = `PrompTesseract ${plan.toUpperCase()} ${orderCode}`.slice(0, 50);
 
@@ -140,6 +134,4 @@ export async function POST(req: NextRequest) {
   });
 }
 
-// Helper used by admin confirm endpoint
-export { PRICES_VND };
 export type { VietQrConfig };

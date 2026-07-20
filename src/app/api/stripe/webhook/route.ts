@@ -1,18 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
+  ensureBillingSchema,
   getStripe,
   setUserPlan,
   incrementPaymentFailed,
   resetPaymentFailed,
   getSubscription,
+  isWebhookEventProcessed,
+  PLAN_PRICES_VND,
+  recordWebhookEvent,
   type Plan,
 } from '@/lib/subscriptions';
-import { db, queryOne } from '@/lib/db';
+import { captureServer } from '@/lib/observability.server';
+import { db, queryOne, queryRun } from '@/lib/db';
 import {
   sendEmail,
   paymentReceiptEmail,
   paymentFailedEmail,
 } from '@/lib/email';
+import { generateInvoiceNumber } from '@/lib/invoice';
+import { logAudit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -290,6 +297,155 @@ async function applySubscription(subscription: StripeSubscription): Promise<void
 }
 
 /* ------------------------------------------------------------------ */
+/*  Phase 3 Agent 2 — VAT invoice helpers                              */
+/* ------------------------------------------------------------------ */
+
+/** Static USD → VND rate used for converting Stripe charges into VND
+ *  invoice rows. Stripe prices are configured in USD today; if we
+ *  localize Stripe pricing later, replace this with a live FX lookup. */
+const STRIPE_USD_TO_VND = 25_000;
+
+/**
+ * Best-effort insert of a VAT invoice row for a successful Stripe
+ * invoice. Called from BOTH the subscription path and the
+ * customer-lookup path on `invoice.payment_succeeded`. Failures are
+ * logged but never propagate — the user is already upgraded by the
+ * caller, and the monthly-invoice cron can backfill missing rows.
+ */
+async function tryRecordStripeInvoice(
+  userId: number,
+  plan: Plan | null | undefined,
+  invoice: StripeInvoice,
+): Promise<void> {
+  if (!invoice.id) return;
+  if (plan !== 'pro' && plan !== 'team') return;
+
+  try {
+    await ensureBillingSchema();
+    // Idempotency: skip if we've already inserted a row for this
+    // stripe_invoice_id. Replays of the same webhook would otherwise
+    // create duplicate invoice numbers.
+    const existing = await queryOne<{ 1: number }>(
+      'SELECT 1 AS "1" FROM invoices WHERE stripe_invoice_id = ?',
+      [invoice.id],
+    );
+    if (existing) return;
+
+    const currency = (invoice.currency ?? 'usd').toLowerCase();
+    // VND-denominated charges are stored 1:1; USD charges get the
+    // static FX rate above.
+    const amountMinor = Number(invoice.amount_paid ?? 0);
+    const amountVnd =
+      currency === 'vnd'
+        ? amountMinor
+        : Math.round((amountMinor / 100) * STRIPE_USD_TO_VND);
+
+    // Mirror the cron convention: amount_vnd = price, vat_vnd = 10%
+    // of that, total = price + vat. If we have a usable amount we use
+    // it; otherwise fall back to the plan's monthly list price.
+    const baseVnd =
+      amountVnd > 0 ? amountVnd : PLAN_PRICES_VND[plan].monthly;
+    const vatVnd = Math.round(baseVnd * 0.1);
+    const invoiceNumber = await generateInvoiceNumber();
+    await queryRun(
+      `INSERT INTO invoices (
+          user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
+          status, issued_at, paid_at, stripe_invoice_id
+       ) VALUES (?, ?, ?, ?, ?, ?, 'paid', datetime('now'), datetime('now'), ?)`,
+      [
+        userId,
+        invoiceNumber,
+        plan,
+        baseVnd,
+        vatVnd,
+        'VND',
+        invoice.id,
+      ],
+    );
+  } catch (err) {
+    console.error('[stripe/webhook] invoice insert failed', err);
+  }
+}
+
+/**
+ * Apply a `charge.refunded` event to the local invoices row, if any.
+ * Stripe sends this when a refund settles, so we mirror the admin
+ * refund endpoint's behaviour: flip status, stamp refunded_at, emit
+ * the funnel event + audit row.
+ *
+ * Looks up the local invoice by `stripe_invoice_id` (indexed in
+ * `subscriptions.ensureBillingSchema`). If no matching row exists,
+ * silently no-ops — there might not be a local invoice for every
+ * Stripe charge (e.g. legacy payments predating the table).
+ */
+async function applyStripeRefundLocally(
+  stripeInvoiceId: string,
+  charge: {
+    id?: string | null;
+    amount_refunded?: number | null;
+    currency?: string | null;
+    refunds?: {
+      data?: Array<{ id?: string | null; amount?: number | null }>;
+    };
+  },
+): Promise<void> {
+  try {
+    await ensureBillingSchema();
+    const invoice = await queryOne<{
+      id: number;
+      invoice_number: string;
+      user_id: number;
+      status: string;
+    }>(
+      'SELECT id, invoice_number, user_id, status FROM invoices WHERE stripe_invoice_id = ?',
+      [stripeInvoiceId],
+    );
+    if (!invoice) return;
+    if (invoice.status !== 'paid') return; // already refunded or voided
+
+    const refundRow = charge.refunds?.data?.[0];
+    const refundId = refundRow?.id ?? charge.id ?? stripeInvoiceId;
+    const amountMinor = Number(
+      refundRow?.amount ?? charge.amount_refunded ?? 0,
+    );
+    const currency = (charge.currency ?? 'usd').toUpperCase();
+
+    await queryRun(
+      `UPDATE invoices
+          SET status = 'refunded',
+              refunded_at = datetime('now')
+        WHERE id = ?`,
+      [invoice.id],
+    );
+
+    captureServer('payment_refunded', {
+      gateway: 'stripe',
+      amount_minor: amountMinor,
+      currency,
+      user_id: invoice.user_id,
+      refund_id: refundId,
+    });
+
+    await logAudit({
+      actorEmail: 'system@stripe-webhook',
+      action: 'stripe_refund_webhook',
+      targetType: 'invoice',
+      targetId: invoice.invoice_number,
+      metadata: {
+        refund_id: refundId,
+        amount_minor: amountMinor,
+        currency,
+        stripe_invoice_id: stripeInvoiceId,
+        user_id: invoice.user_id,
+        source: 'charge.refunded',
+      },
+    }).catch(() => undefined);
+  } catch (err) {
+    console.error('[stripe/webhook] applyStripeRefundLocally failed', err);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Webhook entry point                                                */
 /* ------------------------------------------------------------------ */
 
@@ -311,6 +467,13 @@ export async function POST(req: NextRequest) {
   try {
     event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
   } catch (err) {
+    // Stripe SDK throws a StripeSignatureVerificationError with a
+    // descriptive message; log so production signature issues are
+    // visible in Vercel logs without tailing the Stripe dashboard.
+    console.error(
+      '[stripe/webhook] signature verification failed',
+      err instanceof Error ? err.message : 'unknown',
+    );
     return NextResponse.json(
       { error: 'invalid_signature', message: err instanceof Error ? err.message : 'unknown' },
       { status: 400 },
@@ -323,12 +486,7 @@ export async function POST(req: NextRequest) {
   // can still fire the same event multiple times — without a dedup table
   // we can't tell. Check first, insert after, fail-open if the insert
   // races so a concurrent retry doesn't 500.
-  const { queryOne, queryRun } = await import('@/lib/db');
-  const seen = await queryOne<{ 1: number }>(
-    'SELECT 1 AS "1" FROM processed_events WHERE event_id = ?',
-    [event.id],
-  );
-  if (seen) {
+  if (await isWebhookEventProcessed('stripe', event.id)) {
     return NextResponse.json({ received: true, dedup: true });
   }
 
@@ -410,23 +568,31 @@ export async function POST(req: NextRequest) {
               // webhook on SMTP. Payment failure emails escalate the user
               // toward updating their card via the Settings page.
               await trySendPaymentFailedEmail(userId);
-              // S5: payment_failed — surfaces in the funnel for dunning
-              // monitoring. failure_count = the post-increment value.
+              // Phase 2: emit payment_failed server-side. Previously this
+              // was a no-op because the client PostHog SDK can't run in
+              // Node — the lazy `void import('@/lib/observability').then`
+              // pattern is replaced by a direct call to the server module.
               const sub = await getSubscription(userId);
-              void import('@/lib/observability').then(({ capture }) =>
-                capture('payment_failed', {
-                  gateway: 'stripe',
-                  plan: sub?.plan,
-                  failure_count: sub?.payment_failed_count ?? 1,
-                  user_id: userId,
-                }),
-              );
+              captureServer('payment_failed', {
+                gateway: 'stripe',
+                plan: sub?.plan,
+                failure_count: sub?.payment_failed_count ?? 1,
+                user_id: userId,
+              });
             } else {
               await resetPaymentFailed(userId);
               // M2: payment receipt — fired on every successful invoice
               // (renewal + first payment). The locale here is fixed to
               // 'vi' because the production UI is vi-primary.
               await trySendPaymentReceiptEmail(userId, invoice);
+              // Phase 3 Agent 2 — record a VAT invoice row for the
+              // charge keyed by stripe_invoice_id. amount_vnd is the
+              // VND equivalent of the USD amount_paid via a static
+              // 25,000 VND/USD rate (Stripe prices are configured in
+              // USD today; future i18n can plug in a live FX lookup).
+              // Skip when we can't determine the plan / user cleanly.
+              const subPlan = resolvePlanFromSubscription(sub);
+              await tryRecordStripeInvoice(userId, subPlan, invoice);
             }
           }
         } else if (event.type === 'invoice.payment_succeeded') {
@@ -450,18 +616,18 @@ export async function POST(req: NextRequest) {
             await setUserPlan(userId, plan);
             await resetPaymentFailed(userId);
             await trySendPaymentReceiptEmail(userId, invoice);
-            // S5: payment_completed — funnel event for the conversion
+            // Phase 2: payment_completed funnel event for the conversion
             // dashboard. Amount is in the smallest currency unit
             // (cents/xu); the dashboard can normalize.
-            void import('@/lib/observability').then(({ capture }) =>
-              capture('payment_completed', {
-                gateway: 'stripe',
-                plan,
-                amount_minor: Number(invoice.amount_paid ?? 0),
-                currency: (invoice.currency ?? 'usd').toUpperCase(),
-                user_id: userId,
-              }),
-            );
+            captureServer('payment_completed', {
+              gateway: 'stripe',
+              plan,
+              amount_minor: Number(invoice.amount_paid ?? 0),
+              currency: (invoice.currency ?? 'usd').toUpperCase(),
+              user_id: userId,
+            });
+            // Phase 3 Agent 2 — same as the subscription path above.
+            await tryRecordStripeInvoice(userId, plan, invoice);
           } else if (plan && customerId) {
             console.warn(
               '[stripe/webhook] invoice.payment_succeeded: no local user for customer',
@@ -469,6 +635,32 @@ export async function POST(req: NextRequest) {
             );
           }
         }
+        break;
+      }
+
+      case 'charge.refunded': {
+        // Stripe sends this when a refund settles. We don't have a
+        // typed shape for charge events in the route's local types,
+        // so a narrow inline cast keeps the surface tight.
+        const charge = event.data.object as unknown as {
+          id?: string | null;
+          invoice?: string | null;
+          amount_refunded?: number | null;
+          currency?: string | null;
+          metadata?: Record<string, unknown>;
+          refunds?: {
+            data?: Array<{ id?: string | null; amount?: number | null }>;
+          };
+        };
+        const stripeInvoiceId =
+          typeof charge.invoice === 'string'
+            ? charge.invoice
+            : (charge.invoice as { id?: string } | null)?.id ?? null;
+        if (!stripeInvoiceId) {
+          // No upstream invoice — nothing to flip locally. Don't crash.
+          break;
+        }
+        await applyStripeRefundLocally(stripeInvoiceId, charge);
         break;
       }
 
@@ -482,18 +674,7 @@ export async function POST(req: NextRequest) {
     console.error('stripe webhook handler failed', event?.type, err);
   }
 
-  // #42: record that we processed this event. Fail-open if the insert
-  // errors (e.g. concurrent retry already inserted — a UNIQUE PK
-  // collision is fine, the second arrival will hit the dedup check
-  // above on its next retry).
-  try {
-    await queryRun(
-      `INSERT OR IGNORE INTO processed_events (event_id, type) VALUES (?, ?)`,
-      [event.id, event.type],
-    );
-  } catch (err) {
-    console.error('[stripe/webhook] processed_events insert failed', err);
-  }
+  await recordWebhookEvent('stripe', event.id, event.type);
 
   return NextResponse.json({ received: true });
 }

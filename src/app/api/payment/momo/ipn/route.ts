@@ -13,6 +13,7 @@ import {
 import { verifyMomoAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -72,6 +73,15 @@ export async function POST(req: NextRequest) {
   const transId = params.transId;
   if (!orderId) {
     return new NextResponse(null, { status: 200 });
+  }
+
+  // Dedup: <orderId>:<transId>. MoMo may retry the same IPN if our
+  // response isn't 204, so we short-circuit replays at the event-id
+  // level. The sale-row idempotency below still acts as a second line
+  // of defense for cross-channel replays.
+  const dedupKey = `${orderId}:${transId ?? ''}`;
+  if (await isWebhookEventProcessed('momo', dedupKey)) {
+    return new NextResponse(null, { status: 204 });
   }
 
   // Replay protection (#45): MoMo's responseTime is epoch ms. Reject
@@ -140,6 +150,7 @@ export async function POST(req: NextRequest) {
         listing_id: sale.listing_id,
       },
     }).catch(() => {/* noop */});
+    await recordWebhookEvent('momo', dedupKey, 'momo.succeeded');
     return new NextResponse(null, { status: 204 });
   }
 
@@ -160,5 +171,6 @@ export async function POST(req: NextRequest) {
       message: status.message,
     },
   }).catch(() => {/* noop */});
+  await recordWebhookEvent('momo', dedupKey, `momo.${status.status}`);
   return new NextResponse(null, { status: 200 });
 }

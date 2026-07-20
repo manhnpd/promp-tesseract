@@ -207,3 +207,94 @@ export function payOSStatusFromCode(code: string): 'succeeded' | 'cancelled' | '
   // '00' or '24' as 'failed' so the DB doesn't get stuck at 'pending'.
   return 'failed';
 }
+
+/* ------------------------------------------------------------------ */
+/*  Refund helper — Phase 3 Agent 2                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Refund arguments for PayOS. `amount` is the VND amount to refund
+ * (omit / pass undefined for a full refund; PayOS treats the omission
+ * the same as `amount === original amount`). `description` is a free-text
+ * reason string that shows up on the customer's bank statement.
+ */
+export interface PayOSRefundArgs {
+  orderCode: number | string;
+  amount?: number;
+  description?: string;
+}
+
+export interface PayOSRefundResponse {
+  code: string;
+  desc: string;
+  data: {
+    refundId: string;
+    orderCode: number;
+    amount: number;
+    description: string;
+    transactionDateTime: string;
+    reference: string;
+  };
+  signature: string;
+}
+
+/**
+ * Build the body + signature for the PayOS refund call. Exposed so the
+ * route handler can stay focused on the HTTP plumbing while the
+ * signature contract lives next to the rest of the PayOS auth code.
+ *
+ * Refund signature rules (per PayOS docs):
+ *   - Sort body keys alphabetically, drop undefined fields.
+ *   - HMAC-SHA256 the resulting `key=value&...` string with `checksumKey`.
+ *   - Output hex (lowercase). Same shape as the create-checkout signature.
+ */
+export function buildPayOSRefundPayload(
+  args: PayOSRefundArgs,
+  checksumKey: string,
+): { body: Record<string, string | number>; signature: string } {
+  const payload: Record<string, string | number> = {
+    amount: args.amount ?? 0,
+    description: args.description ?? '',
+  };
+  const signature = signPayOS(encodeForPayOS(payload), checksumKey);
+  return { body: payload, signature };
+}
+
+/**
+ * Refund a PayOS payment (full or partial). Used by the admin PayOS
+ * refund endpoint after an admin review. Mirrors `createPayOSCheckout`'s
+ * signature + header setup so the auth contract stays in one place.
+ *
+ * `orderCode` may be a number or numeric string. PayOS validates it
+ * server-side and returns one of:
+ *   - `code: '00'` + `data.refundId` → success
+ *   - non-`00` codes → look up `data` for the error reason
+ *
+ * Throws on non-2xx HTTP so the route handler can return 502 with the
+ * raw error body. Caller is responsible for marking the local row.
+ */
+export async function refundPayOS(
+  args: PayOSRefundArgs,
+  cfg: PayOSConfig,
+): Promise<PayOSRefundResponse> {
+  const { body, signature } = buildPayOSRefundPayload(args, cfg.checksumKey);
+  const res = await fetch(
+    `${PAYOS_API_BASE}/v2/payment-requests/${encodeURIComponent(String(args.orderCode))}/refund`,
+    {
+      method: 'POST',
+      headers: {
+        'x-client-id': cfg.clientId,
+        'x-api-key': cfg.apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ...body, signature }),
+    },
+  );
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`PayOS refund failed: ${res.status} ${text}`);
+  }
+
+  return (await res.json()) as PayOSRefundResponse;
+}

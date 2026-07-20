@@ -16,25 +16,13 @@ import {
   isPayOSConfigured,
   type PayOSCreateCheckoutResponse,
 } from '@/lib/payment/payos';
-import type { Plan } from '@/lib/subscriptions';
+import { PLAN_LABELS, PLAN_PRICES_VND, type Plan } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
 const Schema = z.object({
   plan: z.enum(['pro', 'team']),
 });
-
-const PRICES_VND: Record<Plan, number> = {
-  free: 0,
-  pro: 9 * 25_000, // ~225,000 VND
-  team: 29 * 25_000, // ~725,000 VND
-};
-
-const PLAN_LABELS: Record<Plan, string> = {
-  free: 'Free',
-  pro: 'Pro',
-  team: 'Team',
-};
 
 export async function POST(req: NextRequest) {
   const user = await dataGetUser();
@@ -60,7 +48,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
   const { plan } = parsed.data;
-  const amountVnd = PRICES_VND[plan];
+  const amountVnd = PLAN_PRICES_VND[plan].monthly;
   if (amountVnd <= 0) {
     return NextResponse.json(
       { error: 'invalid_plan', message: 'Gói Free không cần thanh toán.' },
@@ -114,7 +102,10 @@ export async function POST(req: NextRequest) {
       cfg,
     );
   } catch (err) {
-    console.error('[payos-checkout] create failed', err);
+    console.error('[payos-checkout] create failed:', err);
+    if (err instanceof Error) {
+      console.error('[payos-checkout] error stack:', err.stack);
+    }
     return NextResponse.json(
       {
         error: 'payos_create_failed',
