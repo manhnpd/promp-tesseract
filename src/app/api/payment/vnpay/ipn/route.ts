@@ -10,6 +10,7 @@ import { verifyVnpayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
 import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';
 
@@ -140,6 +141,14 @@ export async function POST(req: NextRequest) {
 
   if (status.status === 'succeeded') {
     const updated = await dataMarkVnpaySaleSucceeded(txnRef);
+    // Phase 5: invalidate the admin billing dashboard memo so the new
+    // marketplace revenue shows up on the next render without waiting
+    // for the 60s memo TTL. Best-effort.
+    try {
+      invalidateAdminMetricsCache();
+    } catch (err) {
+      console.error('[vnpay/ipn] metrics cache invalidation failed', err);
+    }
     await logAudit({
       action: 'vnpay_payment_succeeded',
       targetType: 'system',

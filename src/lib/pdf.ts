@@ -11,7 +11,9 @@
  * filename="<invoiceNumber>.pdf"`.
  */
 
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument, rgb } from 'pdf-lib';
 
 export interface InvoicePdfArgs {
   invoiceNumber: string;
@@ -33,6 +35,17 @@ const MARGIN_BOTTOM = 64;
 const LINE_HEIGHT = 18;
 
 const vndFormatter = new Intl.NumberFormat('vi-VN');
+
+let notoFontBytesPromise: Promise<readonly [Uint8Array, Uint8Array]> | null = null;
+
+/** Load the bundled fonts once per server process; no network dependency. */
+function loadNotoFontBytes(): Promise<readonly [Uint8Array, Uint8Array]> {
+  notoFontBytesPromise ??= Promise.all([
+    readFile(new URL('./pdf-fonts/NotoSans-Regular.ttf', import.meta.url)),
+    readFile(new URL('./pdf-fonts/NotoSans-Bold.ttf', import.meta.url)),
+  ]);
+  return notoFontBytesPromise;
+}
 
 function formatVnd(n: number): string {
   return `${vndFormatter.format(n)} ₫`;
@@ -76,12 +89,14 @@ export async function renderInvoicePdf(args: InvoicePdfArgs): Promise<Uint8Array
   } = args;
 
   const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
   pdf.setTitle(`Invoice ${invoiceNumber}`);
   pdf.setProducer('PrompTesseract');
 
   const page = pdf.addPage([A4_WIDTH, A4_HEIGHT]);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const [regularFontBytes, boldFontBytes] = await loadNotoFontBytes();
+  const font = await pdf.embedFont(regularFontBytes, { subset: true });
+  const bold = await pdf.embedFont(boldFontBytes, { subset: true });
 
   const purple = rgb(0.486, 0.227, 0.929); // ~ #7c3aed
   const slate = rgb(0.12, 0.16, 0.22);
@@ -309,7 +324,7 @@ export async function renderInvoicePdf(args: InvoicePdfArgs): Promise<Uint8Array
     font,
     color: slate,
   });
-  page.drawText(`Noi dung: ${invoiceNumber}`, {
+  page.drawText(`Nội dung: ${invoiceNumber}`, {
     x: tableX + 12,
     y: y - 26,
     size: 10,
@@ -325,7 +340,7 @@ export async function renderInvoicePdf(args: InvoicePdfArgs): Promise<Uint8Array
     thickness: 0.5,
     color: border,
   });
-  const tagline = 'Cam on quy khach da su dung PrompTesseract!';
+  const tagline = 'Cảm ơn quý khách đã sử dụng PrompTesseract!';
   page.drawText(tagline, {
     x: (A4_WIDTH - font.widthOfTextAtSize(tagline, 10)) / 2,
     y: footerY,

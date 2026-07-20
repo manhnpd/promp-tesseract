@@ -22,12 +22,17 @@ export type PaymentGateway =
   | 'admin'; // manual admin confirm (VietQR fallback)
 
 export type PaymentEvent =
+  | 'pricing_visit'
   | 'payment_completed'
   | 'payment_failed'
   | 'payment_expired'
   | 'payment_refunded'
   | 'subscription_canceled'
   | 'subscription_reconciled';
+
+export interface PricingVisitProps {
+  source: 'pricing_page';
+}
 
 export interface PaymentCompletedProps {
   gateway: PaymentGateway;
@@ -78,6 +83,7 @@ export interface SubscriptionReconciledProps {
 }
 
 export type PaymentEventProps =
+  | PricingVisitProps
   | PaymentCompletedProps
   | PaymentFailedProps
   | PaymentExpiredProps

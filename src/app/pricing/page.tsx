@@ -5,6 +5,7 @@ import { Footer } from '@/components/landing/Footer';
 import { UpgradeButton, type UpgradeProvider, type UpgradeCurrency, type UpgradeCycle } from '@/components/pricing/UpgradeButton';
 import { CurrencyToggle, type Currency } from '@/components/pricing/CurrencyToggle';
 import { BillingCycleToggle, type Cycle } from '@/components/pricing/BillingCycleToggle';
+import { PricingVisitBeacon } from '@/components/pricing/PricingVisitBeacon';
 import { dataGetUser } from '@/lib/data';
 import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD, hasStripe } from '@/lib/subscriptions';
 import { isPayOSConfigured } from '@/lib/payment/payos';
@@ -245,6 +246,7 @@ export default async function PricingPage({
 
   return (
     <>
+      <PricingVisitBeacon />
       <Header />
       <main className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
         <div className="text-center">

@@ -19,6 +19,8 @@ import {
   paymentFailedEmail,
 } from '@/lib/email';
 import { generateInvoiceNumber } from '@/lib/invoice';
+import { getVndFromUsdCents } from '@/lib/fx';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 import { logAudit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
@@ -272,6 +274,16 @@ async function applySubscription(subscription: StripeSubscription): Promise<void
   const plan = resolvePlanFromSubscription(subscription);
   if (plan) {
     await setUserPlan(userId, plan);
+    // Phase 5: invalidate the admin billing dashboard memo so the new
+    // active subscriber shows up on the next render without waiting
+    // for the 60s memo TTL. Best-effort — failure here is irrelevant
+    // (the memo will expire on its own). Skipped for `customer.sub-
+    // scription.deleted` because downgrades don't add revenue.
+    try {
+      invalidateAdminMetricsCache();
+    } catch (err) {
+      console.error('[stripe/webhook] metrics cache invalidation failed', err);
+    }
   }
 
   const status = statusFromStripe(subscription.status);
@@ -300,11 +312,6 @@ async function applySubscription(subscription: StripeSubscription): Promise<void
 /*  Phase 3 Agent 2 — VAT invoice helpers                              */
 /* ------------------------------------------------------------------ */
 
-/** Static USD → VND rate used for converting Stripe charges into VND
- *  invoice rows. Stripe prices are configured in USD today; if we
- *  localize Stripe pricing later, replace this with a live FX lookup. */
-const STRIPE_USD_TO_VND = 25_000;
-
 /**
  * Best-effort insert of a VAT invoice row for a successful Stripe
  * invoice. Called from BOTH the subscription path and the
@@ -332,13 +339,12 @@ async function tryRecordStripeInvoice(
     if (existing) return;
 
     const currency = (invoice.currency ?? 'usd').toLowerCase();
-    // VND-denominated charges are stored 1:1; USD charges get the
-    // static FX rate above.
+    // VND-denominated charges are stored 1:1; USD charges are converted
+    // via the live FX rate from @/lib/fx (cached 24h, with a static
+    // fallback if the FX provider is unreachable so webhooks never block).
     const amountMinor = Number(invoice.amount_paid ?? 0);
     const amountVnd =
-      currency === 'vnd'
-        ? amountMinor
-        : Math.round((amountMinor / 100) * STRIPE_USD_TO_VND);
+      currency === 'vnd' ? amountMinor : await getVndFromUsdCents(amountMinor);
 
     // Mirror the cron convention: amount_vnd = price, vat_vnd = 10%
     // of that, total = price + vat. If we have a usable amount we use
@@ -515,6 +521,14 @@ export async function POST(req: NextRequest) {
             [userId, plan, session.customer ?? null, session.subscription ?? null],
           );
           await setUserPlan(userId, plan);
+          // Phase 5: invalidate the admin billing dashboard memo so the
+          // new active subscriber shows up on the next render without
+          // waiting for the 60s memo TTL. Best-effort.
+          try {
+            invalidateAdminMetricsCache();
+          } catch (err) {
+            console.error('[stripe/webhook] metrics cache invalidation failed', err);
+          }
         }
         break;
       }
@@ -628,6 +642,14 @@ export async function POST(req: NextRequest) {
             });
             // Phase 3 Agent 2 — same as the subscription path above.
             await tryRecordStripeInvoice(userId, plan, invoice);
+            // Phase 5: invalidate the admin billing dashboard memo so the
+            // new invoice + active subscriber shows up on the next
+            // render without waiting for the 60s memo TTL. Best-effort.
+            try {
+              invalidateAdminMetricsCache();
+            } catch (err) {
+              console.error('[stripe/webhook] metrics cache invalidation failed', err);
+            }
           } else if (plan && customerId) {
             console.warn(
               '[stripe/webhook] invoice.payment_succeeded: no local user for customer',

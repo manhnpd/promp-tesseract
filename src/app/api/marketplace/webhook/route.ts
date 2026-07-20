@@ -11,6 +11,7 @@ import {
   recordWebhookEvent,
 } from '@/lib/subscriptions';
 import { logAudit } from '@/lib/audit';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 import { queryOne } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -59,6 +60,14 @@ export async function POST(req: NextRequest) {
         const pi = event.data.object;
         const sale = await dataMarkSaleSucceeded(pi.id);
         if (sale) {
+          // Phase 5: invalidate the admin billing dashboard memo so the
+          // new marketplace revenue shows up on the next render without
+          // waiting for the 60s memo TTL. Best-effort.
+          try {
+            invalidateAdminMetricsCache();
+          } catch (err) {
+            console.error('[marketplace/webhook] metrics cache invalidation failed', err);
+          }
           await logAudit({
             action: 'marketplace_sale_succeeded',
             targetType: 'system',

@@ -153,6 +153,8 @@ export interface ConversionFunnelPoint {
    * dashboard doesn't claim a measurement we don't actually have.
    */
   measured: boolean;
+  /** Explains the data source when a stage uses a proxy. */
+  note?: string;
 }
 
 export async function getConversionFunnel(
@@ -162,10 +164,10 @@ export async function getConversionFunnel(
     await db.ready();
     void opts.sinceIso;
 
-    // Stage 1 (pricing_visit): we don't track page views yet. Surface
-    // the most loyal proxy — distinct free users who've logged in this
-    // month — so the funnel isn't empty. Mark as TODO via `measured: false`
-    // so the UI can show "—" instead of misleading numbers.
+    // Stage 1 (pricing_visit): the browser beacon sends this event to
+    // PostHog only; intentionally do not write high-volume page views to
+    // audit_log. The SQL dashboard cannot query PostHog, so new users this
+    // month remain a free-user proxy and the stage stays unmeasured.
     const pricingVisitRow = await queryOne<{ c: number }>(
       `SELECT COUNT(DISTINCT u.id) AS c
          FROM users u
@@ -205,7 +207,12 @@ export async function getConversionFunnel(
     const activeSubscriber = Number(activeSubscriberRow?.c ?? 0);
 
     return [
-      { stage: 'pricing_visit', count: pricingVisit, measured: false },
+      {
+        stage: 'pricing_visit',
+        count: pricingVisit,
+        measured: false,
+        note: 'uses free-user count as proxy; pricing_visit is captured in PostHog',
+      },
       { stage: 'checkout_click', count: checkoutClick, measured: true },
       { stage: 'payment_completed', count: paymentCompleted, measured: true },
       { stage: 'active_subscriber', count: activeSubscriber, measured: true },

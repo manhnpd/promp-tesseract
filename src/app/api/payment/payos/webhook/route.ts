@@ -29,6 +29,7 @@ import {
 } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { generateInvoiceNumber } from '@/lib/invoice';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';
 
@@ -137,6 +138,15 @@ export async function POST(req: NextRequest) {
       // The row is marked succeeded; admin can re-trigger from
       // /admin/vietqr (which queries vietqr_payments by order_code).
       return new NextResponse(null, { status: 500 });
+    }
+
+    // Phase 5: invalidate the admin billing dashboard memo so the new
+    // active subscriber + invoice shows up on the next render without
+    // waiting for the 60s memo TTL. Best-effort.
+    try {
+      invalidateAdminMetricsCache();
+    } catch (err) {
+      console.error('[payos/webhook] metrics cache invalidation failed', err);
     }
 
     // Phase 3 Agent 2 — record a VAT invoice row for the charge so

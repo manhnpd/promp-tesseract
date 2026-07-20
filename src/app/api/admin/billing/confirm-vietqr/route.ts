@@ -7,6 +7,7 @@ import { setUserPlan, PLAN_MINIMUM_VND } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { logAudit } from '@/lib/audit';
 import { generateInvoiceNumber } from '@/lib/invoice';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 /**
  * Admin-only endpoint: manually confirm a VietQR payment.
@@ -155,6 +156,17 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     console.error('[confirm-vietqr] invoice insert failed', err);
+  }
+
+  // Phase 5: invalidate the admin billing dashboard memo so the new
+  // active subscriber + invoice shows up on the next render without
+  // waiting for the 60s memo TTL. Best-effort wrapped in try/catch
+  // since this is the admin UI path (not a webhook) — failure here
+  // must never surface as a failed admin action.
+  try {
+    invalidateAdminMetricsCache();
+  } catch (err) {
+    console.error('[confirm-vietqr] metrics cache invalidation failed', err);
   }
 
   // Audit log + observability funnel event. Previously a bare
