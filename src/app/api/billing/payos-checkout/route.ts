@@ -56,14 +56,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // PayOS requires orderCode to be a positive integer ≤ 9,999,999,999.
-  // We use a 6-digit base-36 suffix of the user ID + a 4-digit random
-  // suffix to keep collisions unlikely for low-volume beta traffic.
-  const suffix = Math.floor(Math.random() * 36 ** 4)
-    .toString(36)
+  // PayOS requires orderCode to be a positive integer ≤ 9,999,999,999 (10 digits).
+  // We use the last 4 digits of the unix timestamp (UTC) + user.id (numeric) +
+  // a 4-digit random suffix, sliced to ≤10 chars. Avoids base-36 (which would
+  // include letters and break Number()).
+  const suffix = Math.floor(Math.random() * 10_000)
+    .toString()
     .padStart(4, '0');
   const orderCode = Number(
-    `${Date.now().toString(36).slice(-4)}${user.id}${suffix}`.slice(0, 11),
+    `${Date.now().toString().slice(-4)}${user.id}${suffix}`.slice(0, 10),
   );
   if (!Number.isFinite(orderCode) || orderCode <= 0) {
     return NextResponse.json(
