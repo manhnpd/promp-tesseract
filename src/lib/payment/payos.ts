@@ -116,8 +116,20 @@ export async function createPayOSCheckout(
     expiredAt,
   };
 
-  // Sign over a sorted key=value string, excluding signature itself.
-  const signature = signPayOS(encodeForPayOS(payload), cfg.checksumKey);
+  // Per PayOS docs (payos.vn/docs/api), the create-payment-link signature
+  // is computed over ONLY these 5 fields (sorted alphabetically, joined
+  // with `=` and `&`): amount, cancelUrl, description, orderCode, returnUrl.
+  // Optional fields (buyerName, buyerEmail, buyerPhone, expiredAt) are
+  // sent in the body but NOT included in the signature — including them
+  // causes PayOS to return "Mã kiểm tra(signature) không hợp lệ".
+  const signedPayload = {
+    amount: args.amountVnd,
+    cancelUrl: args.cancelUrl,
+    description: args.description,
+    orderCode: args.orderCode,
+    returnUrl: args.returnUrl,
+  };
+  const signature = signPayOS(encodeForPayOS(signedPayload), cfg.checksumKey);
 
   const body = { ...payload, signature };
 
