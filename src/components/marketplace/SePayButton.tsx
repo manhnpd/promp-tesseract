@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getCsrfHeaders } from '@/lib/client/csrf';
 import { useT } from '@/lib/i18n';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Loader2, QrCode, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -174,8 +175,14 @@ export function SePayButton({ listingId, priceCents, currency }: Props) {
 
             {qrCodeUrl ? (
               <div className="flex justify-center rounded-lg border border-border bg-card p-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrCodeUrl} alt="SePay QR code" className="h-48 w-48" />
+                <Image
+                  src={qrCodeUrl}
+                  alt="SePay QR code"
+                  className="h-48 w-48"
+                  width={192}
+                  height={192}
+                  unoptimized
+                />
               </div>
             ) : null}
 

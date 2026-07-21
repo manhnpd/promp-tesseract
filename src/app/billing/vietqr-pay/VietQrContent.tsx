@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { QrCode, Clock, Copy, CheckCircle2, AlertTriangle, Banknote, Smartphone } from 'lucide-react';
@@ -166,10 +167,13 @@ export function VietQrContent() {
             </div>
           ) : qrImageUrl ? (
             <div className="flex justify-center">
-              <img
+              <Image
                 src={qrImageUrl}
                 alt={`VietQR thanh toán ${formatVnd(amountVnd)} cho gói ${details.name}`}
                 className="h-72 w-72 rounded-xl border border-border bg-white p-2"
+                width={288}
+                height={288}
+                unoptimized
                 crossOrigin="anonymous"
               />
             </div>

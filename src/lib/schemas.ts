@@ -72,9 +72,3 @@ export const PageActionSchema = z.object({
   promptId: z.coerce.number().int().positive(),
   action: z.enum(['publish', 'unpublish', 'delete']),
 });
-
-export type SignupInput = z.infer<typeof SignupSchema>;
-export type LoginInput = z.infer<typeof LoginSchema>;
-export type SavePromptInput = z.infer<typeof SavePromptSchema>;
-export type RefineInput = z.infer<typeof RefineSchema>;
-export type BatchInput = z.infer<typeof BatchSchema>;
