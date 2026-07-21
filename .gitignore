@@ -61,3 +61,4 @@ Thumbs.db
 # Skills / agent extras
 .agents/
 .claude/
+.env.prod*

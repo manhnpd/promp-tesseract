@@ -73,7 +73,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
+  // Safe default to the canonical production URL if NEXT_PUBLIC_APP_URL
+  // is missing or empty. PayOS rejects relative URLs (which `?? ''` would
+  // produce) as malformed returnUrl/cancelUrl — fail fast with a working
+  // absolute URL instead of relying on env being correctly set.
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://promp-tesseract-manhnpds-projects.vercel.app';
   const orderCodeStr = String(orderCode);
   const description = `PrompTesseract ${PLAN_LABELS[plan]} ${orderCodeStr}`.slice(0, 25);
   const addInfo = description;
