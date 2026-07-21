@@ -142,7 +142,7 @@ export async function ensureBillingSchema(): Promise<void> {
   // Idempotent ALTER — wrapped in try/catch since the column may already exist.
   try {
     await db.queryRun(
-      `ALTER TABLE processed_events ADD COLUMN gateway TEXT DEFAULT 'unknown'`,
+      `ALTER TABLE processed_events ADD COLUMN gateway TEXT DEFAULT 'stripe'`,
     );
   } catch {
     /* column already exists */

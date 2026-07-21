@@ -245,9 +245,9 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 │plan status  │ │user_id │ │user_id (FK) │ │user_id (FK)        │
 │current_     │ │slug(UQ)│ │slug  name   │ │plan amount_vnd    │
 │period_end   │ │original│ │color        │ │add_info order_code │
-│stripe_      │ │enhanced│ │created_at   │ │status expires_at  │
+│legacy_    │ │enhanced│ │created_at   │ │status expires_at  │
 │customer_id  │ │changes │ └──────┬─────┘ │confirmed_by       │
-│stripe_      │ │quality │        │ M:N    │confirmed_at       │
+│legacy_    │ │quality │        │ M:N    │confirmed_at       │
 │subscription │ │model   │ ┌──────┴──────────┐ │created_at         │
 │_id          │ │framework│ │  PROMPT_TAGS   │ │                   │
 │updated_at   │ │language│ │prompt_id (PK,FK│ │                   │
@@ -735,8 +735,8 @@ Client updates UI with enhanced + changes + quality
 | Save prompt | (post-enhance) | `POST /api/prompts` | — | — |
 | Browse gallery | `/gallery` | `GET /api/prompts?scope=public` | — | — |
 | Like prompt | (gallery) | `POST /api/likes` | — | — |
-| Upgrade | `/pricing` | `/api/stripe/checkout` or `/api/billing/upgrade` | — | — |
-| Webhook | (Stripe callback) | `/api/stripe/webhook` | — | — |
+| Upgrade | `/pricing` | `/api/billing/payos-checkout` or `/api/billing/vietqr-checkout` | — | — |
+| Webhook | (PayOS / Casso callback) | `/api/payment/payos/webhook` or `/api/payment/casso/webhook` | — | — |
 | Confirm VietQR | `/admin/vietqr` | `/api/admin/billing/confirm-vietqr` | — | — |
 
 ### 4.2. Tech stack justifications
@@ -751,8 +751,8 @@ Client updates UI with enhanced + changes + quality
 | **No state management lib** | React Server Components + URL state + Server Actions covers 90% of needs; adding Redux/Zustand would be premature |
 | **Zod** | Single source of truth for types (TS) + runtime validation |
 | **Google AI Studio SDK** | Cheapest Gemini Flash, generous free tier, official SDK |
-| **Stripe** | Industry standard, hosted Checkout (PCI scope SAQ A) + Customer Portal for self-service |
-| **VietQR (planned)** | Vietnamese standard, no merchant account needed, works with all major bank apps |
+| **PayOS + VietQR/Casso** | Vietnamese payment flows with webhook or admin confirmation |
+| **VietQR** | Vietnamese standard, no merchant account needed, works with all major bank apps |
 | **Vercel** | Best Next.js DX, edge + Node hybrid runtime, auto-deploy from Git |
 
 ### 4.3. Future roadmap (3 tháng tới)
@@ -764,7 +764,6 @@ Client updates UI with enhanced + changes + quality
 | Q3 2026 | A/B testing prompts (so sánh 2 version) | P2 |
 | Q4 2026 | BYOK (Bring Your Own Key) cho all plans | P1 |
 | Q4 2026 | Casso webhook tự động confirm VietQR | P1 |
-| Q4 2026 | Stripe Tax (auto VAT) | P2 |
 | Q1 2027 | SOC 2 compliance | P2 |
 | Q1 2027 | Admin analytics dashboard (MRR, churn, LTV) | P2 |
 | Q1 2027 | Multi-tenant team workspace (shared folders, RBAC) | P3 |
