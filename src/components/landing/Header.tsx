@@ -10,6 +10,7 @@ import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { validateSession } from '@/lib/repos/session';
 import { findUserById } from '@/lib/auth-utils';
+import { getCachedForSession } from '@/lib/auth-cache';
 
 // Inline iron-session here so this server component does NOT pull in
 // `@/lib/data` (which transitively imports `node:fs` via `db.ts`). The
@@ -36,11 +37,14 @@ interface MiniSession {
   sessionId?: string;
 }
 
-async function getCurrentUser() {
-  const c = await cookies();
-  const session = await getIronSession<MiniSession>(c, sessionOptions);
-  if (!session.sessionId) return null;
-  const valid = await validateSession(session.sessionId);
+interface HeaderUser {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+async function loadCurrentUser(sessionId: string): Promise<HeaderUser | null> {
+  const valid = await validateSession(sessionId);
   if (!valid.ok) return null;
   const u = await findUserById(valid.session.userId);
   if (!u) return null;
@@ -49,6 +53,18 @@ async function getCurrentUser() {
     email: u.email,
     name: u.name ?? null,
   };
+}
+
+async function getCurrentUser(): Promise<HeaderUser | null> {
+  const c = await cookies();
+  const session = await getIronSession<MiniSession>(c, sessionOptions);
+  if (!session.sessionId) return null;
+  // Cache the lookup keyed by the session id so repeated calls within
+  // the same request (Header → layout banner → page body) and across
+  // requests in the same 30s window all share one DB roundtrip.
+  return getCachedForSession(session.sessionId, () =>
+    loadCurrentUser(session.sessionId!),
+  );
 }
 
 export async function Header() {

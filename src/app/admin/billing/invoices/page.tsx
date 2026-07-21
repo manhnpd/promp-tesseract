@@ -1,11 +1,32 @@
 import { Suspense } from 'react';
+import nextDynamic from 'next/dynamic';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
-import { InvoicesClient, type AdminInvoiceRow } from '@/components/admin/InvoicesClient';
 import { queryAll } from '@/lib/db';
 import { ensureBillingSchema } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+// Lazy-load the client table so the filter/search/pagination state machine
+// and its lucide-react imports don't ship until the admin actually opens
+// the invoices route. The shell + sidebar stay interactive while the
+// table chunk fetches in the background. `AdminInvoiceRow` type lives in
+// the same file so it's re-exported from the lazy module via a tiny
+// barrel we import eagerly below. (Alias `nextDynamic` because the page
+// also declares `export const dynamic = 'force-dynamic'` for the route
+// segment, which shadows a default-named import.)
+const InvoicesClient = nextDynamic(
+  () => import('@/components/admin/InvoicesClient').then((m) => m.InvoicesClient),
+  {
+    loading: () => (
+      <div className="space-y-3">
+        <div className="h-8 w-64 animate-pulse rounded bg-secondary/40" />
+        <div className="h-72 animate-pulse rounded-lg bg-secondary/30" />
+      </div>
+    ),
+  },
+);
+type AdminInvoiceRow = import('@/components/admin/InvoicesClient').AdminInvoiceRow;
 
 export const dynamic = 'force-dynamic';
 
@@ -141,21 +162,22 @@ async function fetchInvoices(args: FetchArgs): Promise<{ rows: AdminInvoiceRow[]
     issued_at: string;
   };
 
-  const rows = await queryAll<Row>(
-    `SELECT i.invoice_number, i.user_id, u.email AS user_email, u.name AS user_name,
-            i.plan, i.amount_vnd, i.vat_vnd, i.status, i.issued_at
-       FROM invoices i
-       LEFT JOIN users u ON u.id = i.user_id
-       ${whereClause}
-       ORDER BY i.issued_at DESC
-       LIMIT ? OFFSET ?`,
-    [...params, args.limit, args.offset],
-  );
-
-  const totalRow = await queryAll<{ c: number }>(
-    `SELECT COUNT(*) AS c FROM invoices i LEFT JOIN users u ON u.id = i.user_id ${whereClause}`,
-    params,
-  );
+  const [rows, totalRow] = await Promise.all([
+    queryAll<Row>(
+      `SELECT i.invoice_number, i.user_id, u.email AS user_email, u.name AS user_name,
+              i.plan, i.amount_vnd, i.vat_vnd, i.status, i.issued_at
+         FROM invoices i
+         LEFT JOIN users u ON u.id = i.user_id
+         ${whereClause}
+         ORDER BY i.issued_at DESC
+         LIMIT ? OFFSET ?`,
+      [...params, args.limit, args.offset],
+    ),
+    queryAll<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM invoices i LEFT JOIN users u ON u.id = i.user_id ${whereClause}`,
+      params,
+    ),
+  ]);
   const total = Number(totalRow[0]?.c ?? 0);
 
   return {

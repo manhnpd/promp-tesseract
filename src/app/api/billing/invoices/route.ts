@@ -132,5 +132,16 @@ export async function GET(_req: NextRequest) {
   }
 
   const invoices = rows.map(toListItem);
-  return NextResponse.json({ invoices });
+  return NextResponse.json(
+    { invoices },
+    {
+      headers: {
+        // Owner-scoped list — must be `private` so a shared cache (CDN, ISP)
+        // never serves one user's invoice list to another. 30s is the
+        // freshness/cost sweet spot: a user refreshing the billing tab
+        // won't hammer the DB, but a new payment shows up quickly.
+        'Cache-Control': 'private, max-age=30',
+      },
+    },
+  );
 }

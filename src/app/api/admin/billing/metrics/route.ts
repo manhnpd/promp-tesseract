@@ -26,7 +26,12 @@ export async function GET() {
   }
   try {
     const metrics = await getAdminBillingMetrics();
-    return NextResponse.json(metrics);
+    // Memo is 60s in src/lib/admin-billing-metrics.ts. Mirror that
+    // lifetime in Cache-Control so the browser doesn't re-fetch
+    // before the server would return a fresh result anyway.
+    return NextResponse.json(metrics, {
+      headers: { 'Cache-Control': 'private, max-age=60' },
+    });
   } catch (err) {
     console.error('[api/admin/billing/metrics] aggregation failed', err);
     return NextResponse.json(

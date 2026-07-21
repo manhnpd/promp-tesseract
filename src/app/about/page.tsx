@@ -3,6 +3,10 @@ import { Footer } from '@/components/landing/Footer';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
+// Static, content-only page — revalidate hourly so a copy edit propagates
+// without a redeploy, but anonymous traffic doesn't re-render on every hit.
+export const revalidate = 3600;
+
 export async function generateMetadata() {
   const locale = await getServerLocale();
   return { title: `$Giới thiệu · PrompTesseract` };

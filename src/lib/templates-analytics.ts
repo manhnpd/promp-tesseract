@@ -9,37 +9,13 @@
  *   baked into the data file when the table is empty.
  */
 import { db, queryAll, queryOne, queryRun } from '@/lib/db';
+import type { UseAction } from '@/lib/templates-analytics-client';
 
-export type UseAction = 'view' | 'use' | 'copy';
-
-/* ------------------------------------------------------------------ */
-/*  Client-side fire-and-forget tracker                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * Send a `use` event to the analytics API. Returns immediately —
- * never awaits. Safe to call inside React effects.
- */
-export function trackUse(
-  templateId: string,
-  action: UseAction,
-  userId?: number,
-): void {
-  if (typeof window === 'undefined') return;
-  try {
-    void fetch(`/api/templates/${encodeURIComponent(templateId)}/track`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, userId }),
-      keepalive: true,
-    }).catch(() => undefined);
-  } catch {
-    /* ignore — best-effort telemetry */
-  }
-}
+export type { UseAction } from '@/lib/templates-analytics-client';
+export { trackUse } from '@/lib/templates-analytics-client';
 
 /* ------------------------------------------------------------------ */
-/*  Server-side analytics (libSQL)                                   */
+/* Server-side analytics (libSQL)                                   */
 /* ------------------------------------------------------------------ */
 
 interface UseRow {

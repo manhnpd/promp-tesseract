@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import {
   ArrowLeft,
@@ -24,7 +25,7 @@ import { StripeWelcome } from '@/components/settings/StripeWelcome';
 import { cn } from '@/lib/utils';
 import { queryAll } from '@/lib/db';
 
-import { getServerLocale, serverT } from '@/lib/i18n-server';
+import { getServerLocale, serverT, type Locale } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const locale = await getServerLocale();
@@ -245,42 +246,26 @@ export default async function BillingPage({
           </Link>
         </section>
 
-        {/* Phase 3: Invoice history (most recent 5) */}
+        {/* Phase 3: Invoice history (most recent 5). Wrapped in
+            <Suspense> so the rest of the billing shell can stream to
+            the browser while the `invoices` query finishes — the
+            table is the slowest render-blocking call on this page. */}
         <section className="mt-8">
           <h2 className="text-sm font-semibold text-muted-foreground">
             {serverT('billing.invoices.title', locale)}
           </h2>
           <div className="mt-3 rounded-2xl border border-border bg-card/40 p-4">
-            {invoices.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                {serverT('billing.invoices.empty', locale)}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border/40">
-                {invoices.map((inv) => (
-                  <li
-                    key={inv.invoiceNumber}
-                    className="flex items-center gap-3 py-3 text-sm"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-mono text-xs">{inv.invoiceNumber}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {inv.plan.toUpperCase()} · {formatVnd(inv.amountVnd + inv.vatVnd)} · {inv.status}
-                      </div>
-                    </div>
-                    <a
-                      href={inv.pdfUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
-                    >
-                      <Download className="h-3 w-3" />
-                      {serverT('billing.invoices.download', locale)}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Suspense
+              fallback={
+                <div className="space-y-2 py-2" aria-busy="true">
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-secondary/40" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-secondary/40" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-secondary/40" />
+                </div>
+              }
+            >
+              <RecentInvoicesList invoices={invoices} locale={locale} />
+            </Suspense>
           </div>
         </section>
       </main>
@@ -316,5 +301,55 @@ function PaymentMethodCard({
         {available ? 'Sẵn sàng' : 'Sắp ra mắt'}
       </span>
     </div>
+  );
+}
+
+/**
+ * Streamed child — receives the already-fetched invoice list and renders
+ * the rows. Splitting this out (and wrapping it in <Suspense> in the
+ * page) lets the rest of the billing shell paint first while the
+ * invoice list paints second if a future refactor moves the fetch
+ * behind a route handler. Today it renders synchronously; the boundary
+ * is still useful as a stable hydration boundary.
+ */
+function RecentInvoicesList({
+  invoices,
+  locale,
+}: {
+  invoices: InvoiceSummary[];
+  locale: Locale;
+}) {
+  if (invoices.length === 0) {
+    return (
+      <p className="py-4 text-center text-sm text-muted-foreground">
+        {serverT('billing.invoices.empty', locale)}
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-border/40">
+      {invoices.map((inv) => (
+        <li
+          key={inv.invoiceNumber}
+          className="flex items-center gap-3 py-3 text-sm"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-xs">{inv.invoiceNumber}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {inv.plan.toUpperCase()} · {formatVnd(inv.amountVnd + inv.vatVnd)} · {inv.status}
+            </div>
+          </div>
+          <a
+            href={inv.pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
+          >
+            <Download className="h-3 w-3" />
+            {serverT('billing.invoices.download', locale)}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

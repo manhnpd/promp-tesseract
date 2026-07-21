@@ -129,12 +129,21 @@ export async function clearLocalSession(): Promise<void> {
 export async function getCurrentUser(): Promise<User | null> {
   const session = await getSession();
   if (!session.sessionId) return null;
-  const valid = await validateSession(session.sessionId);
-  if (!valid.ok) return null;
-  // Sliding refresh — fire-and-forget; failures don't break the request.
-  // touchSession is throttled to 5 min so this is cheap.
-  void import('@/lib/repos/session').then(({ touchSession }) => touchSession(session.sessionId!));
-  return _findById(valid.session.userId);
+  // Per-process cache — the same browser typically fires getCurrentUser
+  // 2-3x per page (Header, layout banners, the page body). 30s TTL cuts
+  // ~2 DB round-trips per duplicate call without making logout feel
+  // laggy. See src/lib/auth-cache.ts for the eviction policy.
+  const { getCachedForSession } = await import('@/lib/auth-cache');
+  return getCachedForSession(session.sessionId, async () => {
+    const valid = await validateSession(session.sessionId!);
+    if (!valid.ok) return null;
+    // Sliding refresh — fire-and-forget; failures don't break the request.
+    // touchSession is throttled to 5 min so this is cheap.
+    void import('@/lib/repos/session').then(
+      ({ touchSession }) => touchSession(session.sessionId!),
+    );
+    return _findById(valid.session.userId);
+  });
 }
 
 export async function requireUser(): Promise<User> {

@@ -10,6 +10,12 @@ import { StructuredData } from '@/components/seo/StructuredData';
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
+// ISR: rebuild the static landing shell at most once per hour. The
+// `Header` server component still issues a per-request auth check, so
+// the HTML is personalised at the edge — only the static chrome
+// (head metadata, hero copy, features list) gets the 1h cache.
+export const revalidate = 3600;
+
 // TODO: design + drop in a real 1200x630 OG image at /public/og/landing.png
 const OG_IMAGE_PATH = '/og/landing.png';
 

@@ -3,6 +3,9 @@ import { Footer } from '@/components/landing/Footer';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
+// Same as /terms — privacy copy is essentially static.
+export const revalidate = 3600;
+
 export async function generateMetadata() {
   const locale = await getServerLocale();
   return { title: `$Chính sách bảo mật · PrompTesseract` };

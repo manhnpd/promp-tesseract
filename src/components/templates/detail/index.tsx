@@ -11,7 +11,7 @@ import { copyTextToClipboard } from './CopyButton';
 import { TemplateChangelog } from './TemplateChangelog';
 import { TemplateCTASidebar, type TemplateStats } from './TemplateCTASidebar';
 import { TemplateHeader, type TemplateAuthState } from './TemplateHeader';
-import { trackUse } from '@/lib/templates-analytics';
+import { trackUse } from '@/lib/templates-analytics-client';
 import { TemplatePrompt } from './TemplatePrompt';
 import { TemplateRelated } from './TemplateRelated';
 

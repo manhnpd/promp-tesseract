@@ -2,10 +2,15 @@
 
 import dynamic from 'next/dynamic';
 import { Card } from '@/components/enhance/Select';
-import { ConversionFunnelChart } from './ConversionFunnelChart';
-import { DunningQueueTable } from './DunningQueueTable';
 import type { AdminBillingMetrics } from '@/lib/admin-billing-metrics';
 
+// All four sub-components are lazy-loaded so recharts (~400KB) and any
+// future heavier dep (date pickers, table libs) don't ship until an admin
+// actually visits this page. Each `dynamic` boundary becomes its own chunk
+// and only the sub-tree the user is looking at gets pulled in. MrrChart /
+// ProviderMixChart already imported recharts — funnel + dunning get the
+// same isolation so the wrapper isn't the boundary that drags recharts
+// into the parent admin chunk.
 const MrrChart = dynamic(
   () => import('./MrrChart').then((module) => module.MrrChart),
   {
@@ -19,6 +24,22 @@ const ProviderMixChart = dynamic(
   {
     ssr: false,
     loading: () => <div className="h-72 animate-pulse rounded-lg bg-secondary/40" />,
+  },
+);
+
+const ConversionFunnelChart = dynamic(
+  () => import('./ConversionFunnelChart').then((module) => module.ConversionFunnelChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 animate-pulse rounded-lg bg-secondary/40" />,
+  },
+);
+
+const DunningQueueTable = dynamic(
+  () => import('./DunningQueueTable').then((module) => module.DunningQueueTable),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 animate-pulse rounded-lg bg-secondary/40" />,
   },
 );
 

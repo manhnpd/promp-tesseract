@@ -63,31 +63,28 @@ export interface MrrResult {
 export async function getMrr(opts: { sinceIso?: string } = {}): Promise<MrrResult> {
   return memo('mrr', async () => {
     await db.ready();
-    // Current MRR = sum of paid invoices this calendar month (UTC).
-    // We approximate MRR by summing amount_vnd + vat_vnd across invoices
-    // that were marked paid in the current month; this is "bookings"
-    // rather than recurring MRR (which would require deferred revenue
-    // recognition across the period), but it's the closest signal we
-    // can produce without invoice-line-item history.
-    const current = await queryOne<{ s: number | null }>(
-      `SELECT COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
-         FROM invoices
-        WHERE status = 'paid'
-          AND paid_at >= datetime('now', 'start of month')`,
-    );
+    // Current MRR + 6-month trend are independent queries against the
+    // same `invoices` table. Run them in parallel — they used to be
+    // serial `await`s, which doubled the wall time for no reason.
+    const [current, trendRows] = await Promise.all([
+      queryOne<{ s: number | null }>(
+        `SELECT COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
+           FROM invoices
+          WHERE status = 'paid'
+            AND paid_at >= datetime('now', 'start of month')`,
+      ),
+      queryAll<{ ym: string; s: number }>(
+        `SELECT strftime('%Y-%m', paid_at) AS ym,
+                COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
+           FROM invoices
+          WHERE status = 'paid'
+            AND paid_at >= datetime('now', '-6 months')
+          GROUP BY strftime('%Y-%m', paid_at)
+          ORDER BY ym ASC`,
+      ),
+    ]);
     const currentMrr = Number(current?.s ?? 0);
 
-    // Trend: last 6 months (descending then reversed so newest is last).
-    // Each point is the bookings revenue for that calendar month.
-    const trendRows = await queryAll<{ ym: string; s: number }>(
-      `SELECT strftime('%Y-%m', paid_at) AS ym,
-              COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
-         FROM invoices
-        WHERE status = 'paid'
-          AND paid_at >= datetime('now', '-6 months')
-        GROUP BY strftime('%Y-%m', paid_at)
-        ORDER BY ym ASC`,
-    );
     // Fill any missing months with 0 so the chart has continuous x-axis.
     const trendByMonth = new Map<string, number>();
     for (const row of trendRows) trendByMonth.set(row.ym, Number(row.s ?? 0));
@@ -164,46 +161,51 @@ export async function getConversionFunnel(
     await db.ready();
     void opts.sinceIso;
 
-    // Stage 1 (pricing_visit): the browser beacon sends this event to
-    // PostHog only; intentionally do not write high-volume page views to
-    // audit_log. The SQL dashboard cannot query PostHog, so new users this
-    // month remain a free-user proxy and the stage stays unmeasured.
-    const pricingVisitRow = await queryOne<{ c: number }>(
-      `SELECT COUNT(DISTINCT u.id) AS c
-         FROM users u
-        WHERE u.created_at >= datetime('now', 'start of month')`,
-    );
+    // All four stages are independent aggregations against different
+    // tables — fire them in parallel instead of serially. The slowest
+    // one (audit_log on a large `created_at >= ...` scan) used to gate
+    // the whole funnel; now they all finish in max(t) instead of sum(t).
+    const [pricingVisitRow, checkoutClickRow, paymentCompletedRow, activeSubscriberRow] =
+      await Promise.all([
+        // Stage 1 (pricing_visit): the browser beacon sends this event to
+        // PostHog only; intentionally do not write high-volume page views to
+        // audit_log. The SQL dashboard cannot query PostHog, so new users this
+        // month remain a free-user proxy and the stage stays unmeasured.
+        queryOne<{ c: number }>(
+          `SELECT COUNT(DISTINCT u.id) AS c
+             FROM users u
+            WHERE u.created_at >= datetime('now', 'start of month')`,
+        ),
+        // Stage 2 (checkout_click): count audit_log entries for checkout
+        // initializers across all gateways.
+        queryOne<{ c: number }>(
+          `SELECT COUNT(*) AS c
+             FROM audit_log
+            WHERE action IN ('payos_checkout_created','stripe_checkout_created','vietqr_checkout_created')
+              AND created_at >= datetime('now', 'start of month')`,
+        ),
+        // Stage 3 (payment_completed): audit log captures `payment_completed`
+        // from observability events (see Phase 2 onboarding). Best-effort.
+        queryOne<{ c: number }>(
+          `SELECT COUNT(*) AS c
+             FROM audit_log
+            WHERE action = 'payment_completed'
+              AND created_at >= datetime('now', 'start of month')`,
+        ),
+        // Stage 4 (active_subscriber): distinct users with an active paid
+        // subscription created this calendar month.
+        queryOne<{ c: number }>(
+          `SELECT COUNT(DISTINCT user_id) AS c
+             FROM subscriptions
+            WHERE plan IN ('pro','team')
+              AND status = 'active'
+              AND updated_at >= datetime('now', 'start of month')`,
+        ),
+      ]);
+
     const pricingVisit = Number(pricingVisitRow?.c ?? 0);
-
-    // Stage 2 (checkout_click): count audit_log entries for checkout
-    // initializers across all gateways.
-    const checkoutClickRow = await queryOne<{ c: number }>(
-      `SELECT COUNT(*) AS c
-         FROM audit_log
-        WHERE action IN ('payos_checkout_created','stripe_checkout_created','vietqr_checkout_created')
-          AND created_at >= datetime('now', 'start of month')`,
-    );
     const checkoutClick = Number(checkoutClickRow?.c ?? 0);
-
-    // Stage 3 (payment_completed): audit log captures `payment_completed`
-    // from observability events (see Phase 2 onboarding). Best-effort.
-    const paymentCompletedRow = await queryOne<{ c: number }>(
-      `SELECT COUNT(*) AS c
-         FROM audit_log
-        WHERE action = 'payment_completed'
-          AND created_at >= datetime('now', 'start of month')`,
-    );
     const paymentCompleted = Number(paymentCompletedRow?.c ?? 0);
-
-    // Stage 4 (active_subscriber): distinct users with an active paid
-    // subscription created this calendar month.
-    const activeSubscriberRow = await queryOne<{ c: number }>(
-      `SELECT COUNT(DISTINCT user_id) AS c
-         FROM subscriptions
-        WHERE plan IN ('pro','team')
-          AND status = 'active'
-          AND updated_at >= datetime('now', 'start of month')`,
-    );
     const activeSubscriber = Number(activeSubscriberRow?.c ?? 0);
 
     return [

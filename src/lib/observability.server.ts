@@ -8,11 +8,9 @@
  * actually reach analytics — previously these were silent no-ops because the
  * client PostHog SDK can't run in a Node request context.
  *
- * Lazy-loaded SDK + env-gated init keeps cold start cheap and avoids crashing
- * when no key is configured (e.g. local dev, preview deploys).
+ * module is loaded only by server-side callers; the shared client facade imports
+ * it dynamically only when it detects a Node request context.
  */
-
-import 'server-only';
 
 interface PostHogLike {
   capture: (props: {

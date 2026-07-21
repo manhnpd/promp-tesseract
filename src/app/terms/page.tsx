@@ -3,6 +3,10 @@ import { Footer } from '@/components/landing/Footer';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
+// Legal copy changes infrequently — hourly ISR is a safety net for
+// compliance updates, not a hot path.
+export const revalidate = 3600;
+
 export async function generateMetadata() {
   const locale = await getServerLocale();
   return { title: `$Điều khoản sử dụng · PrompTesseract` };

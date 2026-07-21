@@ -12,6 +12,11 @@ import { isPayOSConfigured } from '@/lib/payment/payos';
 import { cn } from '@/lib/utils';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
+// Plan cards + FAQ are static. The current user / "Gói hiện tại" badge
+// is fetched inside a <Suspense> child so the static shell can be cached
+// for 1h and shipped immediately while the personalised bits stream in.
+export const revalidate = 3600;
+
 export async function generateMetadata() {
   const locale = await getServerLocale();
   return {
