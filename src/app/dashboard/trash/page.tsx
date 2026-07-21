@@ -1,9 +1,24 @@
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { listDeletedPrompts } from '@/lib/taxonomy';
-import { TrashList } from '@/components/dashboard/TrashList';
+
+// TrashList is 150 lines with restore/permanent-delete handlers. Lazy
+// so the header + "back to dashboard" link render immediately.
+const TrashList = dynamic(
+  () => import('@/components/dashboard/TrashList').then((m) => m.TrashList),
+  {
+    loading: () => (
+      <div className="space-y-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-16 animate-pulse rounded-lg bg-secondary/30" />
+        ))}
+      </div>
+    ),
+  },
+);
 
 export const metadata = { title: 'Thùng rác · Dashboard' };
 

@@ -1,9 +1,25 @@
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
-import { BatchClient } from '@/components/batch/BatchClient';
+import dynamic from 'next/dynamic';
 import { dataGetUser } from '@/lib/data';
 import { getUserPlan, dailyLimit } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+// BatchClient is 476 lines with file upload (drag/drop), CSV/JSON
+// parsing, progress polling, and the bulk-submit state machine. Lazy-
+// load so the marketing header + the route chrome render immediately
+// while the upload chunk ships in the background.
+const BatchClient = dynamic(
+  () => import('@/components/batch/BatchClient').then((m) => m.BatchClient),
+  {
+    loading: () => (
+      <div className="mt-8 space-y-4">
+        <div className="h-40 animate-pulse rounded-2xl border-2 border-dashed border-border bg-secondary/30" />
+        <div className="h-12 animate-pulse rounded-lg bg-secondary/40" />
+      </div>
+    ),
+  },
+);
 
 export async function generateMetadata() {
   const locale = await getServerLocale();

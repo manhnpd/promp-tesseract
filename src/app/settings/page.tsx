@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { CheckCircle2, Info } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
@@ -7,9 +8,25 @@ import { SettingsForm } from '@/components/settings/SettingsForm';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { UsageStats } from '@/components/settings/UsageStats';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
-import { SettingsTabs } from '@/components/settings/SettingsTabs';
 import { getUserPlan } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+// SettingsTabs is the wrapper that ships the Tabs/TabPanel chrome +
+// the four sub-panels; lazy-load it so the "Settings" page chrome and
+// the upgrade-success banner render immediately. The four sub-panels
+// (SettingsForm, PlanCard, UsageStats, ApiKeyManager) are also
+// gated-imported inside SettingsTabs via the props we pass in.
+const SettingsTabs = dynamic(
+  () => import('@/components/settings/SettingsTabs').then((m) => m.SettingsTabs),
+  {
+    loading: () => (
+      <div className="mt-6 space-y-3">
+        <div className="h-10 animate-pulse rounded-lg bg-secondary/40" />
+        <div className="h-64 animate-pulse rounded-lg bg-secondary/30" />
+      </div>
+    ),
+  },
+);
 
 export async function generateMetadata() {
   const locale = await getServerLocale();

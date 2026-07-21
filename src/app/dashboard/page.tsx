@@ -1,9 +1,29 @@
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser, dataListMyPrompts } from '@/lib/data';
-import { DashboardList } from '@/components/dashboard/DashboardList';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+// DashboardList is 442 lines with 14 lucide-react icons, search/filter
+// state, bulk-action logic, and a CommandPalette import. Lazy-load so
+// the dashboard route header renders immediately while the table chunk
+// ships in the background. Server-component `next/dynamic` doesn't
+// support `ssr: false`; the page stays interactive because the
+// DashboardList chunk arrives after the rest of the chrome.
+const DashboardList = dynamic(
+  () => import('@/components/dashboard/DashboardList').then((m) => m.DashboardList),
+  {
+    loading: () => (
+      <div className="mt-6 space-y-2">
+        <div className="h-12 animate-pulse rounded-lg bg-secondary/40" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-20 animate-pulse rounded-lg bg-secondary/30" />
+        ))}
+      </div>
+    ),
+  },
+);
 
 export async function generateMetadata() {
   const locale = await getServerLocale();

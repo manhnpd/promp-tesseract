@@ -1,10 +1,24 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
+import nextDynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
 import { dataGetConnectAccount, dataGetListing } from '@/lib/marketplace/queries';
-import { NewListingForm, type ListingInitialState } from '@/components/marketplace/NewListingForm';
+import type { ListingInitialState } from '@/components/marketplace/NewListingForm';
+
+const NewListingForm = nextDynamic(
+  () => import('@/components/marketplace/NewListingForm').then((m) => m.NewListingForm),
+  {
+    loading: () => (
+      <div className="space-y-4">
+        <div className="h-10 animate-pulse rounded-lg bg-secondary/40" />
+        <div className="h-24 animate-pulse rounded-lg bg-secondary/30" />
+        <div className="h-64 animate-pulse rounded-lg bg-secondary/30" />
+      </div>
+    ),
+  },
+);
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 

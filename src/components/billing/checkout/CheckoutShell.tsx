@@ -16,13 +16,33 @@
  * status, orderCode) directly from useSearchParams — the shell doesn't
  * have to forward them. All query strings are preserved by Next's router
  * when the user lands here.
+ *
+ * Each provider client is lazy-imported so the unused 2/3 of the
+ * checkout bundle never ship to the chosen provider's flow. (Stripe and
+ * PayOS both pull in heavy SDK-shaped helpers; VietQR is tiny but
+ * loads qrcode + VietQrContent which itself reaches for `next/image`.)
  */
 
 import { Suspense, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { StripeCheckout } from './StripeCheckout';
-import { PayOSCheckout } from './PayOSCheckout';
-import { VietQRCheckout } from './VietQRCheckout';
+
+// Per-provider lazy chunks. The shell doesn't statically import any of
+// them — they're each their own dynamic() boundary, so the static
+// analyzer can split them into separate chunks and the matching one
+// arrives only after the URL provider is resolved.
+const StripeCheckout = dynamic(
+  () => import('./StripeCheckout').then((m) => m.StripeCheckout),
+  { ssr: false, loading: () => null },
+);
+const PayOSCheckout = dynamic(
+  () => import('./PayOSCheckout').then((m) => m.PayOSCheckout),
+  { ssr: false, loading: () => null },
+);
+const VietQRCheckout = dynamic(
+  () => import('./VietQRCheckout').then((m) => m.VietQRCheckout),
+  { ssr: false, loading: () => null },
+);
 
 type Provider = 'stripe' | 'payos' | 'vietqr';
 

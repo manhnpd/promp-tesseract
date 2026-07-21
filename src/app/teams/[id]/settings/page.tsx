@@ -1,13 +1,29 @@
 import { redirect, notFound } from 'next/navigation';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
+import nextDynamic from 'next/dynamic';
 import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne } from '@/lib/db';
 import { isTeamOwner, canManageTeam, getTeamMembership } from '@/lib/teams/acl';
-import { TeamSettingsForm } from '@/components/teams/TeamSettingsForm';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { ArrowLeft } from 'lucide-react';
+
+// TeamSettingsForm is 265 lines with member-management actions. Lazy-
+// load so the team chrome + members table shell render immediately.
+// (Page also declares `export const dynamic = 'force-dynamic'`, so use
+// the `nextDynamic` alias to avoid the local/global clash.)
+const TeamSettingsForm = nextDynamic(
+  () => import('@/components/teams/TeamSettingsForm').then((m) => m.TeamSettingsForm),
+  {
+    loading: () => (
+      <div className="space-y-3">
+        <div className="h-10 animate-pulse rounded-lg bg-secondary/40" />
+        <div className="h-32 animate-pulse rounded-lg bg-secondary/30" />
+      </div>
+    ),
+  },
+);
 
 export const dynamic = 'force-dynamic';
 
