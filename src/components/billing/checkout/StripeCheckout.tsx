@@ -50,8 +50,18 @@ export function StripeCheckout({ plan }: StripeCheckoutProps) {
         if (cancelled) return;
         if (!res.ok || !body.url) {
           setStep('error');
-          setErrorMsg(body.message ?? t('error.serverError'));
-          toast.error(t('error.serverError'), body.message ?? `Lỗi ${res.status}`);
+          // Surface the actual error message from the API (e.g. "Chưa set
+          // STRIPE_PRICE_PRO env var") instead of a generic "Server
+          // error" — the underlying problem is usually a missing config,
+          // not a 5xx server crash.
+          const message =
+            body.message ?? (res.status === 401
+              ? 'Vui lòng đăng nhập để tiếp tục.'
+              : res.status === 503
+                ? 'Cổng thanh toán Stripe chưa được cấu hình. Liên hệ support.'
+                : `Lỗi ${res.status}`);
+          setErrorMsg(message);
+          toast.error('Không thể tạo thanh toán', message);
           return;
         }
         // Success — bounce to Stripe.

@@ -92,8 +92,17 @@ function PayOSCheckoutInner() {
         if (cancelled) return;
         if (!res.ok) {
           setStep('error');
-          setErrorMsg(body.message ?? `Lỗi ${res.status}`);
-          toast.error('Không thể tạo thanh toán', body.message ?? `Lỗi ${res.status}`);
+          // Surface the actual error (e.g. "PayOS chưa cấu hình") instead
+          // of a generic 5xx message — config errors are 503s with a
+          // clear body.message the API already provides.
+          const message =
+            body.message ?? (res.status === 401
+              ? 'Vui lòng đăng nhập để tiếp tục.'
+              : res.status === 503
+                ? 'Cổng thanh toán PayOS chưa được cấu hình. Liên hệ support.'
+                : `Lỗi ${res.status}`);
+          setErrorMsg(message);
+          toast.error('Không thể tạo thanh toán', message);
           return;
         }
         setData(body);
