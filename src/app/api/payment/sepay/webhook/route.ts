@@ -13,6 +13,8 @@ import {
 import { verifySepayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';
 
@@ -82,6 +84,14 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 200 });
   }
 
+  // Dedup: <order_id>:<reference>. SePay may retry on non-2xx, and a
+  // captured-and-replayed webhook could re-trigger side effects. The
+  // sale-row idempotency below still acts as a second line of defense.
+  const dedupKey = `${payload.order_id}:${payload.reference ?? ''}`;
+  if (await isWebhookEventProcessed('sepay', dedupKey)) {
+    return new NextResponse(null, { status: 200 });
+  }
+
   // Idempotency
   if (sale.status === 'succeeded') {
     return new NextResponse(null, { status: 200 });
@@ -113,6 +123,14 @@ export async function POST(req: NextRequest) {
 
   if (payload.status === 'success') {
     await dataMarkSepaySaleSucceeded(payload.order_id, payload.reference);
+    // Phase 5: invalidate the admin billing dashboard memo so the new
+    // marketplace revenue shows up on the next render without waiting
+    // for the 60s memo TTL. Best-effort.
+    try {
+      invalidateAdminMetricsCache();
+    } catch (err) {
+      console.error('[sepay/webhook] metrics cache invalidation failed', err);
+    }
     await logAudit({
       action: 'sepay_payment_succeeded',
       targetType: 'system',
@@ -126,6 +144,7 @@ export async function POST(req: NextRequest) {
         listing_id: sale.listing_id,
       },
     }).catch(() => {/* noop */});
+    await recordWebhookEvent('sepay', dedupKey, 'sepay.succeeded');
     return new NextResponse(null, { status: 200 });
   }
 

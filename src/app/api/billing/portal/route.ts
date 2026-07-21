@@ -8,7 +8,10 @@ export const dynamic = 'force-dynamic';
 /**
  * Create a Stripe Billing Portal session for the authenticated user and
  * return its URL. If Stripe is not configured, return 501 with a message
- * pointing the user at the mock /api/billing/upgrade endpoint.
+ * pointing the user at the supported billing paths (VietQR / PayOS).
+ *
+ * The legacy "mock /api/billing/upgrade" reference was removed in
+ * Phase 1 — that endpoint is admin-only and rejects non-admins with 403.
  */
 export async function POST(_req: NextRequest) {
   const user = await dataGetUser();
@@ -25,8 +28,7 @@ export async function POST(_req: NextRequest) {
       {
         error: 'stripe_not_configured',
         message:
-          'Stripe chưa được cấu hình. Tạm thời dùng mock upgrade: POST /api/billing/upgrade với body { "plan": "pro" | "team" }.',
-        mockEndpoint: '/api/billing/upgrade',
+          'Stripe chưa được cấu hình. Dùng VietQR (chuyển khoản ngân hàng VN) hoặc PayOS để nâng cấp.',
       },
       { status: 501 },
     );
@@ -47,8 +49,7 @@ export async function POST(_req: NextRequest) {
       {
         error: 'no_customer',
         message:
-          'Bạn chưa có Stripe customer. Hoàn tất checkout trước hoặc dùng POST /api/billing/upgrade (mock).',
-        mockEndpoint: '/api/billing/upgrade',
+          'Bạn chưa có Stripe customer. Hoàn tất checkout qua /pricing trước.',
       },
       { status: 404 },
     );

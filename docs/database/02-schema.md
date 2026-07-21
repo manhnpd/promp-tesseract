@@ -2,8 +2,10 @@
 
 > **Source of truth:** `src/lib/db.ts`, `src/lib/subscriptions.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`
 > **DB engine:** SQLite / libSQL (Turso)
-> **Last updated:** 2026-07-07
+> **Last updated:** 2026-07-20
 > **Companion doc:** [01-erd.md](./01-erd.md) (Mermaid diagrams)
+
+> **Recent changes (Phase 1–5):** added `processed_events` (webhook dedup with gateway column), `daily_call_counter` (per-day usage), `invoices` + `invoice_counters` (VAT invoices), `enhance_events` (telemetry); expanded `vietqr_payments.status` enum (succeeded/cancelled/failed/expired/refunded) + new `casso_reference` column; expanded `subscriptions` with dunning counter; expanded `audit_log.target_type` to include `invoice`/`order`.
 
 ---
 
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
   tokens_used INTEGER NOT NULL DEFAULT 0,
   tokens_quota INTEGER NOT NULL DEFAULT 50000,
   tokens_reset_at TEXT DEFAULT (datetime('now', 'start of month', '+1 month')),
+  onboarded_at TEXT,
+  last_digest_at TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -51,6 +55,8 @@ CREATE TABLE IF NOT EXISTS users (
 | `tokens_used` | INTEGER | NOT NULL | `0` | Tokens consumed in current period (monotonic until reset) |
 | `tokens_quota` | INTEGER | NOT NULL | `50000` | Monthly quota (plan-tied) |
 | `tokens_reset_at` | TEXT | (default ISO) | First day of next month UTC | When to reset `tokens_used` to 0 |
+| `onboarded_at` | TEXT | NULL | NULL | Phase 2: first time onboarding completed |
+| `last_digest_at` | TEXT | NULL | NULL | Phase 2: last weekly digest send |
 | `created_at` | TEXT | DEFAULT now | now() | |
 | `updated_at` | TEXT | DEFAULT now | now() | |
 
@@ -135,47 +141,9 @@ UPDATE prompts SET deleted_at = datetime('now') WHERE id = ? AND user_id = ?;
 
 ---
 
-## 2. Billing schema — `src/lib/subscriptions.ts`
+## 2. Taxonomy schema — `src/lib/taxonomy.ts`
 
-### 2.1. `subscriptions`
-
-```sql
-CREATE TABLE IF NOT EXISTS subscriptions (
-  user_id INTEGER PRIMARY KEY,
-  plan TEXT NOT NULL DEFAULT 'free',
-  status TEXT NOT NULL DEFAULT 'active',
-  current_period_end INTEGER,
-  stripe_customer_id TEXT,
-  stripe_subscription_id TEXT,
-  updated_at TEXT DEFAULT (datetime('now')),
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-```
-
-**Columns:**
-
-| Column | Type | Constraint | Default | Description |
-|---|---|---|---|---|
-| `user_id` | INTEGER | PK, FK → users(id) | — | 1 user ↔ 1 subscription |
-| `plan` | TEXT | NOT NULL | `'free'` | `'free' \| 'pro' \| 'team'` |
-| `status` | TEXT | NOT NULL | `'active'` | `'active' \| 'canceled' \| 'past_due' \| 'incomplete'` |
-| `current_period_end` | INTEGER | NULL | NULL | Unix timestamp |
-| `stripe_customer_id` | TEXT | NULL | NULL | Stripe customer ID |
-| `stripe_subscription_id` | TEXT | NULL | NULL | Stripe subscription ID |
-| `updated_at` | TEXT | DEFAULT now | now() | |
-
-**Effective plan calculation:**
-```js
-const effectivePlan = (sub?.status === 'active' && (sub.plan === 'pro' || sub.plan === 'team'))
-  ? sub.plan
-  : 'free';
-```
-
----
-
-## 3. Taxonomy schema — `src/lib/taxonomy.ts`
-
-### 3.1. `tags`
+### 2.1. `tags`
 
 ```sql
 CREATE TABLE IF NOT EXISTS tags (
@@ -205,7 +173,7 @@ CREATE TABLE IF NOT EXISTS tags (
 
 ---
 
-### 3.2. `prompt_tags` (junction)
+### 2.2. `prompt_tags` (junction)
 
 ```sql
 CREATE TABLE IF NOT EXISTS prompt_tags (
@@ -221,7 +189,7 @@ CREATE TABLE IF NOT EXISTS prompt_tags (
 
 ---
 
-### 3.3. `folders`
+### 2.3. `folders`
 
 ```sql
 CREATE TABLE IF NOT EXISTS folders (
@@ -244,6 +212,156 @@ ALTER TABLE prompts ADD COLUMN deleted_at TEXT;
 
 ---
 
+## 3. Billing schema — `src/lib/subscriptions.ts` (`ensureBillingSchema()`)
+
+The billing tables are all created by `ensureBillingSchema()` in `src/lib/subscriptions.ts`. They're idempotent and run on every request that touches billing data.
+
+### 3.1. `subscriptions`
+
+```sql
+CREATE TABLE IF NOT EXISTS subscriptions (
+  user_id INTEGER PRIMARY KEY,
+  plan TEXT NOT NULL DEFAULT 'free',
+  status TEXT NOT NULL DEFAULT 'active',
+  current_period_end INTEGER,
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  payment_failed_count INTEGER NOT NULL DEFAULT 0,
+  last_payment_failed_at TEXT,
+  updated_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Idempotent alters for older deployments
+ALTER TABLE subscriptions ADD COLUMN payment_failed_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subscriptions ADD COLUMN last_payment_failed_at TEXT;
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `user_id` | INTEGER | PK, FK → users(id) | — | 1 user ↔ 1 subscription |
+| `plan` | TEXT | NOT NULL | `'free'` | `'free' \| 'pro' \| 'team'` |
+| `status` | TEXT | NOT NULL | `'active'` | `'active' \| 'canceled' \| 'past_due' \| 'incomplete'` |
+| `current_period_end` | INTEGER | NULL | NULL | Unix timestamp (from Stripe) |
+| `stripe_customer_id` | TEXT | NULL | NULL | Stripe customer ID |
+| `stripe_subscription_id` | TEXT | NULL | NULL | Stripe subscription ID |
+| `payment_failed_count` | INTEGER | NOT NULL | `0` | **Phase 2 dunning** — increments on `invoice.payment_failed`, resets on `invoice.payment_succeeded` |
+| `last_payment_failed_at` | TEXT | NULL | NULL | ISO date of most recent failed payment |
+| `updated_at` | TEXT | DEFAULT now | now() | |
+
+**Effective plan calculation:**
+```js
+const effectivePlan = (sub?.status === 'active' && (sub.plan === 'pro' || sub.plan === 'team'))
+  ? sub.plan
+  : 'free';
+```
+
+**Dunning banner trigger:** `/components/billing/PaymentFailedBanner.tsx` reads `payment_failed_count > 0` and shows the Stripe card-update notice.
+
+---
+
+### 3.2. `daily_call_counter`
+
+```sql
+CREATE TABLE IF NOT EXISTS daily_call_counter (
+  user_id INTEGER NOT NULL,
+  day TEXT NOT NULL,    -- 'YYYY-MM-DD' UTC
+  calls INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `user_id` | INTEGER | PK part | — | FK to users (composite PK) |
+| `day` | TEXT | PK part | — | Calendar day in UTC; new day starts a fresh count automatically |
+| `calls` | INTEGER | NOT NULL | `0` | Number of AI-route calls today |
+
+**Pattern:**
+```sql
+INSERT INTO daily_call_counter (user_id, day, calls) VALUES (?, ?, 1)
+ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1
+```
+
+`/api/cron/cleanup-payment-tables` prunes rows where `day < (today - 7 days)`.
+
+---
+
+### 3.3. `processed_events` (Phase 2 webhook dedup)
+
+```sql
+CREATE TABLE IF NOT EXISTS processed_events (
+  event_id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  gateway TEXT DEFAULT 'stripe',
+  processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_processed_events_gateway ON processed_events(gateway, processed_at DESC);
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `event_id` | TEXT | PK | — | Gateway-prefixed: `stripe:evt_xxx`, `payos:<sha256>`, `momo:<orderId>:<transId>`, `vnpay:<txnRef>:<payDate>`, `sepay:<orderId>:<reference>`, `casso:<tid>:<description>`, `mp_stripe:<evt_id>` |
+| `type` | TEXT | NOT NULL | — | Event type (e.g. `invoice.payment_succeeded`, `momo.succeeded`) |
+| `gateway` | TEXT | NOT NULL | `'stripe'` | One of: `stripe`, `mp_stripe`, `payos`, `momo`, `vnpay`, `sepay`, `casso` |
+| `processed_at` | TEXT | NOT NULL | now() | |
+
+**Usage in webhook handlers:**
+```sql
+-- Check (cheap, hits PK)
+SELECT 1 FROM processed_events WHERE event_id = ?;
+
+-- Record (insert after successful state change)
+INSERT OR IGNORE INTO processed_events (event_id, type, gateway) VALUES (?, ?, ?);
+```
+
+`/api/cron/cleanup-payment-tables` prunes rows where `processed_at < (today - 90 days)`.
+
+---
+
+### 3.4. `enhance_events`
+
+```sql
+CREATE TABLE IF NOT EXISTS enhance_events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  prompt_id TEXT REFERENCES prompts(id) ON DELETE SET NULL,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  model TEXT,
+  framework TEXT,
+  language TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_enhance_events_user_created ON enhance_events(user_id, created_at DESC);
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `id` | TEXT | PK | — | UUID |
+| `user_id` | TEXT | FK → users(id), NOT NULL | — | ON DELETE CASCADE |
+| `prompt_id` | TEXT | FK → prompts(id), NULL | NULL | ON DELETE SET NULL |
+| `tokens_in` | INTEGER | NOT NULL | `0` | Input tokens consumed |
+| `tokens_out` | INTEGER | NOT NULL | `0` | Output tokens generated |
+| `model` | TEXT | NULL | NULL | AI model used |
+| `framework` | TEXT | NULL | NULL | Prompt framework |
+| `language` | TEXT | NULL | NULL | Output language |
+| `created_at` | TEXT | NOT NULL | now() | |
+
+Used by weekly digest cron (`/api/cron/weekly-digest`) to compute "prompts created" metrics.
+
+---
+
 ## 4. Vietnamese payment schema — `src/lib/db.ts`
 
 ### 4.1. `vietqr_payments`
@@ -260,6 +378,7 @@ CREATE TABLE IF NOT EXISTS vietqr_payments (
   expires_at TEXT NOT NULL,
   confirmed_by INTEGER,
   confirmed_at TEXT,
+  casso_reference TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -275,34 +394,117 @@ CREATE INDEX IF NOT EXISTS idx_vietqr_status ON vietqr_payments(status, created_
 | `user_id` | INTEGER | FK → users(id), NOT NULL | — | ON DELETE CASCADE |
 | `plan` | TEXT | NOT NULL | — | `'pro' \| 'team'` |
 | `amount_vnd` | INTEGER | NOT NULL | — | Amount in VND (e.g. 225000 for Pro) |
-| `add_info` | TEXT | NOT NULL | — | Bank transfer note (e.g. `PRO PO123456`) |
-| `order_code` | TEXT | UNIQUE, NOT NULL | — | Unique order code (also in add_info) |
-| `status` | TEXT | NOT NULL | `'pending'` | `'pending' \| 'confirmed'` |
+| `add_info` | TEXT | NOT NULL | — | Bank transfer note (e.g. `PRO PO123456`); reused for Casso `description` matching |
+| `order_code` | TEXT | UNIQUE, NOT NULL | — | Unique order code (also stored in add_info) |
+| `status` | TEXT | NOT NULL | `'pending'` | `'pending' \| 'confirmed' \| 'succeeded' \| 'cancelled' \| 'failed' \| 'expired' \| 'refunded'` (Phase 4B expanded from `'pending' \| 'confirmed'`) |
 | `expires_at` | TEXT | NOT NULL | — | ISO date — QR code expires |
 | `confirmed_by` | INTEGER | NULL | NULL | Admin user_id (FK conceptually) |
 | `confirmed_at` | TEXT | NULL | NULL | ISO date when admin confirmed |
+| `casso_reference` | TEXT | NULL | NULL | **Phase 4B** — Casso bank transaction id when auto-confirmed |
 | `created_at` | TEXT | DEFAULT now | now() | |
 
 **Indexes:** `idx_vietqr_status ON (status, created_at DESC)` — for Admin pending list
 
-**Flow:**
+**Status lifecycle:**
 ```
-1. User clicks Upgrade → POST /api/billing/vietqr-checkout
-   → INSERT INTO vietqr_payments (status='pending')
-   → Returns QR code + addInfo
-2. User scans QR + transfers
-3. Admin sees money in bank app
-4. Admin clicks Confirm in /admin/vietqr
-   → POST /api/admin/billing/confirm-vietqr
-   → UPDATE vietqr_payments SET status='confirmed', confirmed_by=?, confirmed_at=?
-   → UPDATE users.tokens_quota via setUserPlan
+pending → succeeded  (PayOS webhook, Casso webhook, admin manual confirm)
+pending → confirmed  (legacy admin confirm path — kept for backward compat)
+pending → expired    (cron: expires_at < now-1h)
+pending → failed     (PayOS non-00 code)
+pending → cancelled  (PayOS cancel code)
+{any} → refunded      (admin manual VND refund, Stripe charge.refunded, PayOS refund)
+```
+
+`/api/cron/cleanup-payment-tables` flips `pending → expired` for rows past `expires_at`.
+
+---
+
+## 5. Invoice schema (Phase 3)
+
+### 5.1. `invoices`
+
+```sql
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  invoice_number TEXT UNIQUE NOT NULL,
+  plan TEXT NOT NULL,
+  amount_vnd INTEGER NOT NULL,
+  vat_vnd INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'VND',
+  status TEXT NOT NULL DEFAULT 'issued',
+  issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+  paid_at TEXT,
+  refunded_at TEXT,
+  stripe_invoice_id TEXT,
+  payos_order_code TEXT,
+  pdf_path TEXT,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_user ON invoices(user_id, issued_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_paid ON invoices(paid_at);
+CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id);
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | — | |
+| `user_id` | INTEGER | FK → users(id), NOT NULL | — | ON DELETE CASCADE |
+| `invoice_number` | TEXT | UNIQUE, NOT NULL | — | Format `PT-YYYYMM-NNNN` (atomic via `invoice_counters`) |
+| `plan` | TEXT | NOT NULL | — | `'free' \| 'pro' \| 'team'` (free upgrades don't write rows) |
+| `amount_vnd` | INTEGER | NOT NULL | — | Subtotal before VAT |
+| `vat_vnd` | INTEGER | NOT NULL | — | 10% of amount_vnd |
+| `currency` | TEXT | NOT NULL | `'VND'` | ISO 4217 |
+| `status` | TEXT | NOT NULL | `'issued'` | `'draft' \| 'issued' \| 'paid' \| 'refunded' \| 'void'` |
+| `issued_at` | TEXT | NOT NULL | now() | ISO timestamp |
+| `paid_at` | TEXT | NULL | NULL | Set when status flips to 'paid' |
+| `refunded_at` | TEXT | NULL | NULL | Set when status flips to 'refunded' |
+| `stripe_invoice_id` | TEXT | NULL | NULL | Stripe invoice id (Stripe path) |
+| `payos_order_code` | TEXT | NULL | NULL | PayOS orderCode OR VietQR orderCode (reused) |
+| `pdf_path` | TEXT | NULL | NULL | Optional local PDF cache (currently PDFs stream inline from `/api/billing/invoice/[id]`) |
+
+**Indexes:**
+- `idx_invoices_user (user_id, issued_at DESC)` — "my last 5 invoices" on `/billing`
+- `idx_invoices_paid (paid_at)` — monthly MRR query for admin dashboard
+- `idx_invoices_stripe (stripe_invoice_id)` — charge.refunded webhook lookup
+
+**Total formula**: `totalVnd = amount_vnd + vat_vnd` (computed on response, not stored).
+
+---
+
+### 5.2. `invoice_counters`
+
+```sql
+CREATE TABLE IF NOT EXISTS invoice_counters (
+  period TEXT PRIMARY KEY,
+  last_seq INTEGER NOT NULL DEFAULT 0
+);
+```
+
+**Columns:**
+
+| Column | Type | Constraint | Default | Description |
+|---|---|---|---|---|
+| `period` | TEXT | PK | — | Format `YYYY-MM` (UTC month) |
+| `last_seq` | INTEGER | NOT NULL | `0` | Monotonic counter — increments via `generateInvoiceNumber()` |
+
+**Usage** (`src/lib/invoice.ts`):
+```ts
+// Inside withTransaction:
+const row = tx.execute('SELECT last_seq FROM invoice_counters WHERE period = ?', [period]);
+const next = (row.last_seq ?? 0) + 1;
+tx.execute('INSERT INTO invoice_counters (period, last_seq) VALUES (?, ?) ON CONFLICT(period) DO UPDATE SET last_seq = excluded.last_seq', [period, next]);
+return `PT-${period}-${String(next).padStart(4, '0')}`;
 ```
 
 ---
 
-## 5. Audit schema — `src/lib/audit.ts`
+## 6. Audit schema — `src/lib/audit.ts`
 
-### 5.1. `audit_log`
+### 6.1. `audit_log`
 
 ```sql
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -327,8 +529,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 | `id` | INTEGER | PK, AUTOINCREMENT | — | |
 | `actor_id` | INTEGER | NULL | NULL | User who acted (FK conceptually) |
 | `actor_email` | TEXT | NULL | NULL | Backup if user deleted |
-| `action` | TEXT | NOT NULL | — | Event name: `oauth_login`, `admin_role_change`, `vietqr_confirm`, ... |
-| `target_type` | TEXT | NOT NULL | — | `'user' \| 'prompt' \| 'system'` |
+| `action` | TEXT | NOT NULL | — | Event name, e.g. `oauth_login`, `admin_role_change`, `vietqr_confirm_admin`, `stripe_refund_subscription`, `subscription_reconciled`, `invoice.recurring_issued`, `dunning_remind_sent`, `payos_refund`, `vietqr_refund_manual` |
+| `target_type` | TEXT | NOT NULL | — | `'user' \| 'prompt' \| 'system' \| 'invoice' \| 'order'` (Phase 3 added `invoice`/`order`) |
 | `target_id` | TEXT | NULL | NULL | String ID of target |
 | `metadata` | TEXT | NULL | NULL | JSON blob with event-specific data |
 | `ip` | TEXT | NULL | NULL | IP address |
@@ -336,9 +538,30 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 
 **Indexes:** `idx_audit_target ON (target_type, target_id)` — for "show me all actions on user X"
 
+**Phase 3 actions recorded:**
+- `stripe_refund_subscription` (targetType: `invoice`)
+- `payos_refund` (targetType: `order`)
+- `vietqr_refund_manual` (targetType: `order`)
+- `invoice.recurring_issued` (targetType: `invoice`)
+- `dunning_remind_sent` (targetType: `user`)
+- `subscription_reconciled` (targetType: `user`)
+- `casso_auto_confirm` (targetType: `order`)
+
 ---
 
-## 6. Migration history
+## 7. Cron schedule reference
+
+| Cron | Schedule | Purpose |
+|---|---|---|
+| `/api/cron/quota-warning` | `0 9 25 * *` (Vercel) | Email users at ≥85% quota |
+| `/api/cron/weekly-digest` | `0 2 * * 0` (Vercel) | Weekly activity digest |
+| `/api/cron/cleanup-payment-tables` | (manual) | Expire pending VietQR + GC processed_events + daily_call_counter |
+| `/api/cron/reconcile-subscriptions` | (manual) | Stripe↔local drift detection |
+| `/api/cron/issue-monthly-invoices` | `0 9 1 * *` (Vercel, Phase 3) | Recurring invoice issuance |
+
+---
+
+## 8. Migration history
 
 | Version | Date | Change | File |
 |---|---|---|---|
@@ -349,10 +572,20 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 | v0.5 | 2026-06-XX | + vietqr_payments | `src/lib/db.ts` |
 | v0.6 | 2026-06-XX | + audit_log | `src/lib/audit.ts` |
 | v0.7 | 2026-07-XX | + prompts.folder_id, deleted_at | `src/lib/taxonomy.ts` |
+| v0.8 | 2026-07-XX | + users.onboarded_at, last_digest_at | `src/lib/subscriptions.ts` |
+| v0.9 | 2026-07-XX | + daily_call_counter | `src/lib/subscriptions.ts` |
+| v0.10 | 2026-07-XX | + enhance_events | `src/lib/subscriptions.ts` |
+| **v1.1 Phase 2** | 2026-07-20 | + processed_events (webhook dedup, gateway column, idx) | `src/lib/subscriptions.ts` |
+| **v1.2 Phase 2** | 2026-07-20 | + subscriptions.payment_failed_count + last_payment_failed_at | `src/lib/subscriptions.ts` |
+| **v1.3 Phase 3** | 2026-07-20 | + invoices + invoice_counters + 3 indexes | `src/lib/subscriptions.ts` |
+| **v1.4 Phase 3** | 2026-07-20 | + audit_log.target_type values 'invoice'/'order' | `src/lib/audit.ts` |
+| **v1.5 Phase 4B** | 2026-07-20 | + vietqr_payments.casso_reference | `src/lib/subscriptions.ts` |
+| **v1.6 Phase 4B** | 2026-07-20 | + vietqr_payments.status enum expansion (Phase 4B added succeeded/cancelled/failed/expired/refunded) | `src/lib/db.ts` |
+| **v1.7 Phase 5** | 2026-07-20 | + No new tables — live FX + cache invalidation + Vietnamese font | — |
 
 ---
 
-## 7. How to add a new migration
+## 9. How to add a new migration
 
 Khi cần thay đổi schema, ví dụ thêm cột mới:
 
@@ -371,13 +604,15 @@ try {
 - Migrations chạy mỗi lần server start → phải idempotent
 - Dùng try/catch cho ALTER TABLE (lỗi "duplicate column" là OK)
 - Sau khi merge, update `docs/database/01-erd.md` + `02-schema.md` trong cùng PR
+- Status enum changes: thêm value mới thì OK (SQLite no-op). Xóa value → migrate data trước.
+- Composite indexes (e.g. `(user_id, issued_at DESC)`): drop + recreate nếu cần thay đổi column order
 
 ---
 
-## 8. How to read this doc
+## 10. How to read this doc
 
 - Mỗi bảng có section riêng với CREATE TABLE statement + column table
-- "Query patterns" subsection cho mỗi bảng lớn (prompts, audit_log)
+- "Query patterns" subsection cho mỗi bảng lớn (prompts, audit_log, invoices)
 - Cascade behavior: xem [01-erd.md § 4](./01-erd.md) — bảng cascade matrix
 - Nếu cần ERD visual: xem [01-erd.md](./01-erd.md) có Mermaid diagrams
 

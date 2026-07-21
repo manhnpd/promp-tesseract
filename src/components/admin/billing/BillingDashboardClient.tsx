@@ -1,0 +1,84 @@
+'use client';
+
+import { Card } from '@/components/enhance/Select';
+import { MrrChart } from './MrrChart';
+import { ProviderMixChart } from './ProviderMixChart';
+import { ConversionFunnelChart } from './ConversionFunnelChart';
+import { DunningQueueTable } from './DunningQueueTable';
+import type { AdminBillingMetrics } from '@/lib/admin-billing-metrics';
+
+interface Props {
+  metrics: AdminBillingMetrics;
+}
+
+const vndFormatter = new Intl.NumberFormat('vi-VN');
+
+export function BillingDashboardClient({ metrics }: Props) {
+  const { mrr, arpu, conversionFunnel, providerMix, dunningQueue } = metrics;
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Billing Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            MRR · ARPU · phễu chuyển đổi · dunning queue
+          </p>
+        </div>
+      </header>
+
+      {/* Top KPI row */}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="p-5">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">MRR (tháng này)</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums">{vndFormatter.format(mrr.current)} ₫</p>
+          <p className="text-xs text-muted-foreground">
+            {mrr.trend.length} điểm dữ liệu
+          </p>
+        </Card>
+        <Card className="p-5">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">ARPU (tháng này)</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums">{vndFormatter.format(arpu.arpuVnd)} ₫</p>
+          <p className="text-xs text-muted-foreground">
+            {arpu.payingUsers} paying users
+          </p>
+        </Card>
+        <Card className="p-5">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
+            Dunning queue
+          </p>
+          <p className="mt-2 text-2xl font-bold tabular-nums">{dunningQueue.length}</p>
+          <p className="text-xs text-muted-foreground">users cần nhắc nhở</p>
+        </Card>
+        <Card className="p-5">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
+            Conversion (cuối cùng)
+          </p>
+          <p className="mt-2 text-2xl font-bold tabular-nums">
+            {conversionFunnel[conversionFunnel.length - 1]?.count ?? 0}
+          </p>
+          <p className="text-xs text-muted-foreground">active subscriber (tháng)</p>
+        </Card>
+      </section>
+
+      {/* Charts row */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <MrrChart trend={mrr.trend} currentVnd={mrr.current} />
+        </Card>
+        <Card className="p-5">
+          <ProviderMixChart data={providerMix} />
+        </Card>
+      </div>
+
+      {/* Funnel + Dunning */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <ConversionFunnelChart data={conversionFunnel} />
+        </Card>
+        <Card className="p-5">
+          <DunningQueueTable rows={dunningQueue} />
+        </Card>
+      </div>
+    </div>
+  );
+}

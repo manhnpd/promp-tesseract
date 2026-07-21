@@ -80,13 +80,22 @@ function getPostHog(): PostHog | null {
 
 /**
  * Fire-and-forget event capture. Safe to call on both server and
- * client; on the server we currently no-op (no server PostHog SDK
- * installed — add posthog-node later if server-side analytics are
- * needed). The function never throws.
+ * client. On the client we use posthog-js; on the server we delegate
+ * to `observability.server` which wraps posthog-node (with a
+ * `console.info('[obs] ...')` fallback when no key is set). The
+ * function never throws.
  */
 export function capture(event: string, properties?: Record<string, unknown>): void {
   try {
-    if (typeof window === 'undefined') return; // server-side: no-op for now
+    if (typeof window === 'undefined') {
+      // Server-side: delegate to the server module so webhook handlers
+      // (Stripe, PayOS, VND providers) actually emit funnel events.
+      // Lazy import to keep the client bundle free of `server-only`.
+      void import('./observability.server').then(({ captureServer }) =>
+        captureServer(event, properties),
+      );
+      return;
+    }
     const ph = getPostHog();
     if (!ph) return;
     ph.capture(event, properties);

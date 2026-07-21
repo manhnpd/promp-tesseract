@@ -1,0 +1,177 @@
+/**
+ * POST /api/billing/refund-vnd
+ *
+ * Admin-only manual refund for a VietQR-backed (admin-confirmed) payment.
+ * Unlike Stripe and PayOS refunds, this endpoint does NOT call any
+ * gateway — VietQR is a QR image + bank transfer, and the only way to
+ * actually move money back is via the bank's own app. The endpoint:
+ *
+ *   1. Marks the vietqr_payments row as 'refunded'.
+ *   2. Flips the matching invoices row (if any) to 'refunded'.
+ *   3. Downgrades the user to free if no other active paid sub.
+ *   4. Emits captureServer('payment_refunded') + logAudit so the admin
+ *      console shows the action and the conversion dashboard knows the
+ *      money was taken back.
+ *
+ * The response always reminds the admin to wire the money back
+ * externally — that's the part the system can't do for them.
+ *
+ * Auth: admin only (401 / 403 on failure).
+ */
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { dataGetUser } from '@/lib/data';
+import { isAdminUser } from '@/lib/admin';
+import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
+import {
+  ensureBillingSchema,
+  getSubscription,
+  setUserPlan,
+} from '@/lib/subscriptions';
+import { captureServer } from '@/lib/observability.server';
+import { logAudit } from '@/lib/audit';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const Schema = z.object({
+  orderCode: z.string().min(1).max(40),
+  amountVnd: z.number().int().positive(),
+  reason: z.string().min(3).max(500),
+});
+
+function hasOtherActivePaidSub(sub: { plan: string; status: string }): boolean {
+  return sub.plan === 'pro' || sub.plan === 'team' ? sub.status === 'active' : false;
+}
+
+export async function POST(req: NextRequest) {
+  const actor = await dataGetUser();
+  if (!actor) {
+    return NextResponse.json(
+      { error: 'unauthorized', message: 'Vui lòng đăng nhập.' },
+      { status: 401 },
+    );
+  }
+  if (!(await isAdminUser(actor))) {
+    return NextResponse.json(
+      { error: 'forbidden', message: 'Chỉ admin mới có quyền refund VND.' },
+      { status: 403 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+  const parsed = Schema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'validation', message: parsed.error.issues[0]?.message ?? 'invalid input' },
+      { status: 400 },
+    );
+  }
+
+  await db.ready();
+  await ensureBillingSchema();
+
+  const row = await queryOne<{
+    id: number;
+    user_id: number;
+    plan: string;
+    amount_vnd: number;
+    order_code: string;
+    status: string;
+  }>(
+    `SELECT id, user_id, plan, amount_vnd, order_code, status
+       FROM vietqr_payments
+      WHERE order_code = ?`,
+    [parsed.data.orderCode],
+  );
+  if (!row) {
+    return NextResponse.json(
+      { error: 'order_not_found' },
+      { status: 404 },
+    );
+  }
+  if (row.status !== 'succeeded' && row.status !== 'confirmed') {
+    return NextResponse.json(
+      {
+        error: 'not_refundable',
+        message: `Order đang ở trạng thái '${row.status}' — chỉ refund được order 'succeeded' / 'confirmed'.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  // Atomic flip — vietqr_payments row + matching invoices row.
+  await withTransaction(async (tx) => {
+    await tx.execute({
+      sql: `UPDATE vietqr_payments
+              SET status = 'refunded'
+            WHERE id = ?`,
+      args: [row.id],
+    });
+    // Flip any invoice rows that were keyed on this order_code. There
+    // can be 0..1 such rows in practice, but we don't error on
+    // absence (legacy orders may pre-date the invoice table).
+    await tx.execute({
+      sql: `UPDATE invoices
+              SET status = 'refunded',
+                  refunded_at = datetime('now')
+            WHERE payos_order_code = ?
+              AND status = 'paid'`,
+      args: [row.order_code],
+    });
+  });
+
+  const sub = await getSubscription(row.user_id);
+  const hasOtherPaid = sub ? hasOtherActivePaidSub(sub) : false;
+  if (!hasOtherPaid) {
+    await setUserPlan(row.user_id, 'free', { resetUsage: true });
+    await queryRun(
+      `UPDATE subscriptions
+          SET status = 'canceled',
+              updated_at = datetime('now')
+        WHERE user_id = ?`,
+      [row.user_id],
+    );
+  }
+
+  const refundId = `manual-${row.order_code}`;
+
+  await logAudit({
+    actorId: Number(actor.id),
+    actorEmail: actor.email,
+    action: 'vietqr_refund_manual',
+    targetType: 'order',
+    targetId: row.order_code,
+    metadata: {
+      amount_vnd: parsed.data.amountVnd,
+      reason: parsed.data.reason,
+      user_id: row.user_id,
+      admin_email: actor.email,
+      downgraded_to_free: !hasOtherPaid,
+      refund_id: refundId,
+      note: 'manual_refund_no_gateway',
+    },
+  }).catch(() => undefined);
+
+  captureServer('payment_refunded', {
+    gateway: 'vietqr',
+    amount_minor: parsed.data.amountVnd,
+    currency: 'VND',
+    user_id: row.user_id,
+    refund_id: refundId,
+  });
+
+  return NextResponse.json({
+    success: true,
+    refundId,
+    amountVnd: parsed.data.amountVnd,
+    downgradedToFree: !hasOtherPaid,
+    message:
+      'VietQR refund recorded (manual bank transfer required). Admin must reverse the transfer externally.',
+  });
+}

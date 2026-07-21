@@ -13,6 +13,8 @@ import {
 import { verifyMomoAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/audit';
 import { ensureVnpaySchema } from '@/lib/db';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';
 
@@ -74,6 +76,15 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 200 });
   }
 
+  // Dedup: <orderId>:<transId>. MoMo may retry the same IPN if our
+  // response isn't 204, so we short-circuit replays at the event-id
+  // level. The sale-row idempotency below still acts as a second line
+  // of defense for cross-channel replays.
+  const dedupKey = `${orderId}:${transId ?? ''}`;
+  if (await isWebhookEventProcessed('momo', dedupKey)) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   // Replay protection (#45): MoMo's responseTime is epoch ms. Reject
   // events older than 5 minutes — same rationale as the VNPay replay
   // check. Idempotency at the sale-row level handles double-succeed;
@@ -128,6 +139,14 @@ export async function POST(req: NextRequest) {
 
   if (status.status === 'succeeded') {
     await dataMarkMomoSaleSucceeded(orderId, transId);
+    // Phase 5: invalidate the admin billing dashboard memo so the new
+    // marketplace revenue shows up on the next render without waiting
+    // for the 60s memo TTL. Best-effort.
+    try {
+      invalidateAdminMetricsCache();
+    } catch (err) {
+      console.error('[momo/ipn] metrics cache invalidation failed', err);
+    }
     await logAudit({
       action: 'momo_payment_succeeded',
       targetType: 'system',
@@ -140,6 +159,7 @@ export async function POST(req: NextRequest) {
         listing_id: sale.listing_id,
       },
     }).catch(() => {/* noop */});
+    await recordWebhookEvent('momo', dedupKey, 'momo.succeeded');
     return new NextResponse(null, { status: 204 });
   }
 
@@ -160,5 +180,6 @@ export async function POST(req: NextRequest) {
       message: status.message,
     },
   }).catch(() => {/* noop */});
+  await recordWebhookEvent('momo', dedupKey, `momo.${status.status}`);
   return new NextResponse(null, { status: 200 });
 }

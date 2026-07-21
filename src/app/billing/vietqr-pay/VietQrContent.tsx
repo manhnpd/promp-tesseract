@@ -5,13 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { QrCode, Clock, Copy, CheckCircle2, AlertTriangle, Banknote, Smartphone } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { PLAN_LABELS, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/subscriptions';
 
 type Plan = 'pro' | 'team';
-
-const PLAN_DETAILS: Record<Plan, { name: string; price: string; vnd: number }> = {
-  pro: { name: 'Pro', price: '$9 / tháng', vnd: 225_000 },
-  team: { name: 'Team', price: '$29 / user / tháng', vnd: 725_000 },
-};
 
 export function VietQrContent() {
   const router = useRouter();
@@ -128,7 +124,11 @@ export function VietQrContent() {
     );
   }
 
-  const details = PLAN_DETAILS[plan];
+  const details = {
+    name: PLAN_LABELS[plan],
+    price: `$${PLAN_PRICES_USD[plan].monthly} / tháng`,
+    vnd: PLAN_PRICES_VND[plan].monthly,
+  };
   const expired = countdown <= 0;
 
   return (

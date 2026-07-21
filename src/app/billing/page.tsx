@@ -3,13 +3,26 @@ import { redirect } from 'next/navigation';
 import {
   ArrowLeft,
   CreditCard,
+  Download,
   Sparkles,
 } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan } from '@/lib/subscriptions';
+import {
+  getUserPlan,
+  getSubscription,
+  hasStripe,
+  getPlanInfo,
+  type Plan,
+} from '@/lib/subscriptions';
+import { isPayOSConfigured } from '@/lib/payment/payos';
+import { StripePortalButton } from '@/components/billing/StripePortalButton';
+import { CancelSubscriptionButton } from '@/components/billing/CancelSubscriptionButton';
+import { VietQrPaymentFailedBanner } from '@/components/billing/VietQrPaymentFailedBanner';
+import { StripeWelcome } from '@/components/settings/StripeWelcome';
 import { cn } from '@/lib/utils';
+import { queryAll } from '@/lib/db';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -21,18 +34,92 @@ export async function generateMetadata() {
 
 export const dynamic = 'force-dynamic';
 
-const PLAN_LABELS = {
-  free: { name: 'Free', quota: '50.000 token / tháng', price: '$0 / tháng' },
-  pro: { name: 'Pro', quota: '1.000.000 token / tháng', price: '$9 / tháng' },
-  team: { name: 'Team', quota: 'Không giới hạn', price: '$29 / user / tháng' },
-} as const;
+const PLAN_QUOTA_COPY: Record<Plan, string> = {
+  free: '50.000 token / tháng',
+  pro: '1.000.000 token / tháng',
+  team: 'Không giới hạn',
+};
 
-export default async function BillingPage() {
+function formatRenewalDate(epochSeconds: number): string {
+  return new Date(epochSeconds * 1000).toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+const vndFormatter = new Intl.NumberFormat('vi-VN');
+
+function formatVnd(n: number): string {
+  return `${vndFormatter.format(n)} ₫`;
+}
+
+interface InvoiceSummary {
+  invoiceNumber: string;
+  plan: string;
+  amountVnd: number;
+  vatVnd: number;
+  status: string;
+  issuedAt: string;
+  pdfUrl: string;
+}
+
+async function loadRecentInvoices(userId: number): Promise<InvoiceSummary[]> {
+  // Direct DB read — the per-user invoice API at /api/billing/invoices
+  // exists but is protected by an extra auth roundtrip; since we're
+  // already in a server component with the verified userId, we read
+  // the table directly. Agent 3 owns the JSON API + the PDF download
+  // route referenced by `pdfUrl` below.
+  try {
+    const rows = await queryAll<{
+      invoice_number: string;
+      plan: string;
+      amount_vnd: number;
+      vat_vnd: number;
+      status: string;
+      issued_at: string;
+    }>(
+      `SELECT invoice_number, plan, amount_vnd, vat_vnd, status, issued_at
+         FROM invoices
+        WHERE user_id = ?
+        ORDER BY issued_at DESC
+        LIMIT 5`,
+      [userId],
+    );
+    return rows.map((r) => ({
+      invoiceNumber: String(r.invoice_number),
+      plan: String(r.plan),
+      amountVnd: Number(r.amount_vnd ?? 0),
+      vatVnd: Number(r.vat_vnd ?? 0),
+      status: String(r.status),
+      issuedAt: String(r.issued_at),
+      pdfUrl: `/api/billing/invoice/${encodeURIComponent(String(r.invoice_number))}`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ upgraded?: string }>;
+}) {
   const user = await dataGetUser();
   if (!user) redirect('/login?next=/billing');
 
+  const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
-  const planInfo = PLAN_LABELS[plan];
+  const sub = await getSubscription(Number(user.id));
+  const planInfo = getPlanInfo(plan);
+  const quotaCopy = PLAN_QUOTA_COPY[plan];
+  const priceCopy =
+    plan === 'free'
+      ? '$0 / tháng'
+      : `$${planInfo.monthlyUsd} / tháng`;
+  const showWelcome = params.upgraded === '1';
+  const locale = await getServerLocale();
+  const invoices = await loadRecentInvoices(Number(user.id));
 
   return (
     <>
@@ -48,9 +135,24 @@ export default async function BillingPage() {
 
         <h1 className="mt-4 text-3xl font-bold">Quản lý thanh toán</h1>
         <p className="mt-1 text-muted-foreground">
-          Subscription hiện quản lý qua VietQR (chuyển khoản ngân hàng VN, admin
-          xác nhận thủ công). Liên hệ support nếu cần thay đổi gói.
+          Quản lý gói subscription, phương thức thanh toán và hoá đơn. Liên hệ{' '}
+          <a
+            href="mailto:support@promp-tesseract.app"
+            className="text-primary hover:underline"
+          >
+            support
+          </a>{' '}
+          nếu cần hỗ trợ.
         </p>
+
+        {showWelcome ? <StripeWelcome /> : null}
+
+        {/* Phase 3: VietQR dunning banner. Reads from the same
+            /api/auth/me payload as the Stripe banner above; mirrors
+            the structure of <PaymentFailedBanner /> for the user. */}
+        <div className="mt-6">
+          <VietQrPaymentFailedBanner />
+        </div>
 
         {/* Current plan */}
         <section className="mt-8 rounded-2xl border border-border bg-card/60 p-6">
@@ -60,51 +162,59 @@ export default async function BillingPage() {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-4xl font-bold">{planInfo.name}</span>
-            <span className="text-sm text-muted-foreground">{planInfo.price}</span>
+            <span className="text-sm text-muted-foreground">{priceCopy}</span>
           </div>
-          <div className="mt-1 text-sm text-muted-foreground">{planInfo.quota}</div>
+          <div className="mt-1 text-sm text-muted-foreground">{quotaCopy}</div>
+
+          {plan !== 'free' && sub?.current_period_end ? (
+            <div className="mt-3 text-xs text-muted-foreground">
+              Sắp gia hạn vào <strong>{formatRenewalDate(sub.current_period_end)}</strong>
+              {sub.status === 'canceled' ? (
+                <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  Đã hủy — về Free cuối kỳ
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {plan !== 'free' ? (
             <div className="mt-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
               <p>
-                Subscription hiện không thể thay đổi tự động. Liên hệ{' '}
+                Cần thay đổi gói? Liên hệ{' '}
                 <a
                   href="mailto:support@promp-tesseract.app"
                   className="text-primary hover:underline"
                 >
                   support@promp-tesseract.app
-                </a>{' '}
-                để nâng cấp / huỷ / thay đổi billing cycle.
+                </a>
+                .
               </p>
             </div>
           ) : null}
         </section>
 
-        {/* Payment methods (read-only status, no Stripe) */}
+        {/* Payment methods — only show what's actually wired for subscriptions.
+            VNPay / MoMo / SePay are marketplace-only (one-time listings) and
+            intentionally excluded from this list. */}
         <section className="mt-8">
           <h2 className="text-sm font-semibold text-muted-foreground">
             Phương thức thanh toán
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <PaymentMethodCard
-              name="VietQR (QR ngân hàng VN)"
-              status="admin xác nhận thủ công"
-              available={!!process.env.VIETQR_ACCOUNT_NO}
+              name="Stripe (thẻ quốc tế)"
+              status="Tự động gia hạn hàng tháng"
+              available={hasStripe()}
             />
             <PaymentMethodCard
-              name="VNPay"
-              status="sắp ra mắt"
-              available={!!process.env.VNPAY_TMN_CODE}
+              name="VietQR (chuyển khoản VN)"
+              status="Admin xác nhận thủ công"
+              available={process.env.ENABLE_VIETQR === 'true'}
             />
             <PaymentMethodCard
-              name="MoMo"
-              status="sắp ra mắt"
-              available={!!process.env.MOMO_PARTNER_CODE}
-            />
-            <PaymentMethodCard
-              name="SePay"
-              status="sắp ra mắt"
-              available={!!process.env.SEPAY_API_KEY}
+              name="PayOS (QR + ATM nội địa)"
+              status="Tự động kích hoạt qua webhook"
+              available={isPayOSConfigured()}
             />
           </div>
         </section>
@@ -119,12 +229,12 @@ export default async function BillingPage() {
               Nâng cấp lên Pro để mở khoá thêm tính năng
             </Link>
           ) : (
-            <a
-              href="mailto:support@promp-tesseract.app?subject=Huỷ%20subscription"
-              className="block w-full rounded-lg border border-border bg-card py-3 text-center text-sm font-medium hover:bg-secondary"
-            >
-              Liên hệ huỷ subscription
-            </a>
+            <>
+              {sub?.stripe_customer_id && hasStripe() ? (
+                <StripePortalButton customerId={sub.stripe_customer_id} />
+              ) : null}
+              <CancelSubscriptionButton plan={plan} />
+            </>
           )}
 
           <Link
@@ -133,6 +243,45 @@ export default async function BillingPage() {
           >
             So sánh các gói khác
           </Link>
+        </section>
+
+        {/* Phase 3: Invoice history (most recent 5) */}
+        <section className="mt-8">
+          <h2 className="text-sm font-semibold text-muted-foreground">
+            {serverT('billing.invoices.title', locale)}
+          </h2>
+          <div className="mt-3 rounded-2xl border border-border bg-card/40 p-4">
+            {invoices.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                {serverT('billing.invoices.empty', locale)}
+              </p>
+            ) : (
+              <ul className="divide-y divide-border/40">
+                {invoices.map((inv) => (
+                  <li
+                    key={inv.invoiceNumber}
+                    className="flex items-center gap-3 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono text-xs">{inv.invoiceNumber}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {inv.plan.toUpperCase()} · {formatVnd(inv.amountVnd + inv.vatVnd)} · {inv.status}
+                      </div>
+                    </div>
+                    <a
+                      href={inv.pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
+                    >
+                      <Download className="h-3 w-3" />
+                      {serverT('billing.invoices.download', locale)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
       </main>
       <Footer />

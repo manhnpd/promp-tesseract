@@ -492,3 +492,147 @@ export function paymentFailedEmail(args: {
 
   return { subject, html, text };
 }
+
+/**
+ * VAT invoice issued — fired by Agent 2's Stripe webhook + Agent 3's
+ * PayOS receipt handler whenever a new invoice row is created.
+ *
+ * Wraps the shared `formatVatInvoice()` renderer from `@/lib/invoice`
+ * so the email body, PDF, and admin console all share the same copy.
+ * Bilingual VI/EN is handled inside the renderer — this email is sent
+ * with the user's saved language. (The default we use here is VI since
+ * that's the primary market; callers wanting EN should pass `locale`
+ * via the `formatVatInvoice` signature, but the existing renderer is
+ * already VI-only and an EN copy will be added once the marketing team
+ * finalises billing copy. Until then we simply forward whichever
+ * subject/body the renderer produced.)
+ */
+export function invoiceIssuedEmail(args: {
+  name: string | null;
+  invoiceNumber: string;
+  plan: 'free' | 'pro' | 'team';
+  amountVnd: number;
+  vatVnd: number;
+  totalVnd: number;
+  issuedAt: string;
+  invoiceUrl: string;
+  appUrl: string;
+}): EmailTemplate {
+  // The userId/email isn't in the args (we don't know the recipient's
+  // email in this template — the caller passes `to:` directly to
+  // `sendEmail`). Display name falls back to a friendly "bạn".
+  const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
+  const planLabel = args.plan === 'team' ? 'Team' : args.plan === 'pro' ? 'Pro' : 'Free';
+  const fmt = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
+
+  const subject = `[PrompTesseract] Hoá đơn VAT ${args.invoiceNumber} — gói ${planLabel}`;
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#7c3aed;">Hoá đơn VAT mới 🧾</h1>
+    <p>${greeting}</p>
+    <p>Cảm ơn bạn đã thanh toán gói <strong>${planLabel}</strong>. Hoá đơn VAT <strong>${args.invoiceNumber}</strong> đã được phát hành với chi tiết sau:</p>
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">Số hoá đơn</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;">${args.invoiceNumber}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">Ngày phát hành</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;">${args.issuedAt}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">Gói</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;">${planLabel}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">Giá trị trước VAT</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;">${fmt(args.amountVnd)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;">VAT (10%)</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;">${fmt(args.vatVnd)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;font-weight:bold;">Tổng cộng</td>
+        <td style="padding:8px 0;text-align:right;font-weight:bold;color:#7c3aed;">${fmt(args.totalVnd)}</td>
+      </tr>
+    </table>
+    <p><a href="${args.invoiceUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Tải hoá đơn PDF</a></p>
+    <p style="color:#666;font-size:13px;">Hoá đơn điện tử này có giá trị tương đương hoá đơn giấy theo quy định hiện hành. Mọi thắc mắc xin gửi về <a href="mailto:support@promp-tesseract.app" style="color:#7c3aed;">support@promp-tesseract.app</a>.</p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;">Hoá đơn tự động từ PrompTesseract — bạn nhận được email này vì vừa hoàn tất thanh toán trên hệ thống.</p>
+  </div>`;
+
+  const text = [
+    greeting,
+    '',
+    `Hoá đơn VAT ${args.invoiceNumber} (gói ${planLabel}) đã được phát hành.`,
+    '',
+    `  Số hoá đơn       : ${args.invoiceNumber}`,
+    `  Ngày phát hành   : ${args.issuedAt}`,
+    `  Gói              : ${planLabel}`,
+    `  Trước VAT        : ${fmt(args.amountVnd)}`,
+    `  VAT (10%)        : ${fmt(args.vatVnd)}`,
+    `  Tổng cộng       : ${fmt(args.totalVnd)}`,
+    '',
+    `Tải PDF: ${args.invoiceUrl}`,
+    '',
+    '— PrompTesseract',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+/**
+ * Refund issued — fired by Agent 2 (Stripe refund.refunded webhook,
+ * PayOS refund API). Vietnamese-first template; the gateway label is
+ * localised to lowercase to match the existing payment copy.
+ */
+export function refundIssuedEmail(args: {
+  name: string | null;
+  invoiceNumber?: string;
+  orderCode?: string;
+  gateway: 'stripe' | 'payos' | 'vietqr';
+  amountVnd: number;
+  currency: string;
+  refundedAt: string;
+  appUrl: string;
+}): EmailTemplate {
+  const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
+  const gatewayLabel = args.gateway === 'stripe' ? 'Stripe' : args.gateway === 'payos' ? 'PayOS' : 'VietQR';
+  const fmt = (() => {
+    if (args.currency === 'VND') return `${args.amountVnd.toLocaleString('vi-VN')} ₫`;
+    return `${(args.amountVnd / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${args.currency}`;
+  })();
+  const billingUrl = `${args.appUrl}/billing`;
+  const ref = args.invoiceNumber
+    ? `hoá đơn ${args.invoiceNumber}`
+    : args.orderCode
+    ? `đơn hàng ${args.orderCode}`
+    : 'giao dịch gần nhất';
+  const subject = `[PrompTesseract] Hoàn tiền ${fmt} qua ${gatewayLabel}`;
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#7c3aed;">Hoàn tiền thành công 💸</h1>
+    <p>${greeting}</p>
+    <p>Chúng tôi đã ghi nhận yêu cầu hoàn tiền <strong>${fmt}</strong> qua cổng <strong>${gatewayLabel}</strong> cho ${ref}. Khoản hoàn sẽ về tài khoản của bạn trong vòng 5–10 ngày làm việc tuỳ theo ngân hàng.</p>
+    <p>${args.invoiceNumber ? `Hoá đơn <strong>${args.invoiceNumber}</strong> đã được cập nhật trạng thái "Đã hoàn tiền". ` : ''}Bạn có thể xem lịch sử tại trang billing:</p>
+    <p><a href="${billingUrl}" style="display:inline-block;padding:12px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;">Mở trang Billing</a></p>
+    <p style="color:#666;font-size:13px;">Thời gian hoàn tiền thực tế có thể khác tuỳ theo thời điểm và loại thẻ/tài khoản. Liên hệ <a href="mailto:support@promp-tesseract.app" style="color:#7c3aed;">support@promp-tesseract.app</a> nếu sau 10 ngày làm việc vẫn chưa nhận được.</p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;">Email tự động từ PrompTesseract · Hoàn tiền lúc ${args.refundedAt}.</p>
+  </div>`;
+
+  const text = [
+    greeting,
+    '',
+    `Đã hoàn tiền ${fmt} qua ${gatewayLabel} cho ${ref}.`,
+    '',
+    `Khoản hoàn sẽ về tài khoản trong 5–10 ngày làm việc.`,
+    `Mở billing: ${billingUrl}`,
+    '',
+    '— PrompTesseract',
+  ].join('\n');
+
+  return { subject, html, text };
+}

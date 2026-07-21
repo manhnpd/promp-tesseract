@@ -1,7 +1,9 @@
-gửi# Database ERD — Mermaid Diagrams
+# Database ERD — Mermaid Diagrams
 
 > **Source of truth** for PrompTesseract's data model. Generated from `src/lib/db.ts`, `src/lib/subscriptions.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`.
-> **Last updated:** 2026-07-07 · **Status:** Live · **DB engine:** libSQL / Turso (SQLite-compatible)
+> **Last updated:** 2026-07-20 · **Status:** Live · **DB engine:** libSQL / Turso (SQLite-compatible)
+
+> **Recent changes (Phase 1–4):** added `processed_events` (webhook dedup), `daily_call_counter` (per-day usage), `invoices` + `invoice_counters` (VAT invoices); expanded `vietqr_payments.status` enum (succeeded/cancelled/failed/expired/refunded) + new `casso_reference` column; expanded `subscriptions` with dunning counter; expanded `audit_log.target_type` to include `invoice`/`order`.
 
 ---
 
@@ -12,12 +14,15 @@ Mức tổng quan — phù hợp để present cho stakeholders và onboard dev 
 ```mermaid
 erDiagram
     USERS ||--o{ PROMPTS : "owns"
-    USERS ||--o{ TAGS : "creates"t
+    USERS ||--o{ TAGS : "creates"
     USERS ||--o{ FOLDERS : "creates"
     USERS ||--o| SUBSCRIPTIONS : "has"
     USERS ||--o{ VIETQR_PAYMENTS : "initiates"
-    USERS ||--o{ AUDIT_LOG : "performs"![alt text](image.png)
-    USERS ||--o{ PROMPTS : "publishes (is_public)"
+    USERS ||--o{ INVOICES : "receives"
+    USERS ||--o{ ENHANCE_EVENTS : "generates"
+    USERS ||--o{ DAILY_CALL_COUNTER : "consumes"
+    USERS ||--o{ AUDIT_LOG : "performs"
+
     PROMPTS ||--o{ PROMPT_TAGS : "tagged"
     TAGS ||--o{ PROMPT_TAGS : "applied"
     FOLDERS ||--o{ PROMPTS : "organizes"
@@ -27,13 +32,11 @@ erDiagram
         int id PK
         text email UK
         text name
-        text password_hash
         text role "user|admin"
         int tokens_used
         int tokens_quota
         text tokens_reset_at
         timestamp created_at
-        timestamp updated_at
     }
 
     PROMPTS {
@@ -42,52 +45,23 @@ erDiagram
         text slug UK
         text original
         text enhanced
-        text changes "JSON array"
+        text changes "JSON"
         text quality "JSON 5-dim"
         text model
         text framework
         text language
-        text persona
-        text granularity
-        text output_format
-        int is_public "0|1"
-        int view_count
-        int folder_id FK "nullable"
-        text deleted_at "soft delete"
-        timestamp created_at
-    }
-
-    TAGS {
-        int id PK
-        int user_id FK
-        text slug
-        text name
-        text color "default gray"
-        timestamp created_at
-    }
-
-    PROMPT_TAGS {
-        int prompt_id PK_FK
-        int tag_id PK_FK
-    }
-
-    FOLDERS {
-        int id PK
-        int user_id FK
-        text name
-        text slug
-        text color
-        timestamp created_at
+        int is_public
     }
 
     SUBSCRIPTIONS {
         int user_id PK_FK
         text plan "free|pro|team"
         text status "active|canceled|past_due|incomplete"
-        int current_period_end "unix ts"
+        int current_period_end
         text stripe_customer_id
         text stripe_subscription_id
-        timestamp updated_at
+        int payment_failed_count "dunning"
+        text last_payment_failed_at
     }
 
     VIETQR_PAYMENTS {
@@ -97,22 +71,62 @@ erDiagram
         int amount_vnd
         text add_info
         text order_code UK
-        text status "pending|confirmed"
+        text status "pending|succeeded|confirmed|cancelled|failed|expired|refunded"
+        text casso_reference "Casso auto-confirm txn id"
         text expires_at
-        int confirmed_by
-        text confirmed_at
-        timestamp created_at
+    }
+
+    INVOICES {
+        int id PK
+        int user_id FK
+        text invoice_number UK "PT-YYYYMM-NNNN"
+        text plan
+        int amount_vnd "subtotal before VAT"
+        int vat_vnd "10% of amount_vnd"
+        text currency "default VND"
+        text status "draft|issued|paid|refunded|void"
+        text issued_at
+        text paid_at
+        text refunded_at
+        text stripe_invoice_id
+        text payos_order_code
+    }
+
+    INVOICE_COUNTERS {
+        text period PK "YYYY-MM"
+        int last_seq "monotonic"
+    }
+
+    PROCESSED_EVENTS {
+        text event_id PK "stripe:evt_xxx|payos:sha256|vnpay:txnRef:payDate|..."
+        text type
+        text gateway "stripe|mp_stripe|payos|momo|vnpay|sepay|casso"
+        timestamp processed_at
+    }
+
+    DAILY_CALL_COUNTER {
+        int user_id PK_FK
+        text day PK "YYYY-MM-DD UTC"
+        int calls
+    }
+
+    ENHANCE_EVENTS {
+        text id PK
+        int user_id FK
+        text prompt_id FK
+        int tokens_in
+        int tokens_out
+        text model
+        text framework
     }
 
     AUDIT_LOG {
         int id PK
         int actor_id
-        text actor_email
         text action
-        text target_type "user|prompt|system"
+        text target_type "user|prompt|system|invoice|order"
         text target_id
         text metadata "JSON"
-        text ip
         timestamp created_at
     }
 ```
@@ -130,11 +144,15 @@ erDiagram
     USERS ||--o{ FOLDERS : "owns (UNIQUE user_id+slug)"
     USERS ||--o| SUBSCRIPTIONS : "1:1"
     USERS ||--o{ VIETQR_PAYMENTS : "initiates"
+    USERS ||--o{ INVOICES : "receives"
+    USERS ||--o{ ENHANCE_EVENTS : "telemetry"
+    USERS ||--o{ DAILY_CALL_COUNTER : "rate-limit"
     USERS ||--o{ AUDIT_LOG : "performs (actor_id NULL = system)"
     PROMPTS ||--o{ PROMPT_TAGS : "M:N junction"
     TAGS ||--o{ PROMPT_TAGS : "M:N junction"
     FOLDERS ||--o{ PROMPTS : "ON DELETE SET NULL"
     SUBSCRIPTIONS ||--|| USERS : "PK=user_id"
+    INVOICE_COUNTERS ||--o{ INVOICES : "1:N by period"
 
     USERS {
         int id PK "AUTOINCREMENT"
@@ -205,6 +223,8 @@ erDiagram
         int current_period_end "unix timestamp, nullable"
         text stripe_customer_id "nullable"
         text stripe_subscription_id "nullable"
+        int payment_failed_count "NOT NULL, default 0 — dunning counter (Phase 2)"
+        text last_payment_failed_at "ISO date, nullable — set on every invoice.payment_failed"
         timestamp updated_at "default now()"
     }
 
@@ -214,21 +234,74 @@ erDiagram
         text plan "NOT NULL, pro|team"
         int amount_vnd "NOT NULL"
         text add_info "NOT NULL, transfer note"
-        text order_code UK "NOT NULL"
-        text status "NOT NULL, default 'pending', values: pending|confirmed"
+        text order_code UK "NOT NULL — also PayOS orderCode"
+        text status "NOT NULL, default 'pending', values: pending|confirmed|succeeded|cancelled|failed|expired|refunded"
         text expires_at "NOT NULL, ISO date"
-        int confirmed_by "nullable, FK to users.id conceptually"
+        int confirmed_by "nullable, admin user id"
         text confirmed_at "ISO date, nullable"
+        text casso_reference "Casso bank transaction id, nullable (Phase 4B)"
         timestamp created_at "default now()"
         text __index__ "idx_vietqr_status (status, created_at DESC)"
+    }
+
+    INVOICES {
+        int id PK "AUTOINCREMENT"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text invoice_number UK "NOT NULL, format PT-YYYYMM-NNNN"
+        text plan "NOT NULL, free|pro|team"
+        int amount_vnd "NOT NULL — subtotal before VAT"
+        int vat_vnd "NOT NULL — 10% of amount_vnd"
+        text currency "NOT NULL, default 'VND'"
+        text status "NOT NULL, default 'issued', values: draft|issued|paid|refunded|void"
+        text issued_at "NOT NULL, default now()"
+        text paid_at "ISO date, nullable"
+        text refunded_at "ISO date, nullable"
+        text stripe_invoice_id "nullable, indexed"
+        text payos_order_code "nullable — VietQR orderCode reused for PayOS"
+        text pdf_path "nullable — local PDF cache (Phase 3 streams inline)"
+        text __index__ "idx_invoices_user (user_id, issued_at DESC)"
+        text __index__ "idx_invoices_paid (paid_at)"
+        text __index__ "idx_invoices_stripe (stripe_invoice_id)"
+    }
+
+    INVOICE_COUNTERS {
+        text period PK "NOT NULL, format YYYY-MM"
+        int last_seq "NOT NULL, default 0 — monotonic per UTC month"
+    }
+
+    PROCESSED_EVENTS {
+        text event_id PK "NOT NULL — gateway-prefixed: stripe:evt_xxx | payos:sha256 | momo:orderId:transId | vnpay:txnRef:payDate | sepay:orderId:reference | casso:tid:description | mp_stripe:evt_xxx"
+        text type "NOT NULL — e.g. checkout.session.completed, invoice.payment_succeeded, momo.succeeded"
+        text gateway "NOT NULL, default 'stripe', values: stripe|mp_stripe|payos|momo|vnpay|sepay|casso"
+        timestamp processed_at "NOT NULL, default now()"
+        text __index__ "idx_processed_events_gateway (gateway, processed_at DESC)"
+    }
+
+    DAILY_CALL_COUNTER {
+        int user_id PK_FK "NOT NULL"
+        text day PK "NOT NULL, YYYY-MM-DD UTC — implicit reset on day rollover"
+        int calls "NOT NULL, default 0 — incremented per AI route call"
+    }
+
+    ENHANCE_EVENTS {
+        text id PK "uuid"
+        int user_id FK "NOT NULL, ON DELETE CASCADE"
+        text prompt_id FK "nullable, ON DELETE SET NULL"
+        int tokens_in "default 0"
+        int tokens_out "default 0"
+        text model "nullable"
+        text framework "nullable"
+        text language "nullable"
+        timestamp created_at "NOT NULL, default now()"
+        text __index__ "idx_enhance_events_user_created (user_id, created_at DESC)"
     }
 
     AUDIT_LOG {
         int id PK "AUTOINCREMENT"
         int actor_id "nullable, FK conceptually"
         text actor_email "nullable, backup if user deleted"
-        text action "NOT NULL, e.g. oauth_login, admin_role_change, vietqr_confirm"
-        text target_type "NOT NULL, values: user|prompt|system"
+        text action "NOT NULL, e.g. oauth_login, vietqr_confirm_admin, stripe_refund_subscription, subscription_reconciled, invoice.recurring_issued, dunning_remind_sent, payos_refund, vietqr_refund_manual"
+        text target_type "NOT NULL, values: user|prompt|system|invoice|order (Phase 3 added invoice+order)"
         text target_id "string ID, nullable"
         text metadata "JSON blob, nullable"
         text ip "nullable"
@@ -250,10 +323,14 @@ Bảng tóm tắt mối quan hệ — dễ tra cứu nhanh.
 | `users` | `folders` | 1:N | `user_id` | CASCADE |
 | `users` | `subscriptions` | 1:1 | `user_id` (PK) | (CASCADE) |
 | `users` | `vietqr_payments` | 1:N | `user_id` | CASCADE |
+| `users` | `invoices` | 1:N | `user_id` | CASCADE |
+| `users` | `enhance_events` | 1:N | `user_id` | CASCADE |
+| `users` | `daily_call_counter` | 1:N | `user_id` (PK part) | CASCADE |
 | `users` | `audit_log` | 1:N (actor) | `actor_id` (nullable) | (SET NULL) |
 | `folders` | `prompts` | 1:N | `folder_id` (nullable) | SET NULL |
 | `prompts` | `prompt_tags` | 1:N | `prompt_id` | CASCADE |
 | `tags` | `prompt_tags` | 1:N | `tag_id` | CASCADE |
+| `invoice_counters` | `invoices` | 1:N by period | (no FK — counter incremented atomically) | — |
 
 ---
 
@@ -263,36 +340,36 @@ Khi xóa 1 `users` row, tất cả dữ liệu liên quan sẽ bị cascade theo
 
 | Action | CASCADE | SET NULL | No effect |
 |---|---|---|---|
-| DELETE `users(id=5)` | prompts, tags, folders, vietqr_payments, subscriptions | audit_log.actor_id (if set) | — |
+| DELETE `users(id=5)` | prompts, tags, folders, vietqr_payments, subscriptions, invoices, enhance_events, daily_call_counter | audit_log.actor_id (if set), prompts.folder_id (if set) | processed_events (no FK), invoice_counters (no FK), audit_log rows where actor_id is NULL |
 | DELETE `folders(id=3)` | — | prompts.folder_id (if set) | — |
-| DELETE `prompts(id=10)` | prompt_tags | — | — |
-| DELETE `tags(id=7)` | prompt_tags | — | — |
+| DELETE `prompts(id=10)` | prompt_tags, enhance_events.prompt_id | enhance_events.prompt_id | — |
 
 ---
 
 ## 5. Storage growth estimates (Turso)
 
-Giả định 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON.
+Giả định 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON. Bao gồm cả invoices + processed_events + daily_call_counter (Phase 1-3 thêm vào).
 
 ```mermaid
 xychart-beta
     title "Storage growth over 12 months (10K MAU)"
     x-axis "Month" [M1, M3, M6, M9, M12]
     y-axis "Storage (GB)" 0 --> 100
-    line "Total" [1, 6, 18, 35, 60]
-    line "prompts (80%)" [0.8, 4.8, 14.4, 28, 48]
-    line "users + metadata (20%)" [0.2, 1.2, 3.6, 7, 12]
+    line "Total" [1.2, 6.5, 19.5, 37, 63]
+    line "prompts (75%)" [0.8, 4.8, 14.4, 28, 48]
+    line "users + metadata (15%)" [0.18, 1.1, 3, 6.5, 11.5]
+    line "billing tables (10%)" [0.22, 0.6, 2.1, 2.5, 3.5]
 ```
 
-| Time | prompts | users/metadata | Total | Turso tier |
-|---|---|---|---|---|
-| M1 | 0.8 GB | 0.2 GB | 1 GB | Free (9 GB) |
-| M3 | 4.8 GB | 1.2 GB | 6 GB | Free |
-| M6 | 14.4 GB | 3.6 GB | 18 GB | **Scale ($29/mo, 9 GB + 1B rows)** |
-| M9 | 28 GB | 7 GB | 35 GB | Scale |
-| M12 | 48 GB | 12 GB | 60 GB | Scale + consider Enterprise |
+| Time | prompts | users/metadata | billing (invoices, dedup, audit) | Total | Turso tier |
+|---|---|---|---|---|---|
+| M1 | 0.8 GB | 0.2 GB | 0.2 GB | 1.2 GB | Free (9 GB) |
+| M3 | 4.8 GB | 1.1 GB | 0.6 GB | 6.5 GB | Free |
+| M6 | 14.4 GB | 3.0 GB | 2.1 GB | 19.5 GB | **Scale ($29/mo, 9 GB + 1B rows)** |
+| M9 | 28.0 GB | 6.5 GB | 2.5 GB | 37.0 GB | Scale |
+| M12 | 48.0 GB | 11.5 GB | 3.5 GB | 63.0 GB | Scale + consider Enterprise |
 
-**Recommendation:** Upgrade to Turso Scale khi đạt ~4-5 tháng (khi storage > 5 GB).
+**Recommendation:** Upgrade to Turso Scale khi đạt ~4-5 tháng (khi storage > 5 GB). The new billing tables add ~10% overhead but stay bounded thanks to Phase 2 GC cron (`/api/cron/cleanup-payment-tables`).
 
 ---
 
@@ -308,10 +385,17 @@ gitGraph
     commit id: "v0.4" tag: "+ role + tokens_quota"
     commit id: "v0.5" tag: "+ vietqr_payments"
     commit id: "v0.6" tag: "+ audit_log"
-    commit id: "v0.7" tag: "current"
+    commit id: "v0.7" tag: "+ enhance_events"
+    commit id: "v0.8" tag: "+ daily_call_counter"
+    commit id: "v0.9 Phase 2" tag: "+ processed_events (webhook dedup)"
+    commit id: "v1.0 Phase 2" tag: "+ subscriptions.payment_failed_count"
+    commit id: "v1.1 Phase 3" tag: "+ invoices + invoice_counters"
+    commit id: "v1.2 Phase 3" tag: "audit_log.target_type += invoice,order"
+    commit id: "v1.3 Phase 4B" tag: "+ vietqr_payments.casso_reference"
+    commit id: "v1.4 Phase 4B" tag: "current"
 ```
 
-Mỗi lần migration dùng `CREATE TABLE IF NOT EXISTS` (idempotent) hoặc `ALTER TABLE ... ADD COLUMN` wrapped trong try/catch (ignore lỗi "column already exists").
+Mỗi lần migration dùng `CREATE TABLE IF NOT EXISTS` (idempotent) hoặc `ALTER TABLE ... ADD COLUMN` wrapped trong try/catch (ignore lỗi "column already exists"). `ensureBillingSchema()` in `src/lib/subscriptions.ts` is the single migration entry point and runs on every request that touches billing.
 
 ---
 
@@ -327,9 +411,18 @@ Các câu query thường gặp — index cho dev.
 | Token quota check | `SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?` | PK |
 | Atomic quota increment | `UPDATE users SET tokens_used = tokens_used + ? WHERE id = ? AND (tokens_quota >= 10000000 OR tokens_used + ? <= tokens_quota)` | PK |
 | Reset quota (lazy) | `UPDATE users SET tokens_used = 0, tokens_reset_at = ? WHERE id = ? AND tokens_reset_at <= ?` | PK |
-| User's tags | `SELECT * FROM tags WHERE user_id = ? ORDER BY name` | (no index — table scan OK for small N) |
+| Daily call check | `SELECT calls FROM daily_call_counter WHERE user_id = ? AND day = ?` | PK (user_id, day) |
+| Atomic daily increment | `INSERT INTO daily_call_counter (user_id, day, calls) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1` | PK |
+| Webhook dedup check | `SELECT 1 FROM processed_events WHERE event_id = ?` | PK |
+| Webhook dedup record | `INSERT OR IGNORE INTO processed_events (event_id, type, gateway) VALUES (?, ?, ?)` | PK |
+| User's recent invoices | `SELECT * FROM invoices WHERE user_id = ? ORDER BY issued_at DESC LIMIT 5` | idx_invoices_user |
+| Invoice by Stripe ID | `SELECT * FROM invoices WHERE stripe_invoice_id = ?` | idx_invoices_stripe |
+| Generate next invoice number | `SELECT last_seq FROM invoice_counters WHERE period = ?` (then UPSERT) | PK |
+| Admin dashboard MRR | `SELECT SUM(amount_vnd + vat_vnd) FROM invoices WHERE status='paid' AND paid_at >= ?` | idx_invoices_paid |
+| Dunning queue | `SELECT s.user_id, u.email, s.payment_failed_count FROM subscriptions s JOIN users u ON u.id=s.user_id WHERE s.payment_failed_count > 0 ORDER BY s.payment_failed_count DESC` | PK (subscriptions) |
 | User's pending VietQR | `SELECT * FROM vietqr_payments WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC` | idx_vietqr_status |
-| Admin recent actions on a user | `SELECT * FROM audit_log WHERE target_type = 'user' AND target_id = ? ORDER BY created_at DESC LIMIT 50` | idx_audit_target |
+| Casso auto-confirm lookup | `SELECT * FROM vietqr_payments WHERE add_info LIKE ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1` | idx_vietqr_status |
+| Admin recent actions on a user | `SELECT * FROM audit_log WHERE target_type = ? AND target_id = ? ORDER BY created_at DESC LIMIT 50` | idx_audit_target |
 
 ---
 

@@ -5,8 +5,13 @@ import {
   dataClearSaleDisputed,
   dataMarkSaleRefunded,
 } from '@/lib/marketplace/queries';
-import { getStripe } from '@/lib/subscriptions';
+import {
+  getStripe,
+  isWebhookEventProcessed,
+  recordWebhookEvent,
+} from '@/lib/subscriptions';
 import { logAudit } from '@/lib/audit';
+import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 import { queryOne } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -42,12 +47,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'invalid_signature', message: msg }, { status: 400 });
   }
 
+  // Dedup: namespace as `mp_stripe:<event.id>` so we don't collide with
+  // the subscription Stripe webhook (different secrets, different events).
+  // Without this, a Stripe retry could double-process marketplace sales.
+  if (await isWebhookEventProcessed('mp_stripe', event.id)) {
+    return NextResponse.json({ received: true, dedup: true });
+  }
+
   try {
     switch (event.type) {
       case 'payment_intent.succeeded': {
         const pi = event.data.object;
         const sale = await dataMarkSaleSucceeded(pi.id);
         if (sale) {
+          // Phase 5: invalidate the admin billing dashboard memo so the
+          // new marketplace revenue shows up on the next render without
+          // waiting for the 60s memo TTL. Best-effort.
+          try {
+            invalidateAdminMetricsCache();
+          } catch (err) {
+            console.error('[marketplace/webhook] metrics cache invalidation failed', err);
+          }
           await logAudit({
             action: 'marketplace_sale_succeeded',
             targetType: 'system',
@@ -192,5 +212,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'handler_failed', message: msg }, { status: 500 });
   }
 
+  await recordWebhookEvent('mp_stripe', event.id, event.type);
   return NextResponse.json({ received: true });
 }
