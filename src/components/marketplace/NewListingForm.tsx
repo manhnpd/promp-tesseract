@@ -510,7 +510,7 @@ export function NewListingForm({ mode = 'create', initial }: FormProps = {}) {
               {form.currency === 'vnd' ? (
                 <span>· Tối thiểu 1.000₫ cho cổng VNPay/MoMo/SePay</span>
               ) : (
-                <span>· Stripe xử lý, payout theo tuần</span>
+                <span>· Buyer thanh toán qua cổng VN, payout theo tuần</span>
               )}
             </p>
           </Card>

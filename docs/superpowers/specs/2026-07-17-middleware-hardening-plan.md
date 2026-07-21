@@ -43,7 +43,7 @@ Goal: build the modules and the security.txt route. No middleware behavior chang
 
 - **Files:** `src/lib/security/permissions.ts`
 - **Action:** Export `PERMISSIONS_POLICY` constant string per spec §7.
-- **Acceptance:** constant contains all 11 deny-by-default directives (`camera=()`, `usb=()`, etc.) and the `payment=(self "https://js.stripe.com")` allow.
+- **Acceptance:** constant contains all 11 deny-by-default directives (`camera=()`, `usb=()`, etc.) and `payment=()`.
 - **Verify:** typecheck (no test needed for a constant string).
 
 ### MA.1.5 — security.txt route

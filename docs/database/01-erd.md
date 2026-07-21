@@ -58,8 +58,8 @@ erDiagram
         text plan "free|pro|team"
         text status "active|canceled|past_due|incomplete"
         int current_period_end
-        text stripe_customer_id
-        text stripe_subscription_id
+        text stripe_customer_id "LEGACY — retained for historical data; unused"
+        text stripe_subscription_id "LEGACY — retained for historical data; unused"
         int payment_failed_count "dunning"
         text last_payment_failed_at
     }
@@ -88,7 +88,7 @@ erDiagram
         text issued_at
         text paid_at
         text refunded_at
-        text stripe_invoice_id
+        text stripe_invoice_id "LEGACY — retained for historical data; unused"
         text payos_order_code
     }
 
@@ -98,9 +98,9 @@ erDiagram
     }
 
     PROCESSED_EVENTS {
-        text event_id PK "stripe:evt_xxx|payos:sha256|vnpay:txnRef:payDate|..."
+        text event_id PK "payos:sha256|vnpay:txnRef:payDate|...; legacy Stripe event IDs remain for compatibility"
         text type
-        text gateway "stripe|mp_stripe|payos|momo|vnpay|sepay|casso"
+        text gateway "payos|momo|vnpay|sepay|casso; legacy Stripe values remain for compatibility"
         timestamp processed_at
     }
 
@@ -221,8 +221,8 @@ erDiagram
         text plan "NOT NULL, default 'free', values: free|pro|team"
         text status "NOT NULL, default 'active', values: active|canceled|past_due|incomplete"
         int current_period_end "unix timestamp, nullable"
-        text stripe_customer_id "nullable"
-        text stripe_subscription_id "nullable"
+        text stripe_customer_id "nullable — LEGACY; retained for historical data, unused"
+        text stripe_subscription_id "nullable — LEGACY; retained for historical data, unused"
         int payment_failed_count "NOT NULL, default 0 — dunning counter (Phase 2)"
         text last_payment_failed_at "ISO date, nullable — set on every invoice.payment_failed"
         timestamp updated_at "default now()"
@@ -256,12 +256,12 @@ erDiagram
         text issued_at "NOT NULL, default now()"
         text paid_at "ISO date, nullable"
         text refunded_at "ISO date, nullable"
-        text stripe_invoice_id "nullable, indexed"
-        text payos_order_code "nullable — VietQR orderCode reused for PayOS"
+        text stripe_invoice_id "nullable, indexed — LEGACY; retained for historical data, unused"
+        text payos_order_code "nullable — PayOS / VietQR order code"
         text pdf_path "nullable — local PDF cache (Phase 3 streams inline)"
         text __index__ "idx_invoices_user (user_id, issued_at DESC)"
         text __index__ "idx_invoices_paid (paid_at)"
-        text __index__ "idx_invoices_stripe (stripe_invoice_id)"
+        text __index__ "idx_invoices_stripe (legacy stripe_invoice_id; retained for compatibility)"
     }
 
     INVOICE_COUNTERS {
@@ -270,9 +270,9 @@ erDiagram
     }
 
     PROCESSED_EVENTS {
-        text event_id PK "NOT NULL — gateway-prefixed: stripe:evt_xxx | payos:sha256 | momo:orderId:transId | vnpay:txnRef:payDate | sepay:orderId:reference | casso:tid:description | mp_stripe:evt_xxx"
-        text type "NOT NULL — e.g. checkout.session.completed, invoice.payment_succeeded, momo.succeeded"
-        text gateway "NOT NULL, default 'stripe', values: stripe|mp_stripe|payos|momo|vnpay|sepay|casso"
+        text event_id PK "NOT NULL — gateway-prefixed: payos:sha256 | momo:orderId:transId | vnpay:txnRef:payDate | sepay:orderId:reference | casso:tid:description; legacy Stripe IDs retained"
+        text type "NOT NULL — e.g. payos.success, momo.succeeded"
+        text gateway "NOT NULL, default 'payos', values: payos|momo|vnpay|sepay|casso; legacy Stripe values retained"
         timestamp processed_at "NOT NULL, default now()"
         text __index__ "idx_processed_events_gateway (gateway, processed_at DESC)"
     }
@@ -300,7 +300,7 @@ erDiagram
         int id PK "AUTOINCREMENT"
         int actor_id "nullable, FK conceptually"
         text actor_email "nullable, backup if user deleted"
-        text action "NOT NULL, e.g. oauth_login, vietqr_confirm_admin, stripe_refund_subscription, subscription_reconciled, invoice.recurring_issued, dunning_remind_sent, payos_refund, vietqr_refund_manual"
+        text action "NOT NULL, e.g. oauth_login, vietqr_confirm_admin, legacy stripe_refund_subscription, subscription_reconciled, invoice.recurring_issued, dunning_remind_sent, payos_refund, vietqr_refund_manual"
         text target_type "NOT NULL, values: user|prompt|system|invoice|order (Phase 3 added invoice+order)"
         text target_id "string ID, nullable"
         text metadata "JSON blob, nullable"
@@ -416,7 +416,6 @@ Các câu query thường gặp — index cho dev.
 | Webhook dedup check | `SELECT 1 FROM processed_events WHERE event_id = ?` | PK |
 | Webhook dedup record | `INSERT OR IGNORE INTO processed_events (event_id, type, gateway) VALUES (?, ?, ?)` | PK |
 | User's recent invoices | `SELECT * FROM invoices WHERE user_id = ? ORDER BY issued_at DESC LIMIT 5` | idx_invoices_user |
-| Invoice by Stripe ID | `SELECT * FROM invoices WHERE stripe_invoice_id = ?` | idx_invoices_stripe |
 | Generate next invoice number | `SELECT last_seq FROM invoice_counters WHERE period = ?` (then UPSERT) | PK |
 | Admin dashboard MRR | `SELECT SUM(amount_vnd + vat_vnd) FROM invoices WHERE status='paid' AND paid_at >= ?` | idx_invoices_paid |
 | Dunning queue | `SELECT s.user_id, u.email, s.payment_failed_count FROM subscriptions s JOIN users u ON u.id=s.user_id WHERE s.payment_failed_count > 0 ORDER BY s.payment_failed_count DESC` | PK (subscriptions) |

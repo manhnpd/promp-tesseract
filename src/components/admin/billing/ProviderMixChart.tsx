@@ -8,13 +8,11 @@ interface Props {
 }
 
 const COLORS: Record<string, string> = {
-  stripe: 'hsl(var(--primary))',
   payos: 'hsl(220 80% 55%)',
   vietqr: 'hsl(160 60% 45%)',
 };
 
 const LABEL: Record<string, string> = {
-  stripe: 'Stripe',
   payos: 'PayOS',
   vietqr: 'VietQR',
 };

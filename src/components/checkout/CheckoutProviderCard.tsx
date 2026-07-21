@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CheckoutProviderCardProps {
-  /** Unique ID for the radio input, e.g. 'vnpay' / 'momo' / 'sepay' / 'stripe'. */
+  /** Unique ID for the radio input, e.g. 'vnpay' / 'momo' / 'sepay'. */
   value: string;
   /** Display name, e.g. 'VNPay'. */
   label: string;
@@ -14,7 +14,6 @@ interface CheckoutProviderCardProps {
   /** Card icon (lucide-react). */
   icon: LucideIcon;
   /** Tailwind color tokens matching each provider's existing button scheme:
-   *  - stripe: indigo (default primary)
    *  - vnpay:  sky-500
    *  - momo:   pink-500
    *  - sepay:  sky-400

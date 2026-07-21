@@ -8,7 +8,7 @@
  *   - `plan === 'team'`  → links to sales contact (or the supplied href).
  *   - otherwise          → navigates to /billing/checkout?provider=<provider>&plan=<plan>.
  *     The provider prop tells the unified checkout shell which gateway to
- *     use (Stripe / PayOS / VietQR). The pricing page computes the best
+ *     use (PayOS / VietQR). The pricing page computes the best
  *     provider server-side based on env availability; if none is configured
  *     the button is disabled and the label flips to "Liên hệ sales".
  *
@@ -26,7 +26,7 @@ import {
 } from '@/lib/subscription-plans';
 import { cn } from '@/lib/utils';
 
-export type UpgradeProvider = 'stripe' | 'payos' | 'vietqr';
+export type UpgradeProvider = 'payos' | 'vietqr';
 export type UpgradeCurrency = 'usd' | 'vnd';
 export type UpgradeCycle = 'monthly' | 'yearly';
 

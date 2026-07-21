@@ -224,8 +224,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   plan TEXT NOT NULL DEFAULT 'free',
   status TEXT NOT NULL DEFAULT 'active',
   current_period_end INTEGER,
-  stripe_customer_id TEXT,
-  stripe_subscription_id TEXT,
+  stripe_customer_id TEXT, -- LEGACY: retained for historical data; unused
+  stripe_subscription_id TEXT, -- LEGACY: retained for historical data; unused
   payment_failed_count INTEGER NOT NULL DEFAULT 0,
   last_payment_failed_at TEXT,
   updated_at TEXT DEFAULT (datetime('now')),
@@ -244,9 +244,9 @@ ALTER TABLE subscriptions ADD COLUMN last_payment_failed_at TEXT;
 | `user_id` | INTEGER | PK, FK → users(id) | — | 1 user ↔ 1 subscription |
 | `plan` | TEXT | NOT NULL | `'free'` | `'free' \| 'pro' \| 'team'` |
 | `status` | TEXT | NOT NULL | `'active'` | `'active' \| 'canceled' \| 'past_due' \| 'incomplete'` |
-| `current_period_end` | INTEGER | NULL | NULL | Unix timestamp (from Stripe) |
-| `stripe_customer_id` | TEXT | NULL | NULL | Stripe customer ID |
-| `stripe_subscription_id` | TEXT | NULL | NULL | Stripe subscription ID |
+| `current_period_end` | INTEGER | NULL | NULL | Legacy gateway period timestamp; not populated by current payment paths |
+| `stripe_customer_id` | TEXT | NULL | NULL | LEGACY — retained for historical data compatibility; unused |
+| `stripe_subscription_id` | TEXT | NULL | NULL | LEGACY — retained for historical data compatibility; unused |
 | `payment_failed_count` | INTEGER | NOT NULL | `0` | **Phase 2 dunning** — increments on `invoice.payment_failed`, resets on `invoice.payment_succeeded` |
 | `last_payment_failed_at` | TEXT | NULL | NULL | ISO date of most recent failed payment |
 | `updated_at` | TEXT | DEFAULT now | now() | |
@@ -258,7 +258,7 @@ const effectivePlan = (sub?.status === 'active' && (sub.plan === 'pro' || sub.pl
   : 'free';
 ```
 
-**Dunning banner trigger:** `/components/billing/PaymentFailedBanner.tsx` reads `payment_failed_count > 0` and shows the Stripe card-update notice.
+**Dunning banner trigger:** `/components/billing/PaymentFailedBanner.tsx` reads `payment_failed_count > 0` and shows the payment-failed notice.
 
 ---
 
@@ -297,7 +297,7 @@ ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1
 CREATE TABLE IF NOT EXISTS processed_events (
   event_id TEXT PRIMARY KEY,
   type TEXT NOT NULL,
-  gateway TEXT DEFAULT 'stripe',
+  gateway TEXT DEFAULT 'payos', -- legacy Stripe gateway values remain readable
   processed_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -308,9 +308,9 @@ CREATE INDEX IF NOT EXISTS idx_processed_events_gateway ON processed_events(gate
 
 | Column | Type | Constraint | Default | Description |
 |---|---|---|---|---|
-| `event_id` | TEXT | PK | — | Gateway-prefixed: `stripe:evt_xxx`, `payos:<sha256>`, `momo:<orderId>:<transId>`, `vnpay:<txnRef>:<payDate>`, `sepay:<orderId>:<reference>`, `casso:<tid>:<description>`, `mp_stripe:<evt_id>` |
-| `type` | TEXT | NOT NULL | — | Event type (e.g. `invoice.payment_succeeded`, `momo.succeeded`) |
-| `gateway` | TEXT | NOT NULL | `'stripe'` | One of: `stripe`, `mp_stripe`, `payos`, `momo`, `vnpay`, `sepay`, `casso` |
+| `event_id` | TEXT | PK | — | Gateway-prefixed: `payos:<sha256>`, `momo:<orderId>:<transId>`, `vnpay:<txnRef>:<payDate>`, `sepay:<orderId>:<reference>`, `casso:<tid>:<description>`; legacy Stripe IDs remain readable |
+| `type` | TEXT | NOT NULL | — | Event type (e.g. `payos.success`, `momo.succeeded`) |
+| `gateway` | TEXT | NOT NULL | `'payos'` | One of: `payos`, `momo`, `vnpay`, `sepay`, `casso`; legacy Stripe values remain readable |
 | `processed_at` | TEXT | NOT NULL | now() | |
 
 **Usage in webhook handlers:**
@@ -412,7 +412,7 @@ pending → confirmed  (legacy admin confirm path — kept for backward compat)
 pending → expired    (cron: expires_at < now-1h)
 pending → failed     (PayOS non-00 code)
 pending → cancelled  (PayOS cancel code)
-{any} → refunded      (admin manual VND refund, Stripe charge.refunded, PayOS refund)
+{any} → refunded      (admin manual VND refund, PayOS refund)
 ```
 
 `/api/cron/cleanup-payment-tables` flips `pending → expired` for rows past `expires_at`.
@@ -436,7 +436,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   issued_at TEXT NOT NULL DEFAULT (datetime('now')),
   paid_at TEXT,
   refunded_at TEXT,
-  stripe_invoice_id TEXT,
+  stripe_invoice_id TEXT, -- LEGACY: retained for historical data; unused
   payos_order_code TEXT,
   pdf_path TEXT,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -444,7 +444,7 @@ CREATE TABLE IF NOT EXISTS invoices (
 
 CREATE INDEX IF NOT EXISTS idx_invoices_user ON invoices(user_id, issued_at DESC);
 CREATE INDEX IF NOT EXISTS idx_invoices_paid ON invoices(paid_at);
-CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id); -- LEGACY compatibility index
 ```
 
 **Columns:**
@@ -462,14 +462,14 @@ CREATE INDEX IF NOT EXISTS idx_invoices_stripe ON invoices(stripe_invoice_id);
 | `issued_at` | TEXT | NOT NULL | now() | ISO timestamp |
 | `paid_at` | TEXT | NULL | NULL | Set when status flips to 'paid' |
 | `refunded_at` | TEXT | NULL | NULL | Set when status flips to 'refunded' |
-| `stripe_invoice_id` | TEXT | NULL | NULL | Stripe invoice id (Stripe path) |
+| `stripe_invoice_id` | TEXT | NULL | NULL | LEGACY — retained for historical data compatibility; unused |
 | `payos_order_code` | TEXT | NULL | NULL | PayOS orderCode OR VietQR orderCode (reused) |
 | `pdf_path` | TEXT | NULL | NULL | Optional local PDF cache (currently PDFs stream inline from `/api/billing/invoice/[id]`) |
 
 **Indexes:**
 - `idx_invoices_user (user_id, issued_at DESC)` — "my last 5 invoices" on `/billing`
 - `idx_invoices_paid (paid_at)` — monthly MRR query for admin dashboard
-- `idx_invoices_stripe (stripe_invoice_id)` — charge.refunded webhook lookup
+- `idx_invoices_stripe (stripe_invoice_id)` — LEGACY compatibility index for historical invoice rows
 
 **Total formula**: `totalVnd = amount_vnd + vat_vnd` (computed on response, not stored).
 
@@ -529,7 +529,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 | `id` | INTEGER | PK, AUTOINCREMENT | — | |
 | `actor_id` | INTEGER | NULL | NULL | User who acted (FK conceptually) |
 | `actor_email` | TEXT | NULL | NULL | Backup if user deleted |
-| `action` | TEXT | NOT NULL | — | Event name, e.g. `oauth_login`, `admin_role_change`, `vietqr_confirm_admin`, `stripe_refund_subscription`, `subscription_reconciled`, `invoice.recurring_issued`, `dunning_remind_sent`, `payos_refund`, `vietqr_refund_manual` |
+| `action` | TEXT | NOT NULL | — | Event name, e.g. `oauth_login`, `admin_role_change`, `vietqr_confirm_admin`, legacy `stripe_refund_subscription`, `subscription_reconciled`, `invoice.recurring_issued`, `dunning_remind_sent`, `payos_refund`, `vietqr_refund_manual` |
 | `target_type` | TEXT | NOT NULL | — | `'user' \| 'prompt' \| 'system' \| 'invoice' \| 'order'` (Phase 3 added `invoice`/`order`) |
 | `target_id` | TEXT | NULL | NULL | String ID of target |
 | `metadata` | TEXT | NULL | NULL | JSON blob with event-specific data |
@@ -539,7 +539,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 **Indexes:** `idx_audit_target ON (target_type, target_id)` — for "show me all actions on user X"
 
 **Phase 3 actions recorded:**
-- `stripe_refund_subscription` (targetType: `invoice`)
+- `stripe_refund_subscription` (targetType: `invoice`) — LEGACY audit action retained in historical rows
 - `payos_refund` (targetType: `order`)
 - `vietqr_refund_manual` (targetType: `order`)
 - `invoice.recurring_issued` (targetType: `invoice`)
@@ -556,7 +556,6 @@ CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id)
 | `/api/cron/quota-warning` | `0 9 25 * *` (Vercel) | Email users at ≥85% quota |
 | `/api/cron/weekly-digest` | `0 2 * * 0` (Vercel) | Weekly activity digest |
 | `/api/cron/cleanup-payment-tables` | (manual) | Expire pending VietQR + GC processed_events + daily_call_counter |
-| `/api/cron/reconcile-subscriptions` | (manual) | Stripe↔local drift detection |
 | `/api/cron/issue-monthly-invoices` | `0 9 1 * *` (Vercel, Phase 3) | Recurring invoice issuance |
 
 ---

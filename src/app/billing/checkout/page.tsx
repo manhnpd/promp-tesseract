@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic';
 export default async function CheckoutPage() {
   // Auth gate: /billing/checkout requires a logged-in user. Redirect to
   // /login (with next-param) so the post-login bounce returns to the
-  // same checkout URL. Without this, StripeCheckout surfaces a 401
-  // error card which is poor UX.
+  // same checkout URL. Without this, the checkout flow surfaces a 401
+  // error which is poor UX.
   const user = await dataGetUser();
   if (!user) {
     redirect('/login?next=/billing/checkout');

@@ -7,7 +7,7 @@ import { CurrencyToggle, type Currency } from '@/components/pricing/CurrencyTogg
 import { BillingCycleToggle, type Cycle } from '@/components/pricing/BillingCycleToggle';
 import { PricingVisitBeacon } from '@/components/pricing/PricingVisitBeacon';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD, hasStripe } from '@/lib/subscriptions';
+import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/subscriptions';
 import { isPayOSConfigured } from '@/lib/payment/payos';
 import { cn } from '@/lib/utils';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -138,16 +138,10 @@ function priceFor(
 /**
  * Pick the best available provider for self-checkout on the pricing page.
  *
- * Priority: Stripe → VietQR → PayOS. None configured → return null and
- * let the page render the button as disabled (label: "Liên hệ sales").
- *
- * NOTE: Stripe is intentionally first because the existing
- * /api/billing/payos-checkout route handler does the same priority when
- * building line items. Keeping the order consistent prevents a Stripe-only
- * deploy from accidentally falling back to PayOS.
+ * Priority: VietQR → PayOS. None configured → return null and let the
+ * page render the button as disabled (label: "Liên hệ sales").
  */
 function bestAvailableProvider(): UpgradeProvider | null {
-  if (hasStripe()) return 'stripe';
   if (process.env.ENABLE_VIETQR === 'true') return 'vietqr';
   if (isPayOSConfigured()) return 'payos';
   return null;
@@ -172,9 +166,6 @@ export default async function PricingPage({
   // VNPay/MoMo/SePay badges are intentionally removed here: those gateways
   // are marketplace-only (one-time listings), not subscription billing.
   const trustBadges: Array<{ label: string; sub: string }> = [];
-  if (hasStripe()) {
-    trustBadges.push({ label: 'Stripe', sub: 'Thẻ quốc tế' });
-  }
   if (process.env.ENABLE_VIETQR === 'true') {
     trustBadges.push({ label: 'VietQR', sub: 'QR ngân hàng' });
   }

@@ -27,7 +27,7 @@
  *
  * If we ever move off Resend, swap the `import('resend')` block in
  * `sendEmail()` for the new SDK and keep the {sent, via, id} return
- * shape — every caller (signup, cron, password reset, stripe webhook)
+ * shape — every caller (signup, cron, password reset, payment handlers)
  * branches on it.
  */
 
@@ -379,8 +379,6 @@ export function quotaWarningEmail(args: {
 }
 
 /**
- * Payment receipt — fired from Stripe webhook on `invoice.payment_succeeded`.
- * Plan: pro | team. Amount in minor units (e.g. cents).
  */
 export function paymentReceiptEmail(args: {
   name: string | null;
@@ -407,7 +405,7 @@ export function paymentReceiptEmail(args: {
   const subject = `[PrompTesseract] Biên nhận thanh toán gói ${planLabel} — ${fmtAmount}`;
 
   const invoiceLine = args.invoiceUrl
-    ? `<p>Bạn có thể tải hoá đơn chi tiết tại <a href="${args.invoiceUrl}" style="color:#7c3aed;">Stripe Invoice</a>.</p>`
+    ? `<p>Bạn có thể tải hoá đơn chi tiết tại <a href="${args.invoiceUrl}" style="color:#7c3aed;">Hoá đơn điện tử</a>.</p>`
     : '';
 
   const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
@@ -448,7 +446,7 @@ export function paymentReceiptEmail(args: {
 }
 
 /**
- * Payment failed email — fired from Stripe webhook on `invoice.payment_failed`.
+ * Payment failed email for a paid-plan renewal.
  * This is the dunning notice for subscriptions that hit a decline; the
  * `payment_failed_count` column tracks how many consecutive failures
  * the user has accumulated so the UI can escalate (banner → modal).
@@ -494,8 +492,8 @@ export function paymentFailedEmail(args: {
 }
 
 /**
- * VAT invoice issued — fired by Agent 2's Stripe webhook + Agent 3's
- * PayOS receipt handler whenever a new invoice row is created.
+ * VAT invoice issued — fired by the configured payment provider whenever a
+ * new invoice row is created.
  *
  * Wraps the shared `formatVatInvoice()` renderer from `@/lib/invoice`
  * so the email body, PDF, and admin console all share the same copy.
@@ -584,22 +582,22 @@ export function invoiceIssuedEmail(args: {
 }
 
 /**
- * Refund issued — fired by Agent 2 (Stripe refund.refunded webhook,
- * PayOS refund API). Vietnamese-first template; the gateway label is
- * localised to lowercase to match the existing payment copy.
+ * Refund issued — fired by a payment provider refund API. Vietnamese-first
+ * template; the gateway label is localised to lowercase to match the
+ * existing payment copy.
  */
 export function refundIssuedEmail(args: {
   name: string | null;
   invoiceNumber?: string;
   orderCode?: string;
-  gateway: 'stripe' | 'payos' | 'vietqr';
+  gateway: 'payos' | 'vietqr';
   amountVnd: number;
   currency: string;
   refundedAt: string;
   appUrl: string;
 }): EmailTemplate {
   const greeting = args.name ? `Xin chào ${args.name},` : 'Xin chào bạn,';
-  const gatewayLabel = args.gateway === 'stripe' ? 'Stripe' : args.gateway === 'payos' ? 'PayOS' : 'VietQR';
+  const gatewayLabel = args.gateway === 'payos' ? 'PayOS' : 'VietQR'; // 'payos' | 'vietqr'
   const fmt = (() => {
     if (args.currency === 'VND') return `${args.amountVnd.toLocaleString('vi-VN')} ₫`;
     return `${(args.amountVnd / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${args.currency}`;

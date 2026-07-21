@@ -114,7 +114,6 @@ describe('verifyCsrf', () => {
       '/api/auth/signup',
       '/api/auth/oauth/google/callback',
       '/api/csrf',
-      '/api/stripe/webhook',
       '/api/cron/daily',
     ]) {
       const r = await verifyCsrf(makeReq({ method: 'POST', pathname: exempt, cookie: session, token: null }));

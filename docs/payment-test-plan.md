@@ -1,8 +1,9 @@
 # Payment System — Manual Test Plan
 
 > **Date:** 2026-07-21 (tomorrow)
-> **Scope:** End-to-end smoke test of every payment path
+> **Scope:** End-to-end smoke test of PayOS, VietQR, Casso, invoice, and admin payment paths
 > **Companion:** [`docs/payment-system.md`](./payment-system.md) — architecture reference
+> **Note:** Stripe was removed. This checklist covers the supported Vietnamese payment gateways only.
 
 ---
 
@@ -11,77 +12,15 @@
 - [ ] `npm install` (in case pdf-lib / @pdf-lib/fontkit got pulled in)
 - [ ] `npm run typecheck && npm run lint && npm test` — all green
 - [ ] `.env.local` has at minimum:
-  - `STRIPE_SECRET_KEY=sk_test_...`
-  - `STRIPE_WEBHOOK_SECRET=whsec_...`
-  - `STRIPE_PRICE_PRO=price_...` (test mode price from Stripe dashboard)
-  - `STRIPE_WEBHOOK_SECRET_MARKETPLACE=whsec_...` (separate, for marketplace path)
-  - `PAOS_CLIENT_ID=...`, `PAOS_API_KEY=...`, `PAOS_CHECKSUM_KEY=...`
+  - `PAYOS_CLIENT_ID=...`, `PAYOS_API_KEY=...`, `PAYOS_CHECKSUM_KEY=...`
   - `ENABLE_VIETQR=true` + `VIETQR_BANK_CODE`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`
   - `CASSO_API_KEY=...` (optional, but enables auto-confirm)
   - `CRON_SECRET=test123`
-- [ ] `stripe listen --forward-to localhost:3000/api/stripe/webhook` (separate terminal)
-- [ ] `stripe listen --forward-to localhost:3000/api/marketplace/webhook` (separate terminal, different secret)
 - [ ] `npm run dev` (port 3000)
 
 ---
 
-## 1. Free user → Pro (Stripe) — happy path
-
-- [ ] Visit `/pricing` while logged in
-  - [ ] PricingVisitBeacon fires (check browser DevTools → Network → `posthog` or `capture`)
-- [ ] Click "Upgrade" button on Pro plan
-  - [ ] `CheckoutShell` redirects to Stripe hosted Checkout
-  - [ ] Enter card `4242 4242 4242 4242`, any future expiry, any CVC
-- [ ] Stripe redirects back to `/settings?upgraded=1`
-  - [ ] `StripeWelcome` toast appears
-  - [ ] `/settings` Plan tab shows "Pro"
-- [ ] Check `/billing` — should show:
-  - [ ] Plan card: Pro · $9/tháng
-  - [ ] Renewal date computed from `current_period_end`
-  - [ ] `<StripePortalButton>` (Manage billing) mounted
-  - [ ] `<CancelSubscriptionButton>` mounted
-  - [ ] Invoice history: 1 entry with PT-YYYYMM-0001
-- [ ] Click "Download PDF" on invoice → PDF opens with Vietnamese text rendered correctly
-- [ ] Check Stripe dashboard → webhook `checkout.session.completed` delivered 200
-- [ ] Check DB:
-  - [ ] `subscriptions.plan = 'pro'`, `status = 'active'`
-  - [ ] `invoices` row with `stripe_invoice_id`, `status='paid'`
-  - [ ] `processed_events` row with `event_id='stripe:evt_...'`
-  - [ ] `audit_log` row with `action='payment_completed'` (via captureServer in PostHog)
-
-**Expected duration**: 2 min
-
----
-
-## 2. Pro → Free (Stripe cancel-at-period-end)
-
-- [ ] Click `<CancelSubscriptionButton>` → confirm twice
-- [ ] `/billing` should reload, show "Đã hủy — về Free cuối kỳ" badge
-  - [ ] Plan still shows Pro until period_end
-- [ ] Stripe CLI replay `customer.subscription.updated` with `cancel_at_period_end: true`
-  - [ ] DB: `subscriptions.status = 'canceled'`
-- [ ] Stripe CLI: trigger `customer.subscription.deleted`
-  - [ ] DB: `subscriptions.plan = 'free'`, `setUserPlan` called
-
-**Expected duration**: 1 min
-
----
-
-## 3. Failed payment (Stripe) — dunning
-
-- [ ] Use Stripe CLI: `stripe trigger invoice.payment_failed`
-  - [ ] DB: `subscriptions.payment_failed_count = 1`, `last_payment_failed_at` set
-  - [ ] User email received (check Mailtrap or Resend dashboard)
-  - [ ] `<PaymentFailedBanner>` shows on `/billing`
-- [ ] `stripe trigger invoice.payment_succeeded`
-  - [ ] DB: `payment_failed_count` reset to 0
-  - [ ] Banner disappears
-
-**Expected duration**: 2 min
-
----
-
-## 4. Free → Pro (PayOS sandbox)
+## 1. Free → Pro (PayOS sandbox)
 
 - [ ] `/pricing?provider=payos` (force PayOS path)
 - [ ] Click Upgrade → `PayOSCheckout` calls `/api/billing/payos-checkout`
@@ -97,7 +36,7 @@
 
 ---
 
-## 5. VietQR (manual admin confirm) — without Casso
+## 2. VietQR (manual admin confirm) — without Casso
 
 - [ ] `.env.local`: temporarily unset `CASSO_API_KEY` to disable auto-confirm
 - [ ] `/pricing` → Upgrade with VietQR (Pro)
@@ -118,7 +57,7 @@
 
 ---
 
-## 6. VietQR (Casso auto-confirm)
+## 3. VietQR (Casso auto-confirm)
 
 - [ ] Re-enable `CASSO_API_KEY`
 - [ ] Create a new VietQR session
@@ -137,49 +76,23 @@
 
 ---
 
-## 7. Refund flow (Stripe)
-
-- [ ] Log in as admin → `/admin/billing/invoices`
-- [ ] Find a paid Stripe invoice (PT-YYYYMM-NNNN)
-  - [ ] Filter by status='paid', search invoice number
-- [ ] (Admin) Use Stripe dashboard to refund the underlying Stripe invoice
-- [ ] Stripe webhook `charge.refunded` fires → `/api/stripe/webhook`
-  - [ ] DB: `invoices.status='refunded'`, `refunded_at` set
-  - [ ] `processed_events` row recorded
-  - [ ] Audit log entry
-- [ ] Admin clicks "Hoàn tiền" via `/api/stripe/refund-subscription` (manual API call)
-  - [ ] Stripe refund created via `stripe.refunds.create({ invoice })`
-  - [ ] DB: `invoices.status='refunded'`
-  - [ ] captureServer('payment_refunded')
-
-**Expected duration**: 3 min
-
----
-
-## 8. Admin dashboard
+## 4. Admin dashboard
 
 - [ ] `/admin/billing` (admin only)
   - [ ] MRR card shows non-zero (after at least 1 paid invoice from any gateway)
   - [ ] ARPU card shows value
   - [ ] Conversion funnel renders with `pricing_visit` stage marked as TODO/unmeasured
-  - [ ] Provider mix pie chart shows Stripe + PayOS + VietQR split
+  - [ ] Provider mix dashboard shows PayOS + VietQR/Casso totals
   - [ ] Dunning queue table: empty if all good, otherwise lists users with `payment_failed_count > 0`
-- [ ] Trigger a fresh Stripe payment
-  - [ ] Cache invalidation fires
-  - [ ] Within 1 second, MRR updates (refresh dashboard)
 
 **Expected duration**: 2 min
 
 ---
 
-## 9. Cron jobs
+## 5. Cron jobs
 
 - [ ] `curl -X POST -H "Authorization: Bearer test123" http://localhost:3000/api/cron/cleanup-payment-tables`
   - [ ] Response: `{ ok: true, expiredVietqr: N, prunedEvents: M, prunedDaily: K }`
-- [ ] `curl -X POST -H "Authorization: Bearer test123" http://localhost:3000/api/cron/reconcile-subscriptions`
-  - [ ] Response: `{ ok: true, checked: N, driftDetected: M, corrected: K }`
-- [ ] Manually insert a `stripe_subscription_id` pointing to a canceled Stripe sub
-  - [ ] Run reconcile cron → row flips to `free`, audit entry created
 - [ ] `curl -X POST -H "Authorization: Bearer test123" http://localhost:3000/api/cron/issue-monthly-invoices`
   - [ ] Response: `{ ok: true, issued: N, errors: [...] }`
 
@@ -187,7 +100,7 @@
 
 ---
 
-## 10. Unified checkout redirect
+## 6. Unified checkout redirect
 
 - [ ] Visit old URL: `/billing/vietqr-pay?session_id=vqr_abc&plan=team`
   - [ ] Should redirect to `/billing/checkout?provider=vietqr&session_id=vqr_abc&plan=team`
@@ -202,7 +115,7 @@
 
 ---
 
-## 11. Pricing toggle
+## 7. Pricing toggle
 
 - [ ] `/pricing?currency=vnd` → shows VND prices (~225.000 ₫ / tháng)
 - [ ] `/pricing?currency=usd` → shows USD ($9 / tháng)
@@ -214,7 +127,7 @@
 
 ---
 
-## 12. Vietnamese PDF
+## 8. Vietnamese PDF
 
 - [ ] Download any invoice PDF
 - [ ] Open in PDF viewer
@@ -229,8 +142,8 @@
 
 ALL of the following must pass:
 
-- [ ] TypeScript / lint / tests: `npm run typecheck && npm run lint && npm test && npm run test:db` — 0 errors, 209+ tests pass
-- [ ] All 12 sections above: green
+- [ ] TypeScript / lint / tests: `npm run typecheck && npm run lint && npm test && npm run test:db` — 0 errors, remaining payment tests pass
+- [ ] All 8 sections above: green
 - [ ] No console.error / unhandled rejection in Vercel logs
 - [ ] Admin dashboard renders with real data within 1 second of payment event
 - [ ] PDF invoice has Vietnamese diacritics
@@ -241,7 +154,7 @@ ALL of the following must pass:
 
 If anything fails, capture:
 1. Request ID (Vercel logs)
-2. Webhook payload (Stripe dashboard / PayOS dashboard / Casso dashboard)
+2. Webhook payload (PayOS dashboard / Casso dashboard)
 3. DB state at failure: `sqlite3 data/app.db "SELECT * FROM <table> WHERE <condition>"`
 4. Browser console output (DevTools → Console)
 5. Server logs around the time of the failure

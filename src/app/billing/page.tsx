@@ -13,15 +13,11 @@ import { dataGetUser } from '@/lib/data';
 import {
   getUserPlan,
   getSubscription,
-  hasStripe,
   getPlanInfo,
   type Plan,
 } from '@/lib/subscriptions';
 import { isPayOSConfigured } from '@/lib/payment/payos';
-import { StripePortalButton } from '@/components/billing/StripePortalButton';
-import { CancelSubscriptionButton } from '@/components/billing/CancelSubscriptionButton';
 import { VietQrPaymentFailedBanner } from '@/components/billing/VietQrPaymentFailedBanner';
-import { StripeWelcome } from '@/components/settings/StripeWelcome';
 import { cn } from '@/lib/utils';
 import { queryAll } from '@/lib/db';
 
@@ -101,15 +97,10 @@ async function loadRecentInvoices(userId: number): Promise<InvoiceSummary[]> {
   }
 }
 
-export default async function BillingPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ upgraded?: string }>;
-}) {
+export default async function BillingPage() {
   const user = await dataGetUser();
   if (!user) redirect('/login?next=/billing');
 
-  const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
   const sub = await getSubscription(Number(user.id));
   const planInfo = getPlanInfo(plan);
@@ -118,7 +109,6 @@ export default async function BillingPage({
     plan === 'free'
       ? '$0 / tháng'
       : `$${planInfo.monthlyUsd} / tháng`;
-  const showWelcome = params.upgraded === '1';
   const locale = await getServerLocale();
   const invoices = await loadRecentInvoices(Number(user.id));
 
@@ -146,11 +136,9 @@ export default async function BillingPage({
           nếu cần hỗ trợ.
         </p>
 
-        {showWelcome ? <StripeWelcome /> : null}
-
         {/* Phase 3: VietQR dunning banner. Reads from the same
-            /api/auth/me payload as the Stripe banner above; mirrors
-            the structure of <PaymentFailedBanner /> for the user. */}
+            /api/auth/me payload; mirrors the structure of
+            <PaymentFailedBanner /> for the user. */}
         <div className="mt-6">
           <VietQrPaymentFailedBanner />
         </div>
@@ -167,14 +155,20 @@ export default async function BillingPage({
           </div>
           <div className="mt-1 text-sm text-muted-foreground">{quotaCopy}</div>
 
-          {plan !== 'free' && sub?.current_period_end ? (
+          {plan !== 'free' ? (
             <div className="mt-3 text-xs text-muted-foreground">
-              Sắp gia hạn vào <strong>{formatRenewalDate(sub.current_period_end)}</strong>
-              {sub.status === 'canceled' ? (
-                <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                  Đã hủy — về Free cuối kỳ
+              {sub?.current_period_end ? (
+                <>
+                  Hết hạn vào <strong>{formatRenewalDate(sub.current_period_end)}</strong>
+                  <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                    Không tự động gia hạn
+                  </span>
+                </>
+              ) : (
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  Không tự động gia hạn — liên hệ support để gia hạn
                 </span>
-              ) : null}
+              )}
             </div>
           ) : null}
 
@@ -203,13 +197,8 @@ export default async function BillingPage({
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <PaymentMethodCard
-              name="Stripe (thẻ quốc tế)"
-              status="Tự động gia hạn hàng tháng"
-              available={hasStripe()}
-            />
-            <PaymentMethodCard
               name="VietQR (chuyển khoản VN)"
-              status="Admin xác nhận thủ công"
+              status="Admin xác nhận thủ công — không tự động gia hạn"
               available={process.env.ENABLE_VIETQR === 'true'}
             />
             <PaymentMethodCard
@@ -230,12 +219,9 @@ export default async function BillingPage({
               Nâng cấp lên Pro để mở khoá thêm tính năng
             </Link>
           ) : (
-            <>
-              {sub?.stripe_customer_id && hasStripe() ? (
-                <StripePortalButton customerId={sub.stripe_customer_id} />
-              ) : null}
-              <CancelSubscriptionButton plan={plan} />
-            </>
+            <p className="rounded-lg border border-border bg-card/40 p-4 text-center text-sm text-muted-foreground">
+              Gói {planInfo.name} không tự động gia hạn. Khi hết hạn, liên hệ support để gia hạn.
+            </p>
           )}
 
           <Link

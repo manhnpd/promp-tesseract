@@ -12,13 +12,12 @@
 import type { Plan } from '@/lib/subscriptions';
 
 export type PaymentGateway =
-  | 'stripe'
   | 'payos'
   | 'vietqr'
-  | 'mp_stripe' // marketplace Stripe — separate funnel bucket
   | 'momo'
   | 'vnpay'
   | 'sepay'
+  | 'casso'
   | 'admin'; // manual admin confirm (VietQR fallback)
 
 export type PaymentEvent =
@@ -78,7 +77,7 @@ export interface SubscriptionReconciledProps {
   gateway: PaymentGateway;
   user_id: number;
   drift: 'plan_mismatch' | 'status_mismatch';
-  stripe_state?: string;
+  provider_state?: string;
   local_state?: string;
 }
 

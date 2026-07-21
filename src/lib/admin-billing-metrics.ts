@@ -6,7 +6,7 @@
  *   - MRR (current + 6-month trend)
  *   - ARPU (revenue / paying users this month)
  *   - Conversion funnel (pricing_visit → active_subscriber)
- *   - Provider mix (Stripe / PayOS / VietQR share of paid invoices)
+ *   - Provider mix (PayOS / VietQR share of paid invoices)
  *   - Dunning queue (subscriptions with payment_failed_count > 0)
  *
  * Each function returns a typed JSON shape so the API route + recharts
@@ -38,9 +38,9 @@ function memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
 const memos = new Map<string, unknown>();
 
 /**
- * Invalidate all memoized metrics — call from webhook handlers so a
- * fresh Stripe / Casso / admin-confirm event shows up on the next
- * dashboard render without waiting 60s. Best-effort: never throws.
+ * Invalidate all memoized metrics — call from payment webhooks or admin
+ * confirmation so a fresh event shows up on the next dashboard render
+ * without waiting 60s. Best-effort: never throws.
  */
 export function invalidateAdminMetricsCache(): void {
   memos.clear();
@@ -181,7 +181,7 @@ export async function getConversionFunnel(
         queryOne<{ c: number }>(
           `SELECT COUNT(*) AS c
              FROM audit_log
-            WHERE action IN ('payos_checkout_created','stripe_checkout_created','vietqr_checkout_created')
+            WHERE action IN ('payos_checkout_created','vietqr_checkout_created')
               AND created_at >= datetime('now', 'start of month')`,
         ),
         // Stage 3 (payment_completed): audit log captures `payment_completed`
@@ -238,16 +238,13 @@ export async function getProviderMix(
   return memo('providermix', async () => {
     await db.ready();
     void opts.sinceIso;
-    // Classify each paid invoice by gateway via the marker columns set by
-    // the Stripe / PayOS / VietQR pipelines. We deliberately look at the
-    // first non-null marker rather than the latest — a refund-replaced
-    // invoice that was paid twice should count toward whichever gateway
-    // actually moved the money the most recent time.
+    // Classify each paid invoice by the marker columns set by the
+    // PayOS / VietQR pipelines. Legacy invoice marker columns remain in
+    // the database for compatibility but are intentionally not consulted.
     type Row = { provider: string; count: number; amount: number };
     const rows = (await queryAll<Row>(
       `SELECT
          CASE
-           WHEN stripe_invoice_id IS NOT NULL AND stripe_invoice_id != '' THEN 'stripe'
            WHEN payos_order_code IS NOT NULL AND payos_order_code != '' THEN 'payos'
            ELSE 'vietqr'
          END AS provider,
@@ -259,11 +256,11 @@ export async function getProviderMix(
         ORDER BY amount DESC`,
     )) as Row[];
 
-    // Ensure all three providers show up even if some buckets are 0 so
+    // Ensure both active providers show up even if one bucket is 0 so
     // the dashboard pie chart has a consistent legend.
     const byProv = new Map<string, Row>();
     for (const r of rows) byProv.set(r.provider, r);
-    const providers = ['stripe', 'payos', 'vietqr'] as const;
+    const providers = ['payos', 'vietqr'] as const;
     return providers.map((p) => {
       const r = byProv.get(p);
       return {

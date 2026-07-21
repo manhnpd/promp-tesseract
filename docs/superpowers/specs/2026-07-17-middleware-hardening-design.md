@@ -28,7 +28,7 @@ What's missing for production-grade hardening:
 1. **Tighten CSP** to nonce-based + `strict-dynamic` for production. Dev runtime keeps the current loose CSP via `NODE_ENV` check.
 2. **Distributed rate limiting** via Upstash Redis (already in `package.json`); in-memory fallback for local dev when env vars are missing.
 3. **`/.well-known/security.txt`** with disclosure contact, expiry, and language hints. RFC 9116 conformant.
-4. **Deny-by-default Permissions-Policy** that blocks all sensors + payment-gates to a small allow-list (Stripe.js only).
+4. **Deny-by-default Permissions-Policy** that blocks all sensors and payment APIs.
 5. **Better auth detection** that names the Supabase cookies explicitly and includes a fallback to a session presence check via `pt_session` (the local iron-session cookie).
 
 ## 3. Non-Goals
@@ -89,21 +89,20 @@ app/layout.tsx
 
 ```
 default-src 'self';
-script-src 'self' 'nonce-{X}' 'strict-dynamic' https://js.stripe.com;
+script-src 'self' 'nonce-{X}' 'strict-dynamic';
 style-src 'self' 'nonce-{X}' 'unsafe-inline';
-img-src 'self' data: https: https://*.stripe.com;
-font-src 'self' data: https://js.stripe.com;
+img-src 'self' data: https:;
+font-src 'self' data:;
 connect-src 'self' https://api.anthropic.com https://api.openai.com
-              https://generativelanguage.googleapis.com
-              https://api.stripe.com;
-frame-src 'self' https://js.stripe.com https://hooks.stripe.com;
+              https://generativelanguage.googleapis.com;
+frame-src 'self';
 worker-src 'self';
 frame-ancestors 'none';
 base-uri 'self';
-form-action 'self' https://hooks.stripe.com;
+form-action 'self';
 ```
 
-`strict-dynamic` lets the browser trust scripts loaded transitively by a nonced script. The hash allowlist for AI/Stripe is no longer required (Stripe.js dynamically loads additional chunks).
+`strict-dynamic` lets the browser trust scripts loaded transitively by a nonced script. The CSP does not allow third-party payment scripts.
 
 ### Dev CSP (`buildDevCsp()`)
 
@@ -119,7 +118,7 @@ import Script from 'next/script';
 
 const nonce = headers().get('x-nonce') ?? undefined;
 
-<Script nonce={nonce} src="https://js.stripe.com/v3/" strategy="afterInteractive" />
+// Only first-party and explicitly approved application scripts may load.
 ```
 
 For any inline `<script>` tag (e.g. theme-init scripts, JSON-LD blocks), add `nonce={nonce}` to the tag. A repo-wide grep catches every `<script` opening to ensure none is left without a nonce.
@@ -182,13 +181,13 @@ Expiry: hard-coded `2027-12-31T23:59:59z`. A separate commit / cron reminder bum
 
 ```
 camera=(), microphone=(), geolocation=(),
-payment=(self "https://js.stripe.com"),
+payment=(),
 usb=(), bluetooth=(), serial=(),
 magnetometer=(), gyroscope=(), accelerometer=(),
 interest-cohort=()
 ```
 
-Deny-by-default for sensors; allow `payment` to Stripe origins only. `interest-cohort=()` opts out of FLoC.
+Deny-by-default for sensors and payment APIs; `interest-cohort=()` opts out of FLoC.
 
 ### `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`
 
@@ -277,7 +276,7 @@ Each phase is a separate commit. All phases can land in one PR or split into 4.
 
 - Confirm `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` env vars are present in Vercel (or add to `.env.example` for dev).
 - Confirm `security@promp-tesseract.app` is a real mailbox (or update the spec to a different address).
-- Confirm `https://js.stripe.com` and `https://hooks.stripe.com` are the only Stripe origins used; the marketplace VN gateways (`vnpay.vn`, `momo.vn`, etc.) may also need entries if their SDKs are loaded from CDN.
+- Payment integrations use server-side redirect/webhook flows; no browser payment origins are allow-listed.
 
 ## 13. Success criteria
 

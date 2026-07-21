@@ -24,9 +24,9 @@ interface CheckoutClientProps {
   isLoggedIn: boolean;
 }
 
-// Stripe removed from the picker — VN-only support. Adding international
-// card payments back later will need a non-Stripe provider since Stripe
-// doesn't onboard VN merchants.
+// Provider picker for marketplace listings. Currently VN-only:
+// VNPay / MoMo / SePay. USD buyers must have the seller re-price the
+// listing in VND, or admin can wire up an additional provider.
 const PROVIDERS: Array<{
   id: ProviderId;
   label: string;
@@ -137,13 +137,11 @@ export function CheckoutClient({ listing, isLoggedIn }: CheckoutClientProps) {
       if (!res.ok) {
         const msg =
           body.message ??
-          (body.error === 'stripe_not_configured'
-            ? 'Stripe chưa được cấu hình trên production.'
-            : body.error === 'momo_not_configured' ||
-                body.error === 'vnpay_not_configured' ||
-                body.error === 'sepay_not_configured'
-              ? 'Cổng thanh toán chưa sẵn sàng. Liên hệ admin.'
-              : `Lỗi ${res.status}`);
+          (body.error === 'momo_not_configured' ||
+          body.error === 'vnpay_not_configured' ||
+          body.error === 'sepay_not_configured'
+            ? 'Cổng thanh toán chưa sẵn sàng. Liên hệ admin.'
+            : `Lỗi ${res.status}`);
         toast.error('Không thể tạo thanh toán', msg);
         return;
       }

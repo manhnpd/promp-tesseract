@@ -67,12 +67,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'cannot_buy_own' }, { status: 400 });
   }
 
-  // VNPay only supports VND. If listing is in USD, buyer must use Stripe.
+  // VNPay only supports VND.
   if (listing.currency !== 'vnd') {
     return NextResponse.json(
       {
         error: 'currency_not_supported',
-        message: 'VNPay chỉ hỗ trợ VND. Vui lòng dùng Stripe cho thanh toán quốc tế.',
+        message: 'VNPay hiện chỉ hỗ trợ thanh toán bằng VND.',
       },
       { status: 400 },
     );
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'amount_too_small',
-        message: 'VNPay yêu cầu tối thiểu 1.000 VND. Vui lòng dùng Stripe cho listing nhỏ hơn.',
+        message: 'VNPay yêu cầu giao dịch tối thiểu 1.000 VND.',
       },
       { status: 400 },
     );

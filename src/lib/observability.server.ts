@@ -3,10 +3,10 @@
  *
  * Mirrors the client-side `observability.ts` API but routes through a
  * Node PostHog SDK (posthog-node) when `POSTHOG_API_KEY` is set, otherwise
- * falls back to structured `console.info('[obs] ...')` lines. Stripe webhooks
- * and admin-confirm flows call `captureServer(...)` here so funnel events
- * actually reach analytics — previously these were silent no-ops because the
- * client PostHog SDK can't run in a Node request context.
+ * falls back to structured `console.info('[obs] ...')` lines. Payment
+ * webhooks and admin-confirm flows call `captureServer(...)` here so funnel
+ * events actually reach analytics — previously these were silent no-ops
+ * because the client PostHog SDK can't run in a Node request context.
  *
  * module is loaded only by server-side callers; the shared client facade imports
  * it dynamically only when it detects a Node request context.
@@ -53,8 +53,8 @@ function getPostHog(): PostHogLike | null {
 }
 
 /**
- * Server-side event capture. Called from webhook handlers (Stripe, PayOS,
- * VND providers), admin confirm flows, and the reconciliation cron.
+ * Server-side event capture. Called from payment webhook handlers,
+ * admin-confirm flows, and maintenance jobs.
  *
  * Never throws — every error path returns silently so a failed analytics
  * call never blocks a payment handler.

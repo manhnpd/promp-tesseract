@@ -17,9 +17,8 @@ const Schema = z.object({
  * POST /api/admin/billing/dunning-remind
  *
  * Admin-triggered manual nudge for a user in the dunning queue. Sends
- * the same `paymentFailedEmail(...)` template the Stripe webhook fires
- * on `invoice.payment_failed`, so users see consistent copy regardless
- * of the channel that noticed the failure.
+ * the configured payment-failure template so users see consistent copy
+ * regardless of the channel that noticed the failure.
  *
  * Auth: admin-only via `requireAdmin`.
  * Body: `{ userId: number }`.
@@ -69,8 +68,7 @@ export async function POST(req: NextRequest) {
   // The dunning queue is filtered to users with payment_failed_count > 0,
   // so reaching here without a plan on the subscription row is an edge
   // case (e.g. the subscription was deleted mid-flight). Default to 'pro'
-  // for the email copy since the failure must have happened on a paid
-  // tier — Stripe's invoice.payment_failed only fires for active subs.
+  // for the email copy since the failure must have happened on a paid tier.
   const plan: 'pro' | 'team' =
     user.plan === 'team' ? 'team' : 'pro';
   const failureCount = Math.max(1, Number(user.payment_failed_count ?? 0));

@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
-import { dataGetConnectAccount } from '@/lib/marketplace/queries';
 import nextDynamic from 'next/dynamic';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -34,11 +33,6 @@ export const dynamic = 'force-dynamic';
 export default async function NewListingPage() {
   const user = await dataGetUser();
   if (!user) redirect('/login?next=/seller/listings/new');
-
-  const account = await dataGetConnectAccount(Number(user.id));
-  if (!account?.charges_enabled) {
-    redirect('/seller/onboarding');
-  }
 
   return (
     <>

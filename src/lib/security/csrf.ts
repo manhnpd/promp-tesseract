@@ -31,7 +31,6 @@ const EXEMPT_PATHS = [
   '/api/auth/reset',
   '/api/auth/oauth/',
   '/api/csrf',
-  '/api/stripe/webhook',
   '/api/cron/',
 ];
 

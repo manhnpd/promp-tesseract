@@ -15,11 +15,10 @@
  * customer can grab the per-invoice PDF.
  *
  * Gateway inheritance: rather than asking the user again, we mirror the
- * last gateway they paid through. The latest invoice row for each user
- * exposes `stripe_invoice_id` (Stripe) or `payos_order_code` (PayOS).
- * VietQR is the implicit fallback — first-time subscribes usually come
- * through admin-confirmed bank transfer and won't have a row yet, so we
- * default to VietQR.
+ * last active provider they paid through. The latest invoice row exposes
+ * `payos_order_code` for PayOS. VietQR is the implicit fallback — first-time
+ * subscribes usually come through admin-confirmed bank transfer and won't
+ * have a row yet, so we default to VietQR.
  *
  * This is a recurring statement, NOT a fresh payment, so we deliberately
  * skip the `captureServer('payment_completed')` emission — that event is
@@ -61,7 +60,6 @@ type UserRow = {
 };
 
 type LatestInvoiceRow = {
-  stripe_invoice_id: string | null;
   payos_order_code: string | null;
 };
 
@@ -69,7 +67,7 @@ type IssuedRecord = {
   userId: number;
   email: string;
   invoiceNumber: string;
-  gateway: 'stripe' | 'payos' | 'vietqr';
+  gateway: 'payos' | 'vietqr';
   amountVnd: number;
 };
 
@@ -141,21 +139,19 @@ export async function POST(req: NextRequest) {
       // VietQR when there's no history (cold-start case for first-ever
       // bank-transfer confirms).
       const latest = await queryOne<LatestInvoiceRow>(
-        `SELECT stripe_invoice_id, payos_order_code
+        `SELECT payos_order_code
            FROM invoices
            WHERE user_id = ?
            ORDER BY issued_at DESC
            LIMIT 1`,
         [sub.user_id],
       );
-      const gateway: IssuedRecord['gateway'] = latest?.stripe_invoice_id
-        ? 'stripe'
-        : latest?.payos_order_code
-          ? 'payos'
-          : 'vietqr';
+      const gateway: IssuedRecord['gateway'] = latest?.payos_order_code
+        ? 'payos'
+        : 'vietqr';
 
-      // Compute price + VAT split. Round to the nearest VND — PayOS and
-      // Stripe are both happy with integers, and so is the user.
+      // Compute price + VAT split. Round to the nearest VND — active
+      // providers use integer amounts, and so does the user.
       const monthlyVnd = PLAN_PRICES_VND[sub.plan]?.monthly ?? 0;
       if (monthlyVnd <= 0) {
         errors.push({

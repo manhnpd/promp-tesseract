@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'currency_not_supported',
-        message: 'SePay chỉ hỗ trợ VND. Vui lòng dùng Stripe cho thanh toán quốc tế.',
+        message: 'SePay hiện chỉ hỗ trợ thanh toán bằng VND.',
       },
       { status: 400 },
     );

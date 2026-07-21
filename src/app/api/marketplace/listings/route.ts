@@ -5,7 +5,6 @@ import {
   dataCreateListing,
   dataListPublishedListings,
   dataListSellerListings,
-  dataGetConnectAccount,
   dataUpdateListing,
 } from '@/lib/marketplace/queries';
 import { isValidPrice } from '@/lib/marketplace/fee';
@@ -58,20 +57,7 @@ export async function POST(req: NextRequest) {
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  // Must have a Connect account with charges_enabled
-  const account = await dataGetConnectAccount(Number(user.id));
-  if (!account) {
-    return NextResponse.json(
-      { error: 'no_connect_account', message: 'Vui lòng hoàn tất onboarding Stripe trước.', upgradeUrl: '/seller/onboarding' },
-      { status: 412 },
-    );
-  }
-  if (!account.charges_enabled) {
-    return NextResponse.json(
-      { error: 'connect_pending', message: 'Stripe Connect chưa bật charges. Hoàn tất KYC.', upgradeUrl: '/seller/onboarding' },
-      { status: 412 },
-    );
-  }
+  // Listings are provider-neutral; payment is handled at checkout.
 
   let body: unknown;
   try {

@@ -2,7 +2,7 @@
  * Subscription + token quota system.
  *
  * Two parallel concepts:
- * 1. `subscriptions` table — Stripe-backed plan (free / pro / team)
+ * 1. `subscriptions` table — plan state (free / pro / team)
  * 2. `users` columns — `role` (user | admin), `tokens_used`, `tokens_quota`, `tokens_reset_at`
  *
  * Token quota resets monthly. Per-plan quotas:
@@ -33,11 +33,7 @@ export interface Subscription {
   plan: Plan;
   status: 'active' | 'canceled' | 'past_due' | 'incomplete';
   current_period_end: number | null;
-  stripe_customer_id: string | null;
-  stripe_subscription_id: string | null;
-  /** Phase 5 dunning counter. Incremented on `invoice.payment_failed`,
-   *  reset on `invoice.payment_succeeded`. Persisted on the
-   *  subscriptions row alongside the rest of the Stripe state. */
+  /** Number of consecutive payment failures recorded for this account. */
   payment_failed_count: number;
 }
 
@@ -52,12 +48,11 @@ export interface UserAccount {
   tokens_reset_at: string;
   subscription_status: Subscription['status'] | null;
   current_period_end: number | null;
-  /** Phase 5: dunning counter. Increments on `invoice.payment_failed`,
-   *  resets on `invoice.payment_succeeded`. */
+  /** Dunning counter. Increments when a payment fails and resets on success. */
   payment_failed_count: number;
   /** Phase 3 (Agent 4): ISO timestamp of the user's most recent VietQR
    *  row that did NOT land in `confirmed`. Used by the VietQR retry
-   *  banner (mirrors `payment_failed_count` for the Stripe flow).
+   *  banner.
    *  `null` if the user has never started a VietQR session. */
   vietqr_last_failed_at: string | null;
   /** Phase 3 (Agent 4): most-recent non-confirmed VietQR order_code, if
@@ -133,14 +128,9 @@ export async function ensureBillingSchema(): Promise<void> {
     /* index may already exist */
   }
 
-  // #42: Stripe webhook dedup. Insert the event_id at the end of the
-  // handler; the webhook route checks this table first and short-circuits
-  // replays. PRIMARY KEY on event_id makes the post-handler INSERT
-  // safe under concurrent retries (only the first one wins).
-  // The same table is reused for PayOS + VND-provider dedup: we use
-  // the gateway-prefixed `event_id` (`stripe:evt_xxx`, `payos:<sha256>`,
-  // `momo:orderId`, `vnpay:txnRef`, `sepay:orderId`) so a single
-  // dedup table covers every provider.
+  // Webhook deduplication ledger. The same table is reused for PayOS and
+  // VND-provider dedup with gateway-prefixed event IDs, so one ledger covers
+  // every active payment provider.
   await db.queryRun(`
     CREATE TABLE IF NOT EXISTS processed_events (
       event_id TEXT PRIMARY KEY,
@@ -152,7 +142,7 @@ export async function ensureBillingSchema(): Promise<void> {
   // Idempotent ALTER — wrapped in try/catch since the column may already exist.
   try {
     await db.queryRun(
-      `ALTER TABLE processed_events ADD COLUMN gateway TEXT DEFAULT 'stripe'`,
+      `ALTER TABLE processed_events ADD COLUMN gateway TEXT DEFAULT 'unknown'`,
     );
   } catch {
     /* column already exists */
@@ -178,11 +168,9 @@ export async function ensureBillingSchema(): Promise<void> {
     )
   `);
 
-  // Phase 3 — VAT invoices. Owned by Agent 1 (foundation); consumed by
-  // Agent 2 (API routes), Agent 3 (refunds / PayOS sync), Agent 4 (email
-  // + PDF rendering). Each invoice is uniquely numbered via
-  // `invoice_counters` (monotonic per UTC month) and pinned to a Stripe
-  // or PayOS reference for reconciliation.
+  // Phase 3 — VAT invoices. Each invoice is uniquely numbered via
+  // `invoice_counters` (monotonic per UTC month) and pinned to a payment
+  // provider reference for reconciliation.
   await db.queryRun(`
     CREATE TABLE IF NOT EXISTS invoices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -377,22 +365,6 @@ export const MODEL_LABELS: Record<AIModel, string> = {
 };
 
 /* ====================================================================== */
-/*  Stripe plumbing (no-op when STRIPE_SECRET_KEY missing)                */
-/* ====================================================================== */
-
-export function hasStripe(): boolean {
-  return !!process.env.STRIPE_SECRET_KEY;
-}
-
-export function getStripe() {
-  if (!hasStripe()) return null;
-  const Stripe = require('stripe');
-  return new Stripe(process.env.STRIPE_SECRET_KEY!, {
-    apiVersion: '2025-04-30.basil',
-  });
-}
-
-/* ====================================================================== */
 /*  Read helpers                                                          */
 /* ====================================================================== */
 
@@ -405,8 +377,8 @@ export async function getSubscription(userId: number): Promise<Subscription | nu
 }
 
 /**
- * Phase 5 dunning: increment the failed-payment counter for a user.
- * Called from /api/stripe/webhook on `invoice.payment_failed`.
+ * Payment failure counter for the account. This is used by the
+ * provider-agnostic dunning dashboard and reminder route.
  */
 export async function incrementPaymentFailed(userId: number): Promise<void> {
   await ensureBillingSchema();
@@ -443,24 +415,16 @@ export async function resetPaymentFailed(userId: number): Promise<void> {
 /**
  * Check whether a webhook event has already been processed.
  *
- * Each caller passes a `gateway` (`stripe`, `payos`, `momo`, `vnpay`,
- * `sepay`, `mp_stripe`, `casso`) and a stable `eventId` per provider:
- *   - Stripe    → `evt_xxx`
- *   - Stripe MP → `evt_xxx` (namespace via `mp_stripe`)
- *   - PayOS     → `<sha256 of data + signature>`
- *   - MoMo      → `<orderId>:<transId>`
- *   - VNPay     → `<txnRef>:<payDate>`
- *   - SePay     → `<orderId>:<reference>`
- *   - Casso     → `<tid>:<description>`
- *
- * Returns true if the event_id is already in `processed_events` — the
- * caller should short-circuit (ack the gateway and skip the handler).
+ * Each caller passes a `gateway` (`payos`, `momo`, `vnpay`, `sepay`,
+ * `casso`) and a stable `eventId` per provider. Returns true if the
+ * event_id is already in `processed_events` — the caller should
+ * short-circuit (ack the gateway and skip the handler).
  *
  * Use `recordWebhookEvent` after the handler completes to mark it
  * processed for future replays.
  */
 export async function isWebhookEventProcessed(
-  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
+  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
   eventId: string,
 ): Promise<boolean> {
   await ensureBillingSchema();
@@ -478,7 +442,7 @@ export async function isWebhookEventProcessed(
  * the next retry will hit `isWebhookEventProcessed` and short-circuit.
  */
 export async function recordWebhookEvent(
-  gateway: 'stripe' | 'mp_stripe' | 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
+  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
   eventId: string,
   type: string,
 ): Promise<void> {

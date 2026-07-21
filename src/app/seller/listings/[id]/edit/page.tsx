@@ -4,7 +4,7 @@ import nextDynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
-import { dataGetConnectAccount, dataGetListing } from '@/lib/marketplace/queries';
+import { dataGetListing } from '@/lib/marketplace/queries';
 import type { ListingInitialState } from '@/components/marketplace/NewListingForm';
 
 const NewListingForm = nextDynamic(
@@ -50,12 +50,6 @@ export default async function EditListingPage({ params }: PageProps) {
     // Should be redundant given dataGetListing's owner check, but
     // defense-in-depth.
     redirect('/seller/listings');
-  }
-
-  // Seller must still have an active Connect account to update listings.
-  const account = await dataGetConnectAccount(Number(user.id));
-  if (!account) {
-    redirect('/seller/onboarding');
   }
 
   // The form's ListingInitialState narrows a couple of fields relative to

@@ -31,7 +31,7 @@ export function BillingSuccessClient() {
   const sessionId = searchParams.get('session_id');
   /** `?vietqr=1` is set by /billing/vietqr-pay when user clicks
    *  "Tôi đã thanh toán". Tells us the success page to expect a delayed
-   *  admin-confirmed activation, not a Stripe webhook. */
+   *  admin-confirmed activation, not an instant webhook. */
   const isVietQr = searchParams.get('vietqr') === '1';
 
   const [status, setStatus] = useState<Status>('polling');
@@ -40,7 +40,7 @@ export function BillingSuccessClient() {
   const [copied, setCopied] = useState(false);
 
   // Poll /api/auth/me until plan != 'free'.
-  //  - Stripe (default): webhook fires within seconds → 30s budget.
+  //  - PayOS (default): webhook fires within seconds → 30s budget.
   //  - VietQR (?vietqr=1): admin manually confirms after seeing the bank
   //    transfer → can take minutes to hours. We poll for 5 min before
   //    giving up and showing the "pending confirmation" panel.

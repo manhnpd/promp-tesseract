@@ -26,7 +26,7 @@ admin tooling, discoverability).
 
 - Visual redesign of the detail modal (the user has been iterating
   on this recently and we have a working holographic design)
-- Stripe / payment changes
+- Payment changes
 - Any DB migrations that affect existing template data (we add
   fields, don't drop or rename)
 - New templates content (focus is on the surrounding system)

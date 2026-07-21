@@ -2,9 +2,9 @@
  * POST /api/billing/refund-vnd
  *
  * Admin-only manual refund for a VietQR-backed (admin-confirmed) payment.
- * Unlike Stripe and PayOS refunds, this endpoint does NOT call any
- * gateway — VietQR is a QR image + bank transfer, and the only way to
- * actually move money back is via the bank's own app. The endpoint:
+ * This endpoint does NOT call any gateway — VietQR is a QR image + bank
+ * transfer, and the only way to actually move money back is via the bank's
+ * own app. The endpoint:
  *
  *   1. Marks the vietqr_payments row as 'refunded'.
  *   2. Flips the matching invoices row (if any) to 'refunded'.

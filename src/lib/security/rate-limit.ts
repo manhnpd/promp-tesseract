@@ -40,10 +40,9 @@ export const BUCKETS: BucketConfig[] = [
     limit: 5,
     windowSec: 60, // 1 minute
   },
-  // High #9: exempt gateway webhooks + cron from the rate limiter.
-  // - Stripe webhook: gateways retry on non-2xx, so 429ing them causes
-  //   infinite retry loops.
-  // - Payment-gateway IPNs (VNPay / MoMo / SePay): same — non-2xx retries.
+  // High #9: exempt payment webhooks + cron from the rate limiter.
+  // - Payment-gateway IPNs (VNPay / MoMo / SePay): gateways retry on
+  //   non-2xx, so 429ing them causes retry loops.
   // - Cron: Vercel cron worker fires from a fixed IP at unpredictable times;
   //   if the bucket were shared with /api/* user traffic, the cron could
   //   trip itself, or user traffic could eat the cron slot.
@@ -54,7 +53,7 @@ export const BUCKETS: BucketConfig[] = [
     bucket: 'api-general',
     match: (p) =>
       /^\/api\//.test(p) &&
-      !/^\/api\/(stripe\/webhook|payment\/(vnpay|momo|sepay)\/(ipn|webhook|return)|cron\/|auth\/oauth\/)/.test(p),
+      !/^\/api\/(payment\/(vnpay|momo|sepay)\/(ipn|webhook|return)|cron\/|auth\/oauth\/)/.test(p),
     limit: 60,
     windowSec: 60, // 1 minute
   },

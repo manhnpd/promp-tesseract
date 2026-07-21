@@ -104,7 +104,7 @@ export default async function ListingDetailPage({ params, searchParams }: PagePr
               </Link>
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 <ShieldCheck className="mr-1 inline h-3 w-3" />
-                Thanh toán an toàn qua Stripe (thẻ quốc tế), VNPay/MoMo/SePay (ngân hàng/ví VN). Seller nhận 70%.
+                Thanh toán an toàn qua VNPay/MoMo/SePay (ngân hàng/ví VN). Seller nhận 70%.
               </p>
             </div>
           ) : (

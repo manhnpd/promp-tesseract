@@ -30,11 +30,6 @@ describe('csp', () => {
     expect(csp).toContain('https://generativelanguage.googleapis.com');
   });
 
-  it('production: lists Stripe origins', () => {
-    const csp = buildProductionCsp('abc');
-    expect(csp).toContain('https://js.stripe.com');
-    expect(csp).toContain('https://hooks.stripe.com');
-  });
 
   it('production: denies framing via frame-ancestors', () => {
     const csp = buildProductionCsp('abc');

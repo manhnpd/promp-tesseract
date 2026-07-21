@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
  *   - MRR (current + 6-month trend)
  *   - ARPU (revenue / paying users this month)
  *   - Conversion funnel (4 stages, derived from audit + subscriptions)
- *   - Provider mix (Stripe / PayOS / VietQR share of paid invoices)
+ *   - Provider mix (PayOS / VietQR share of paid invoices)
  *   - Dunning queue (subs with payment_failed_count > 0)
  *
  * Each underlying call is independently try/caught inside the metrics

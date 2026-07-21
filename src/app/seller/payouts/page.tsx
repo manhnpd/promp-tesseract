@@ -46,7 +46,7 @@ export default async function PayoutsPage() {
           Payouts
         </h1>
         <p className="mt-2 text-muted-foreground">
-          Stripe tự động payout số dư về tài khoản ngân hàng của bạn theo lịch đã cấu hình (thường hàng tuần).
+          Số dư được admin xử lý payout thủ công theo lịch đã cấu hình (thường hàng tuần).
         </p>
 
         {/* Summary */}

@@ -4,11 +4,11 @@
  * CheckoutShell — the unified entry for /billing/checkout.
  *
  * Reads ?provider= from the URL and dispatches to the matching provider
- * client. If provider is missing or invalid, redirects to /pricing via a
- * client-side navigation (must run inside a useEffect to avoid SSR loops).
+ * client. If provider is missing or invalid (or is the now-removed
+ * 'stripe' option), redirects to /pricing via a client-side navigation
+ * (must run inside a useEffect to avoid SSR loops).
  *
  * Provider routing:
- *   ?provider=stripe  → <StripeCheckout />  (Stripe Checkout Session)
  *   ?provider=payos   → <PayOSCheckout />   (PayOS redirect-to-checkoutUrl)
  *   ?provider=vietqr  → <VietQRCheckout />  (renders <VietQrContent />)
  *
@@ -17,10 +17,10 @@
  * have to forward them. All query strings are preserved by Next's router
  * when the user lands here.
  *
- * Each provider client is lazy-imported so the unused 2/3 of the
- * checkout bundle never ship to the chosen provider's flow. (Stripe and
- * PayOS both pull in heavy SDK-shaped helpers; VietQR is tiny but
- * loads qrcode + VietQrContent which itself reaches for `next/image`.)
+ * Each provider client is lazy-imported so the unused chunk of the
+ * checkout bundle never ships to the chosen provider's flow. (PayOS
+ * pulls in heavy SDK-shaped helpers; VietQR is tiny but loads qrcode
+ * + VietQrContent which itself reaches for `next/image`.)
  */
 
 import { Suspense, useEffect } from 'react';
@@ -31,10 +31,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 // them — they're each their own dynamic() boundary, so the static
 // analyzer can split them into separate chunks and the matching one
 // arrives only after the URL provider is resolved.
-const StripeCheckout = dynamic(
-  () => import('./StripeCheckout').then((m) => m.StripeCheckout),
-  { ssr: false, loading: () => null },
-);
 const PayOSCheckout = dynamic(
   () => import('./PayOSCheckout').then((m) => m.PayOSCheckout),
   { ssr: false, loading: () => null },
@@ -44,10 +40,10 @@ const VietQRCheckout = dynamic(
   { ssr: false, loading: () => null },
 );
 
-type Provider = 'stripe' | 'payos' | 'vietqr';
+type Provider = 'payos' | 'vietqr';
 
 function isProvider(v: string | null): v is Provider {
-  return v === 'stripe' || v === 'payos' || v === 'vietqr';
+  return v === 'payos' || v === 'vietqr';
 }
 
 function CheckoutShellInner() {
@@ -60,6 +56,10 @@ function CheckoutShellInner() {
   const plan: 'pro' | 'team' = planParam === 'team' ? 'team' : 'pro';
 
   useEffect(() => {
+    // Stripe is no longer a payment option — any old ?provider=stripe
+    // link (from a bookmark, an external email, or a leftover CTA) is
+    // bounced back to /pricing so the user lands somewhere sensible
+    // instead of staring at a blank page.
     if (!isProvider(provider)) {
       router.replace('/pricing');
     }
@@ -71,9 +71,6 @@ function CheckoutShellInner() {
     return null;
   }
 
-  if (provider === 'stripe') {
-    return <StripeCheckout plan={plan} />;
-  }
   if (provider === 'payos') {
     // PayOSCheckout reads `status` from useSearchParams itself, so the
     // shell doesn't need to forward anything.

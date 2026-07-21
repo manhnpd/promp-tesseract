@@ -12,10 +12,9 @@
 Defenses that already exist (no action needed):
 - `SameSite=lax` on the iron-session cookie (limits simple form-POST CSRF but not all vectors; e.g. top-level navigation with method=POST in some browsers is still allowed)
 - `state` parameter in the OAuth flow (`src/lib/oauth.ts`) protects the callback URL
-- Stripe signs webhooks with `Stripe-Signature` (not session-based)
 - `pt_session` cookie is `httpOnly` so JS can't read it directly — but the browser still attaches it to cross-site form posts
 
-What's missing: a defense for non-auth, non-Stripe, non-OAuth state-changing endpoints. Spec for that, below.
+What's missing: a defense for non-auth, non-OAuth state-changing endpoints. Spec for that, below.
 
 ## 2. Goals
 
@@ -106,7 +105,6 @@ const EXEMPT_PATHS = [
   '/api/auth/reset',
   '/api/auth/oauth/',        // OAuth callback has its own `state` param
   '/api/csrf',
-  '/api/stripe/webhook',     // Stripe-signed
   '/api/cron/',              // CRON_SECRET bearer
 ];
 
@@ -201,7 +199,7 @@ The 30-second safety margin ensures the token is still valid at the moment the r
 - POST with valid session and matching token → 200
 - POST with valid session and tampered token → 403
 - GET to any path → 200 (no CSRF check)
-- POST to `/api/stripe/webhook` with valid Stripe signature but no CSRF token → 200 (exempt)
+- POST to a signed payment webhook with no CSRF token → 200 (exempt)
 
 ### E2E
 
@@ -258,6 +256,6 @@ The 30-second safety margin ensures the token is still valid at the moment the r
 - [ ] Unit tests pass: csrf.test.ts
 - [ ] Integration tests pass: csrf.middleware.integration.test.ts
 - [ ] E2E: `curl -X POST` with valid token → 200; without → 403
-- [ ] Exempted routes still work without token (stripe webhook, /api/csrf, oauth callback)
+- [ ] Exempted routes still work without token (payment webhook, /api/csrf, oauth callback)
 - [ ] Manual: cross-origin form post from `attacker.com` blocked by browser
 - [ ] After 24h of production, zero unexpected 403s in logs

@@ -5,8 +5,7 @@
  *
  * 1. `generateInvoiceNumber()` — atomic, monotonic per-period counter
  *    ('PT-YYYYMM-NNNN'). Uses the `invoice_counters` table with a
- *    SELECT-then-UPDATE inside `withTransaction` so concurrent calls
- *    (e.g. two Stripe webhooks landing at the same time) get
+ *    SELECT-then-UPDATE inside `withTransaction` so concurrent calls get
  *    sequential numbers without races.
  *
  * 2. `formatVatInvoice()` — Vietnamese VAT invoice HTML + plaintext.

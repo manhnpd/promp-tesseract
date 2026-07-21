@@ -55,11 +55,11 @@ export default async function MarketplacePage({ searchParams }: SearchParams) {
               Marketplace
             </h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">
-              Mua prompt chất lượng cao từ cộng đồng — thanh toán qua Stripe, seller nhận 70% doanh thu.
+              Mua prompt chất lượng cao từ cộng đồng — seller nhận 70% doanh thu.
             </p>
           </div>
           <Link
-            href="/seller/onboarding"
+            href="/seller"
             className="inline-flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20"
           >
             <Sparkles className="h-4 w-4" />

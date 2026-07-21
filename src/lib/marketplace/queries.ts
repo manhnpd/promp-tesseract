@@ -1,5 +1,5 @@
 /**
- * Marketplace queries — listings + sales + payouts + Stripe Connect accounts.
+ * Marketplace queries — listings + sales + payouts.
  * All write paths use parameterized SQL via queryRun; reads via queryOne/queryAll.
  */
 
@@ -28,25 +28,12 @@ export interface MarketplaceListing {
   seller_email?: string;
 }
 
-export interface StripeConnectAccount {
-  user_id: number;
-  stripe_account_id: string;
-  charges_enabled: boolean;
-  payouts_enabled: boolean;
-  details_submitted: boolean;
-  country: string | null;
-  default_currency: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface MarketplaceSale {
   id: number;
   listing_id: number;
   buyer_id: number;
   seller_id: number;
-  payment_method: 'stripe' | 'vnpay' | 'momo' | 'sepay';
-  stripe_payment_intent_id: string | null;
+  payment_method: 'vnpay' | 'momo' | 'sepay';
   vnpay_txn_ref: string | null;
   momo_order_id: string | null;
   momo_trans_id: string | null;
@@ -239,67 +226,6 @@ export async function dataListSellerListings(sellerId: number): Promise<Marketpl
   return rows.map(rowToListing);
 }
 
-// Stripe Connect accounts
-export async function dataGetConnectAccount(userId: number): Promise<StripeConnectAccount | null> {
-  const row = await queryOne<Record<string, unknown>>(
-    `SELECT * FROM stripe_connect_accounts WHERE user_id = ?`,
-    [userId],
-  );
-  if (!row) return null;
-  return {
-    user_id: Number(row.user_id),
-    stripe_account_id: String(row.stripe_account_id),
-    charges_enabled: Number(row.charges_enabled) === 1,
-    payouts_enabled: Number(row.payouts_enabled) === 1,
-    details_submitted: Number(row.details_submitted) === 1,
-    country: row.country ? String(row.country) : null,
-    default_currency: row.default_currency ? String(row.default_currency) : null,
-    created_at: String(row.created_at),
-    updated_at: String(row.updated_at),
-  };
-}
-
-export async function dataUpsertConnectAccount(args: {
-  userId: number;
-  stripeAccountId: string;
-  chargesEnabled?: boolean;
-  payoutsEnabled?: boolean;
-  detailsSubmitted?: boolean;
-  country?: string | null;
-  defaultCurrency?: string | null;
-}): Promise<void> {
-  const existing = await dataGetConnectAccount(args.userId);
-  if (existing) {
-    await queryRun(
-      `UPDATE stripe_connect_accounts
-       SET charges_enabled = ?, payouts_enabled = ?, details_submitted = ?, country = ?, default_currency = ?, updated_at = datetime('now')
-       WHERE user_id = ?`,
-      [
-        args.chargesEnabled ? 1 : 0,
-        args.payoutsEnabled ? 1 : 0,
-        args.detailsSubmitted ? 1 : 0,
-        args.country ?? null,
-        args.defaultCurrency ?? null,
-        args.userId,
-      ],
-    );
-  } else {
-    await queryRun(
-      `INSERT INTO stripe_connect_accounts (user_id, stripe_account_id, charges_enabled, payouts_enabled, details_submitted, country, default_currency)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        args.userId,
-        args.stripeAccountId,
-        args.chargesEnabled ? 1 : 0,
-        args.payoutsEnabled ? 1 : 0,
-        args.detailsSubmitted ? 1 : 0,
-        args.country ?? null,
-        args.defaultCurrency ?? null,
-      ],
-    );
-  }
-}
-
 // Sales
 export interface CreateSaleArgs {
   listingId: number;
@@ -308,8 +234,7 @@ export interface CreateSaleArgs {
   amountCents: number;
   platformFeeCents: number;
   currency: string;
-  paymentMethod: 'stripe' | 'vnpay' | 'momo' | 'sepay';
-  stripePaymentIntentId?: string | null;
+  paymentMethod: 'vnpay' | 'momo' | 'sepay';
   vnpayTxnRef?: string | null;
   momoOrderId?: string | null;
   sepayOrderId?: string | null;
@@ -317,13 +242,12 @@ export interface CreateSaleArgs {
 
 export async function dataCreateSale(args: CreateSaleArgs): Promise<MarketplaceSale> {
   const result = await queryRun(
-    `INSERT INTO marketplace_sales (listing_id, buyer_id, seller_id, stripe_payment_intent_id, payment_method, vnpay_txn_ref, momo_order_id, sepay_order_id, amount_cents, platform_fee_cents, currency, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    `INSERT INTO marketplace_sales (listing_id, buyer_id, seller_id, payment_method, vnpay_txn_ref, momo_order_id, sepay_order_id, amount_cents, platform_fee_cents, currency, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
     [
       args.listingId,
       args.buyerId,
       args.sellerId,
-      args.stripePaymentIntentId ?? null,
       args.paymentMethod,
       args.vnpayTxnRef ?? null,
       args.momoOrderId ?? null,
@@ -337,27 +261,6 @@ export async function dataCreateSale(args: CreateSaleArgs): Promise<MarketplaceS
     `SELECT * FROM marketplace_sales WHERE id = ?`,
     [Number(result.lastInsertRowid)],
   ))!;
-}
-
-/**
- * Mark a Stripe sale as succeeded (called from webhook via PaymentIntent id).
- */
-export async function dataMarkSaleSucceeded(paymentIntentId: string): Promise<MarketplaceSale | null> {
-  await queryRun(
-    `UPDATE marketplace_sales SET status = 'succeeded', license_granted_at = datetime('now') WHERE stripe_payment_intent_id = ?`,
-    [paymentIntentId],
-  );
-  const sale = await queryOne<MarketplaceSale>(
-    `SELECT * FROM marketplace_sales WHERE stripe_payment_intent_id = ?`,
-    [paymentIntentId],
-  );
-  if (sale) {
-    await queryRun(
-      `UPDATE marketplace_listings SET purchase_count = purchase_count + 1 WHERE id = ?`,
-      [sale.listing_id],
-    );
-  }
-  return sale;
 }
 
 /**
@@ -549,7 +452,7 @@ export async function dataClearSaleDisputed(saleId: number): Promise<void> {
   );
 }
 
-/** Mark a sale as refunded (admin-triggered or Stripe automatic). */
+/** Mark a sale as refunded (admin-triggered or provider automatic). */
 export async function dataMarkSaleRefunded(
   saleId: number,
   refundId: string,

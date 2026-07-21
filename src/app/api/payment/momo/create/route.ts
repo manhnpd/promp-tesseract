@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'currency_not_supported',
-        message: 'MoMo chỉ hỗ trợ VND. Vui lòng dùng Stripe cho thanh toán quốc tế.',
+        message: 'MoMo hiện chỉ hỗ trợ thanh toán bằng VND.',
       },
       { status: 400 },
     );

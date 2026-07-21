@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Store, Plus, ListChecks, Wallet, AlertCircle } from 'lucide-react';
+import { Store, Plus, ListChecks, Wallet } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { dataGetUser } from '@/lib/data';
-import { dataGetConnectAccount, dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
+import { dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -24,11 +24,9 @@ export default async function SellerDashboard() {
   const user = await dataGetUser();
   if (!user) redirect('/login?next=/seller');
 
-  const account = await dataGetConnectAccount(Number(user.id));
   const listings = await dataListSellerListings(Number(user.id));
   const earnings = await dataSellerEarnings(Number(user.id));
 
-  const ready = !!account?.charges_enabled;
   const publishedCount = listings.filter((l) => l.status === 'published').length;
   const draftCount = listings.filter((l) => l.status === 'draft').length;
 
@@ -43,34 +41,10 @@ export default async function SellerDashboard() {
               Seller Dashboard
             </h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">
-              Bán prompt cho cộng đồng — Stripe Connect xử lý thanh toán, bạn nhận 70% doanh thu.
+              Bán prompt cho cộng đồng — bạn nhận 70% doanh thu.
             </p>
           </div>
         </div>
-
-        {/* Onboarding callout */}
-        {!ready ? (
-          <section className="mt-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
-              <div className="flex-1">
-                <h2 className="font-semibold text-amber-900 dark:text-amber-200">
-                  Hoàn tất Stripe Connect để bắt đầu bán
-                </h2>
-                <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                  Bạn cần một tài khoản Stripe Connect Express với thông tin KYC đã submit.
-                  Quá trình mất khoảng 5 phút.
-                </p>
-                <Link
-                  href="/seller/onboarding"
-                  className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg bg-amber-600 px-5 text-sm font-semibold text-white hover:bg-amber-700"
-                >
-                  Bắt đầu onboarding →
-                </Link>
-              </div>
-            </div>
-          </section>
-        ) : null}
 
         {/* Earnings summary */}
         <section className="mt-6 grid gap-3 sm:grid-cols-4">
@@ -85,7 +59,7 @@ export default async function SellerDashboard() {
             icon={<Wallet className="h-4 w-4 text-amber-500" />}
             label="Sẽ payout (70%)"
             value={formatPrice(earnings.pendingPayoutsCents)}
-            sub="Stripe auto-payout hàng tuần"
+            sub="Payout theo lịch admin"
           />
           <StatCard
             icon={<Store className="h-4 w-4 text-primary" />}
@@ -99,15 +73,13 @@ export default async function SellerDashboard() {
         <section className="mt-10">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-muted-foreground">Listings của bạn</h2>
-            {ready ? (
-              <Link
-                href="/seller/listings/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Tạo listing
-              </Link>
-            ) : null}
+            <Link
+              href="/seller/listings/new"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tạo listing
+            </Link>
           </div>
 
           {listings.length === 0 ? (

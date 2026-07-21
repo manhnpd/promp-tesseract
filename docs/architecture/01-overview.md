@@ -2,7 +2,7 @@
 
 > **Tác giả:** PM lead · **Ngày:** 2026-07-07 · **Phiên bản:** 1.0
 > **Trạng thái:** Live (production: https://promp-tesseract.vercel.app)
-> **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 3 · libSQL/Turso · iron-session · Stripe · Google/GitHub OAuth · Gemini 2.5 Flash
+> **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 3 · libSQL/Turso · iron-session · Google/GitHub OAuth · Gemini 2.5 Flash
 
 ---
 
@@ -42,8 +42,8 @@
    └────────────────────┘                                                       │
                                                                                  │
    ┌────────────────┐         ┌─────────────────────┐         ┌──────────────────────┐
-   │   PAYMENT       │ 1:N ───▶│   SUBSCRIPTION      │ 1:1 ───▶│  STRIPE_CUSTOMER      │
-   │ (thanh toán)    │         │  (gói đăng ký)       │         │  (id KH Stripe)        │
+   │   PAYMENT       │ 1:N ───▶│   SUBSCRIPTION      │ 1:1 ───▶│  PAYMENT_ACCOUNT      │
+   │ (thanh toán)    │         │  (gói đăng ký)       │         │  (gateway metadata)    │
    └──────┬─────────┘         └─────────────────────┘         └──────────────────────┘
           │ 1:N
           ▼
@@ -65,7 +65,7 @@
 4. **Folder** — thư mục tổ chức prompts
 5. **EnhancementRun** — mỗi lần user bấm "Tối ưu prompt" tạo 1 record
 6. **AIResponse** — output thô từ LLM
-7. **Payment** — giao dịch thanh toán (Stripe hoặc VietQR)
+7. **Payment** — giao dịch thanh toán (PayOS, VietQR, or Casso)
 8. **Subscription** — gói đăng ký (Free / Pro / Team)
 9. **AuditLog** — log mọi hành động quan trọng (admin actions, oauth login, billing events)
 
@@ -101,7 +101,7 @@ Lưu thông tin tài khoản + quota token + role admin.
 
 #### 1.2.2. Bảng `subscriptions`
 
-Lưu thông tin gói đăng ký (Stripe-backed).
+Lưu thông tin gói đăng ký (gateway-backed).
 
 | Thuộc tính | Kiểu | Ràng buộc | Mô tả |
 |---|---|---|---|
@@ -109,8 +109,8 @@ Lưu thông tin gói đăng ký (Stripe-backed).
 | `plan` | TEXT | NOT NULL, DEFAULT 'free' | `'free' \| 'pro' \| 'team'` |
 | `status` | TEXT | NOT NULL, DEFAULT 'active' | `'active' \| 'canceled' \| 'past_due' \| 'incomplete'` |
 | `current_period_end` | INTEGER | NULL | Unix timestamp |
-| `stripe_customer_id` | TEXT | NULL | Stripe customer ID |
-| `stripe_subscription_id` | TEXT | NULL | Stripe subscription ID |
+| `stripe_customer_id` | TEXT | NULL | LEGACY — retained for historical data compatibility; unused |
+| `stripe_subscription_id` | TEXT | NULL | LEGACY — retained for historical data compatibility; unused |
 | `updated_at` | TEXT | NOT NULL, DEFAULT now | ISO date |
 
 **Quan hệ:** `users 1—1 subscriptions` (qua `user_id`)
@@ -302,7 +302,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 - ✅ Hỗ trợ 3 LLM: Gemini 2.5 Flash (free), Claude Haiku 4.5, GPT-4o mini (Pro+)
 - ✅ Account system: email/password + Google OAuth + GitHub OAuth
 - ✅ 3 gói: Free (50K tokens/tháng), Pro ($9/tháng, 1M tokens), Team ($29/user/tháng)
-- ✅ Stripe Checkout (thẻ quốc tế) + VietQR (chuyển khoản ngân hàng VN)
+- ✅ PayOS + VietQR/Casso (Vietnamese bank transfer payments)
 - ✅ Token quota tracking theo tháng, tự reset
 - ✅ Public Gallery (community-driven)
 - ✅ Save prompt + organize với Tags + Folders
@@ -327,14 +327,16 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 
 - **4 prompt engineering framework** (CO-STAR, CRISPE, RISEN, APE) — best practices từ cộng đồng prompt engineering
 - **3 LLM provider** (Gemini, Claude, GPT) — fallback tự động nếu 1 provider fail
-- **Subscription system** (Stripe + VietQR) — freemium model với quota theo tháng
+- **Subscription system** (PayOS + VietQR/Casso) — freemium model với quota theo tháng
+
 - **Social features** (Gallery, Like) — community-driven
 
 **Tech stack:**
 - **Frontend:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · Recharts
 - **Backend:** Next.js API routes (Node.js runtime) · iron-session (auth) · Zod (validation)
 - **Database:** libSQL (Turso production, SQLite local dev) — single source of truth
-- **Payments:** Stripe (international) + mock gateway (dev) + VietQR (Vietnam)
+- **Payments:** PayOS + VietQR/Casso (Vietnamese bank transfer)
+
 - **Auth:** Email/password (bcrypt) + Google OAuth 2.0 + GitHub OAuth
 - **AI:** Multi-provider via `callWithFallback()` — try preferred, fall back to others on error
 - **Hosting:** Vercel (auto-deploy from GitHub main)
@@ -390,7 +392,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 | FR-3.5 | Per-user model gate (Free chỉ dùng được Gemini) |
 | FR-3.6 | Per-IP rate limit cho anonymous users (15 enhance/day) |
 | FR-3.7 | Per-user token limit (atomic UPDATE with WHERE guard) |
-| FR-3.8 | Upgrade flow: Stripe Checkout → success URL → webhook updates plan |
+| FR-3.8 | Upgrade flow: PayOS webhook → success response → plan updates |
 | FR-3.9 | Upgrade flow: VietQR → admin manually confirms → plan updates |
 | FR-3.10 | (Removed) Mock upgrade was removed in favor of real payment only |
 
@@ -457,8 +459,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 | **NFR-7: Observability** | Every API route logs errors to Vercel | try/catch |
 | | Audit log for security-relevant events | audit_log table |
 | **NFR-8: Compliance** | GDPR: data export + right to be forgotten | (planned) |
-| | PCI DSS SAQ A (Stripe Checkout hosted) | Stripe compliance |
-| | Tax via Stripe Tax (planned) | Stripe dashboard |
+| | Payment compliance for hosted/local flows | Gateway operations |
 
 ---
 
@@ -471,7 +472,7 @@ Lưu mỗi lần user tạo prompt mới (save từ enhance flow hoặc batch).
 | Bảng | Mục đích | Owner | Quan hệ |
 |---|---|---|---|
 | `users` | Tài khoản + quota + role | Core | 1:N → prompts, tags, folders, vietqr_payments, subscriptions |
-| `subscriptions` | Stripe plan metadata | Billing | 1:1 → users |
+| `subscriptions` | Gateway plan metadata; legacy card-provider IDs retained but unused | Billing | 1:1 → users |
 | `prompts` | Mỗi lần enhance = 1 row | Core | N:1 → users, N:1 → folders, M:N → tags |
 
 #### 2.5.2. Bảng phụ (Auxiliary)
@@ -521,7 +522,7 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
 │              │◀─────────────────────────────────────────────────┤  (Vercel)   │
 │              │   3. HTTP-only session cookie (set)               │              │
 │              │◀─────────────────────────────────────────────────┤              │
-│              │   4. Subscribe → Stripe webhook OR mock upgrade   │              │
+│              │   4. Subscribe → PayOS / VietQR webhook        │              │
 │              ├─────────────────────────────────────────────────▶│              │
 │              │                                                  │              │
 │              │   5. Browse public gallery                        │              │
@@ -534,9 +535,9 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
                                             │                           │                │
                                             ▼                           ▼                ▼
                                      ┌─────────────┐           ┌──────────────┐  ┌──────────────┐
-                                     │  Turso DB   │           │   Gemini API  │  │ Stripe API   │
-                                     │  (libSQL)   │           │  (gemini-flash│  │ (Checkout +  │
-                                     │             │           │   default)    │  │  Webhook)    │
+                                     │  Turso DB   │           │   Gemini API  │  │ PayOS/Casso  │
+                                     │  (libSQL)   │           │  (gemini-flash│  │ (webhooks)   │
+                                     │             │           │   default)    │  │              │
                                      └─────────────┘           └──────────────┘  └──────────────┘
 ```
 
@@ -544,7 +545,7 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
 
 1. **Submit prompt** — User → API → DB save → Gemini API → DB read model
 2. **Auth flow** — User → /api/auth/login → DB read user → set session cookie
-3. **Subscribe** — User → /api/billing/checkout → Stripe Checkout → Stripe webhook → DB update plan
+3. **Subscribe** — User → `/api/billing/payos-checkout` or `/api/billing/vietqr-checkout` → gateway webhook → DB update plan
 4. **Browse gallery** — User → /api/prompts?scope=public → DB read indexed → return
 5. **OAuth login** — User → /api/auth/oauth/google → Google → exchange code → DB upsert user → set session
 
@@ -642,15 +643,15 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
 │  └────────────┬─────────────────────────────────────┬──────────────┘   │
 │               │                                     │                │
 │  ┌────────────▼─────────────┐  ┌─────────────────▼──────────────┐   │
-│  │  Iron-session (auth)     │  │  Stripe SDK                   │   │
-│  │  Zod (validation)        │  │  (Checkout sessions)         │   │
+│  │  Iron-session (auth)     │  │  Payment gateway clients       │   │
+│  │  Zod (validation)        │  │  (PayOS / Casso webhooks)       │   │
 │  │  bcrypt (password hash)  │  └──────────────────────────────┘   │
 │  └─────────────────────────┘                                       │
 └──────┬─────────────────────────┬──────────────────────────┬──────────┘
        │                         │                          │
        ▼                         ▼                          ▼
 ┌──────────────┐  ┌────────────────────┐  ┌──────────────────┐
-│   Turso     │  │  Gemini 2.5 Flash   │  │  Stripe API       │
+│   Turso     │  │  Gemini 2.5 Flash   │  │ PayOS / Casso    │
 │  (libSQL)   │  │  Claude Haiku 4.5  │  │  (webhook →       │
 │  Production │  │  GPT-4o mini      │  │   update plan)    │
 │             │  │  (callWithFallback)  │  └──────────────────┘
@@ -677,8 +678,8 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
   - Google AI Studio (Gemini API)
   - Anthropic (Claude API)
   - OpenAI (GPT API)
-  - Stripe (payments + webhooks)
-  - Casso / Sepay (Vietnamese bank webhook — planned)
+  - PayOS / Casso (Vietnamese bank webhooks)
+  - VietQR (bank-transfer QR flow)
 ```
 
 **Các thành phần chính:**
@@ -690,7 +691,7 @@ Với 10K MAU, mỗi user tạo ~50 prompt/tháng, mỗi prompt ~5KB JSON:
 | **Auth** | iron-session + bcrypt + OAuth | Sessions, password hashing, third-party login |
 | **Data** | Turso (libSQL) | Persistent storage, migrations, indexing |
 | **AI** | Gemini / Claude / GPT with fallback | Prompt enhancement, metadata, test, refine |
-| **Payments** | Stripe + VietQR | International cards + Vietnamese bank transfer |
+| **Payments** | PayOS + VietQR/Casso | Vietnamese bank transfer payments |
 | **Observability** | Vercel Analytics + audit_log | Performance, errors, compliance |
 
 **Request flow example — Enhance:**

@@ -7,8 +7,10 @@ import { AlertCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
- * Shows when the logged-in user's subscription has `payment_failed_count > 0`
- * (Stripe Smart Retries haven't succeeded). Phase 5 dunning UX.
+ * Shows when the logged-in user's subscription has `payment_failed_count > 0`.
+ * Phase 5 dunning UX. (Originally surfaced Stripe Smart Retries — now that
+ * Stripe is gone, the count is updated by the manual-confirm / PayOS / Casso
+ * pipelines instead.)
  *
  * Polls /api/auth/me on a 60s interval. Renders nothing if no failure.
  */
@@ -65,13 +67,13 @@ export function PaymentFailedBanner() {
           <span className="truncate">
             {isCritical
               ? `Thanh toán Pro/Team thất bại ${failedCount} lần. Subscription sẽ bị cancel nếu tiếp tục thất bại.`
-              : `Thanh toán Pro/Team thất bại (lần ${failedCount}). Stripe sẽ tự retry trong vài ngày tới.`}
+              : `Thanh toán Pro/Team thất bại (lần ${failedCount}). Vui lòng liên hệ support.`}
           </span>
           <Link
             href="/settings?upgrade=1"
             className="hidden shrink-0 rounded-md border border-current/30 px-2 py-0.5 text-xs font-semibold underline-offset-2 hover:underline sm:inline"
           >
-            Cập nhật thẻ →
+            Cập nhật gói →
           </Link>
         </div>
         <button

@@ -88,7 +88,7 @@ const COLUMNS: Column[] = [
       {
         title: 'Marketplace seller flow',
         status: 'idea',
-        detail: 'Stripe Connect để user bán prompt và nhận tiền.',
+        detail: 'Auto-payout cho seller và công cụ quản lý danh sách listing nâng cao.',
       },
       {
         title: 'Mobile app (iOS / Android)',

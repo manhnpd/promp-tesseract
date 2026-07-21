@@ -89,8 +89,8 @@ function getPostHog(): Promise<PostHog | null> {
 export function capture(event: string, properties?: Record<string, unknown>): void {
   try {
     if (typeof window === 'undefined') {
-      // Server-side: delegate to the server module so webhook handlers
-      // (Stripe, PayOS, VND providers) actually emit funnel events.
+      // Server-side: delegate to the server module so payment webhooks
+      // actually emit funnel events.
       // Lazy import to keep the client bundle free of `server-only`.
       void import('./observability.server').then(({ captureServer }) =>
         captureServer(event, properties),
