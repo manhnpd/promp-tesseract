@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useContext, useCallback, useState, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useMemo,
+  useState,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { useT } from '@/lib/i18n';
 import { CheckCircle2, XCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -52,12 +60,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, durationMs);
   }, []);
 
-  const api: ToastApi = {
-    success: (title, message) => push('success', title, message),
-    error: (title, message) => push('error', title, message, 5000),
-    info: (title, message) => push('info', title, message),
-    warning: (title, message) => push('warning', title, message, 4500),
-  };
+  // Memoize the API so consumers that put `toast` into useEffect deps don't
+  // re-fire the effect on every render of <ToastProvider>. Without this, a
+  // single toast push triggers setToasts → re-render → new `api` reference
+  // → re-fire effect → push again, producing an infinite loop.
+  const api = useMemo<ToastApi>(
+    () => ({
+      success: (title, message) => push('success', title, message),
+      error: (title, message) => push('error', title, message, 5000),
+      info: (title, message) => push('info', title, message),
+      warning: (title, message) => push('warning', title, message, 4500),
+    }),
+    [push],
+  );
 
   function dismiss(id: number) {
     setToasts((prev) => prev.filter((t) => t.id !== id));

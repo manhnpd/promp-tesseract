@@ -20,7 +20,6 @@ import { db, queryOne } from '@/lib/db';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
 import { ensureBillingSchema } from '@/lib/subscriptions';
-import { renderInvoicePdf } from '@/lib/pdf';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -115,6 +114,9 @@ export async function GET(
 
   let pdfBytes: Uint8Array;
   try {
+    // Keep pdf-lib + fontkit off the request path until authorization and
+    // invoice lookups succeed. This avoids loading the renderer for 4xxs.
+    const { renderInvoicePdf } = await import('@/lib/pdf');
     pdfBytes = await renderInvoicePdf({
       invoiceNumber: String(invoice.invoice_number ?? safeId),
       userName: owner.name,

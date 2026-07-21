@@ -11,7 +11,8 @@ import { verifyCsrf } from '@/lib/security/csrf';
  * Production uses a strict nonce-based CSP; dev keeps the loose
  * CSP so the App Router dev runtime (HMR, fast refresh) works.
  *
- * Next.js still runs `middleware` on edge; we don't break anything.
+ * Next.js 16 renamed the `middleware` file convention to `proxy`.
+ * Same semantics — runs before each request — but with a clearer name.
  *
  * Nonce plumbing: the nonce is generated ONCE per request, then forwarded
  * on BOTH request and response headers.
@@ -32,7 +33,7 @@ const PROTECTED_PREFIXES = ['/api/prompts/private', '/api/v1/keys'];
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // High #21: skip CSP / rate-limit work for CORS preflight and HEAD probes.

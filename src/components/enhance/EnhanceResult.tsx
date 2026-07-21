@@ -1,6 +1,5 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import {
@@ -14,15 +13,7 @@ import {
 import { Button, Card, Badge } from './Select';
 import { DiffView } from './DiffView';
 import { ExplainPanel } from './ExplainPanel';
-// QualityScore pulls in recharts (~100 KB gz). Lazy-load so the home page
-// doesn't pay the cost upfront — only the user who gets an enhance result
-// does (and they already have full attention).
-const QualityScoreLazy = dynamic(() => import('./QualityScore').then((m) => m.QualityScore), {
-  ssr: false,
-  loading: () => (
-    <div className="h-48 animate-pulse rounded-lg bg-secondary/40" />
-  ),
-});
+import { QualityScore } from './QualityScore';
 import { TestButton } from './TestButton';
 import { SavePublishMenu } from './SavePublishMenu';
 import { modelLabel } from '@/lib/prompts/enhance-system';
@@ -99,7 +90,7 @@ export function EnhanceResult({ result }: Props) {
             <h3 className="font-semibold">Chất lượng prompt</h3>
           </div>
           <div className="p-4 sm:p-6">
-            <QualityScoreLazy quality={result.quality} />
+            <QualityScore quality={result.quality} />
           </div>
         </Card>
 

@@ -23,7 +23,7 @@ import {
   PLAN_PRICES_VND,
   PLAN_PRICES_USD,
   type Plan,
-} from '@/lib/subscriptions';
+} from '@/lib/subscription-plans';
 import { cn } from '@/lib/utils';
 
 export type UpgradeProvider = 'stripe' | 'payos' | 'vietqr';

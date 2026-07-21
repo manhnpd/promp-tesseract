@@ -159,20 +159,3 @@ const CANONICAL_TAGS = [
   'win-back',
   'youtube',
 ] as const;
-
-/** Convert arbitrary tag copy to a stable lowercase kebab-case key. */
-export function normalizeTag(t: string): string {
-  return t
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-/** Return the exact-case canonical tags currently used by the template catalog. */
-export function canonicalTagSet(): Set<string> {
-  return new Set(CANONICAL_TAGS);
-}

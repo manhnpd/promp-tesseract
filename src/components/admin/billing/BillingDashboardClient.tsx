@@ -1,11 +1,26 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Card } from '@/components/enhance/Select';
-import { MrrChart } from './MrrChart';
-import { ProviderMixChart } from './ProviderMixChart';
 import { ConversionFunnelChart } from './ConversionFunnelChart';
 import { DunningQueueTable } from './DunningQueueTable';
 import type { AdminBillingMetrics } from '@/lib/admin-billing-metrics';
+
+const MrrChart = dynamic(
+  () => import('./MrrChart').then((module) => module.MrrChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 animate-pulse rounded-lg bg-secondary/40" />,
+  },
+);
+
+const ProviderMixChart = dynamic(
+  () => import('./ProviderMixChart').then((module) => module.ProviderMixChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-72 animate-pulse rounded-lg bg-secondary/40" />,
+  },
+);
 
 interface Props {
   metrics: AdminBillingMetrics;

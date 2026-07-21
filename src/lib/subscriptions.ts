@@ -12,8 +12,20 @@
  */
 
 import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
+import {
+  PLAN_LABELS,
+  PLAN_PRICES_USD,
+  PLAN_PRICES_VND,
+  type Plan,
+} from '@/lib/subscription-plans';
 
-export type Plan = 'free' | 'pro' | 'team';
+export {
+  PLAN_LABELS,
+  PLAN_PRICES_USD,
+  PLAN_PRICES_VND,
+  type Plan,
+} from '@/lib/subscription-plans';
+
 export type Role = 'user' | 'admin';
 
 export interface Subscription {
@@ -287,41 +299,6 @@ export function isUnlimited(plan: Plan): boolean {
 /* ====================================================================== */
 /*  Central plan registry — single source of truth for prices + features  */
 /* ====================================================================== */
-
-/**
- * Monthly VND prices per plan. Used by:
- *   - `/api/billing/payos-checkout` (line items)
- *   - `/api/billing/vietqr-checkout` (QR amount)
- *   - `/api/admin/billing/confirm-vietqr` (fraud-guard minimum)
- *   - `src/app/billing/vietqr-pay/VietQrContent.tsx` (UI display)
- *   - `src/app/billing/page.tsx` (current plan price)
- *
- * USD prices are Stripe-configured via `STRIPE_PRICE_PRO` / `STRIPE_PRICE_TEAM`
- * env vars; we only mirror the public-facing display numbers here so the
- * pricing page can render a USD number without importing Stripe.
- *
- * Yearly prices are -20% off the monthly equivalent (computed on demand).
- */
-export const PLAN_PRICES_VND: Record<Plan, { monthly: number; yearly: number }> = {
-  free: { monthly: 0, yearly: 0 },
-  pro: { monthly: 225_000, yearly: 2_160_000 }, // 225k × 12 × 0.8
-  team: { monthly: 725_000, yearly: 6_960_000 }, // 725k × 12 × 0.8
-};
-
-export const PLAN_PRICES_USD: Record<Plan, { monthly: number; yearly: number }> = {
-  free: { monthly: 0, yearly: 0 },
-  pro: { monthly: 9, yearly: 86 }, // matches existing copy
-  team: { monthly: 29, yearly: 278 },
-};
-
-/**
- * Plan display labels — used in checkout descriptions, billing page, emails.
- */
-export const PLAN_LABELS: Record<Plan, string> = {
-  free: 'Free',
-  pro: 'Pro',
-  team: 'Team',
-};
 
 /**
  * Marketing copy per plan, surfaced on /pricing and /settings.

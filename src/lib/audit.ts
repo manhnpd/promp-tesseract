@@ -67,35 +67,6 @@ export async function logAudit(args: {
   );
 }
 
-export async function listAudit(limit = 100): Promise<AuditEntry[]> {
-  await ensureAuditTable();
-  const rows = (await queryAll(
-    'SELECT id, actor_id, actor_email, action, target_type, target_id, metadata, ip, created_at FROM audit_log ORDER BY created_at DESC LIMIT ?',
-    [limit],
-  )) as Array<{
-    id: number;
-    actor_id: number;
-    actor_email: string;
-    action: string;
-    target_type: 'prompt' | 'user' | 'system' | 'template' | 'invoice' | 'order';
-    target_id: string;
-    metadata: string | null;
-    ip: string | null;
-    created_at: string;
-  }>;
-  return rows.map((r) => ({
-    id: r.id,
-    actor_id: r.actor_id,
-    actor_email: r.actor_email ?? '',
-    action: r.action,
-    target_type: r.target_type,
-    target_id: r.target_id,
-    metadata: r.metadata ? safeParse(r.metadata) : null,
-    ip: r.ip,
-    created_at: r.created_at,
-  }));
-}
-
 export interface AuditFilters {
   /** Free-text substring. Matches action, actor_email, target_id, ip. */
   search?: string;

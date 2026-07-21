@@ -98,15 +98,6 @@ export const SUB_CATEGORIES: SubCategory[] = [
   { id: 'support-ops', parent: 'support', label: 'Operations', blurb: 'SLA responses, process docs, health score.', icon: 'activity' },
 ];
 
-export function templatesByCategory(cat?: TemplateCategory): Template[] {
-  if (!cat || cat === ('all' as TemplateCategory)) return TEMPLATES;
-  return TEMPLATES.filter((t) => t.category === cat);
-}
-
-export function templatesBySubCategory(subId: string): Template[] {
-  return TEMPLATES.filter((t) => t.subCategory === subId);
-}
-
 export const TEMPLATES: Template[] = [
   // ── Marketing ───────────────────────────────────────────
   {

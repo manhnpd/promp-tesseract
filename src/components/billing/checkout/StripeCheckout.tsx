@@ -12,7 +12,7 @@
  * /billing/stripe/* routes are unaffected.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, XCircle, ArrowLeft } from 'lucide-react';
 import { Card } from '@/components/enhance/Select';
@@ -31,13 +31,27 @@ interface StripeCheckoutResponse {
   message?: string;
 }
 
+// Hard cap on how many times the checkout POST can fire per mount. If a
+// re-render ever re-triggers the effect (e.g. an unstable `toast` reference),
+// this stops the runaway loop after a few attempts.
+const MAX_CHECKOUT_ATTEMPTS = 3;
+
 export function StripeCheckout({ plan }: StripeCheckoutProps) {
   const { t } = useT();
   const toast = useToast();
   const [step, setStep] = useState<Step>('loading');
   const [errorMsg, setErrorMsg] = useState('');
+  const attemptCountRef = useRef(0);
 
   useEffect(() => {
+    // Defense in depth: bail out if the effect re-fires after we already
+    // succeeded, errored, or hit the attempt cap. Combined with the
+    // useToast() memoization fix in Toast.tsx, this guarantees the fetch
+    // never runs more than MAX_CHECKOUT_ATTEMPTS times per mount.
+    if (step !== 'loading') return;
+    if (attemptCountRef.current >= MAX_CHECKOUT_ATTEMPTS) return;
+    attemptCountRef.current += 1;
+
     let cancelled = false;
     void (async () => {
       try {
@@ -77,7 +91,7 @@ export function StripeCheckout({ plan }: StripeCheckoutProps) {
     return () => {
       cancelled = true;
     };
-  }, [plan, t, toast]);
+  }, [plan, t, toast, step]);
 
   if (step === 'loading') {
     return (

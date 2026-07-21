@@ -1,8 +1,15 @@
 'use client';
 
-import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer } from 'recharts';
-import { useT } from '@/lib/i18n';
+import dynamic from 'next/dynamic';
 import type { EnhanceResponse } from '@/lib/types';
+
+const QualityRadar = dynamic(
+  () => import('./QualityRadar').then((module) => module.QualityRadar),
+  {
+    ssr: false,
+    loading: () => <div className="h-full animate-pulse rounded-lg bg-secondary/40" />,
+  },
+);
 
 interface Props {
   quality: EnhanceResponse['quality'];
@@ -17,7 +24,6 @@ const LABELS: Record<keyof EnhanceResponse['quality'], string> = {
 };
 
 export function QualityScore({ quality }: Props) {
-  const { t } = useT();
   const data = (Object.keys(quality) as Array<keyof typeof quality>).map((k) => ({
     dimension: LABELS[k],
     score: quality[k],
@@ -36,22 +42,7 @@ export function QualityScore({ quality }: Props) {
         </div>
       </div>
       <div className="h-48 w-full">
-        <ResponsiveContainer>
-          <RadarChart data={data} cx="50%" cy="50%" outerRadius="75%">
-            <PolarGrid stroke="hsl(var(--border))" />
-            <PolarAngleAxis
-              dataKey="dimension"
-              tick={{ fill: 'currentColor', fontSize: 11 }}
-            />
-            <Radar
-              name="Score"
-              dataKey="score"
-              stroke="hsl(var(--primary))"
-              fill="hsl(var(--primary))"
-              fillOpacity={0.4}
-            />
-          </RadarChart>
-        </ResponsiveContainer>
+        <QualityRadar data={data} />
       </div>
     </div>
   );

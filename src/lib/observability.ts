@@ -48,34 +48,35 @@ const logger = {
 
 // ---- PostHog (client + server) ----------------------------------------
 
-let _posthog: PostHog | null = null;
-let _posthogInitTried = false;
+let _posthogPromise: Promise<PostHog | null> | null = null;
 
-function getPostHog(): PostHog | null {
-  if (_posthogInitTried) return _posthog;
-  _posthogInitTried = true;
-  if (typeof window === 'undefined') return null; // server: use server SDK if needed
+function getPostHog(): Promise<PostHog | null> {
+  if (_posthogPromise) return _posthogPromise;
+  if (typeof window === 'undefined') return Promise.resolve(null);
+
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) {
     logger.debug('[observability] NEXT_PUBLIC_POSTHOG_KEY not set — events are dropped');
-    return null;
+    _posthogPromise = Promise.resolve(null);
+    return _posthogPromise;
   }
-  try {
-    // Lazy import so the SDK doesn't crash on the server (where window
-    // is undefined and posthog-js throws on construction).
-    const posthog = require('posthog-js').default as typeof import('posthog-js').default;
-    posthog.init(key, {
-      api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
-      capture_pageview: false, // we'll capture manually on enhance events
-      capture_pageleave: true,
-      autocapture: false, // explicit only
+
+  _posthogPromise = import('posthog-js')
+    .then(({ default: posthog }) => {
+      posthog.init(key, {
+        api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
+        capture_pageview: false,
+        capture_pageleave: true,
+        autocapture: false,
+      });
+      return posthog;
+    })
+    .catch((err) => {
+      logger.warn('[observability] PostHog init failed', err);
+      return null;
     });
-    _posthog = posthog;
-    return posthog;
-  } catch (err) {
-    logger.warn('[observability] PostHog init failed', err);
-    return null;
-  }
+
+  return _posthogPromise;
 }
 
 /**
@@ -96,9 +97,13 @@ export function capture(event: string, properties?: Record<string, unknown>): vo
       );
       return;
     }
-    const ph = getPostHog();
-    if (!ph) return;
-    ph.capture(event, properties);
+    void getPostHog().then((posthog) => {
+      try {
+        posthog?.capture(event, properties);
+      } catch (err) {
+        logger.warn(`[observability] capture(${event}) failed`, err);
+      }
+    });
   } catch (err) {
     logger.warn(`[observability] capture(${event}) failed`, err);
   }
@@ -111,9 +116,13 @@ export function capture(event: string, properties?: Record<string, unknown>): vo
 export function identify(userId: string, traits?: Record<string, unknown>): void {
   try {
     if (typeof window === 'undefined') return;
-    const ph = getPostHog();
-    if (!ph) return;
-    ph.identify(userId, traits);
+    void getPostHog().then((posthog) => {
+      try {
+        posthog?.identify(userId, traits);
+      } catch (err) {
+        logger.warn('[observability] identify failed', err);
+      }
+    });
   } catch (err) {
     logger.warn('[observability] identify failed', err);
   }
@@ -122,9 +131,13 @@ export function identify(userId: string, traits?: Record<string, unknown>): void
 export function reset(): void {
   try {
     if (typeof window === 'undefined') return;
-    const ph = getPostHog();
-    if (!ph) return;
-    ph.reset();
+    void getPostHog().then((posthog) => {
+      try {
+        posthog?.reset();
+      } catch {
+        /* noop */
+      }
+    });
   } catch {
     /* noop */
   }

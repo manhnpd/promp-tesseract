@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, PartyPopper } from 'lucide-react';
@@ -12,8 +12,14 @@ export function StripeWelcome() {
   const { t } = useT();
   const router = useRouter();
   const toast = useToast();
+  // Guard against the same `useToast()` instability loop that affected
+  // StripeCheckout/PayOSCheckout — without a ref, the toast push re-renders
+  // the provider and re-fires this effect.
+  const hasShownRef = useRef(false);
 
   useEffect(() => {
+    if (hasShownRef.current) return;
+    hasShownRef.current = true;
     toast.success('🎉 Cảm ơn bạn đã nâng cấp!', 'Gói Pro của bạn đã được kích hoạt.');
     // Refresh server data so plan reflects new status
     router.refresh();

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { QrCode, Clock, Copy, CheckCircle2, AlertTriangle, Banknote, Smartphone } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
-import { PLAN_LABELS, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/subscriptions';
+import { PLAN_LABELS, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/subscription-plans';
 
 type Plan = 'pro' | 'team';
 
