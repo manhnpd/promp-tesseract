@@ -12,9 +12,12 @@ import { dataGetUser } from '@/lib/data';
 import {
   getTokenUsage,
   getUserPlan,
+  maxOutputTokens,
   tryConsumeDailyCall,
+  tryConsumeDailyTokens,
   tryConsumeTokens,
 } from '@/lib/subscriptions';
+import type { Plan } from '@/lib/subscription-plans';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
@@ -60,12 +63,27 @@ export async function POST(req: NextRequest) {
   const gate = await enforceModelGate(body.model);
   if (gate.response) return gate.response;
 
+  let plan: Plan = 'free';
   if (user) {
     // Authenticated: per-user plan-based limits
-    const [plan, usage] = await Promise.all([
+    const usageResult = await Promise.all([
       getUserPlan(Number(user.id)),
       getTokenUsage(Number(user.id)),
     ]);
+    plan = usageResult[0];
+    const usage = usageResult[1];
+    if (usage.dailyExceeded) {
+      return NextResponse.json(
+        {
+          error: 'daily_token_limit_exceeded',
+          message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+          limit: usage.dailyTokenCap,
+          used: usage.dailyTokensUsed,
+          resetAt: usage.dailyTokensResetAt,
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
     if (usage.exceeded) {
       // S5: quota_exceeded — funnel signal for the conversion team.
       void import('@/lib/observability').then(({ capture }) =>
@@ -188,6 +206,7 @@ export async function POST(req: NextRequest) {
       system,
       user: userMsg,
       preferredModel: body.model,
+      maxOutputTokens: maxOutputTokens(plan),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -221,6 +240,19 @@ export async function POST(req: NextRequest) {
     // and we eat the cost.
     if (user) {
       const totalTokens = result.inputTokens + result.outputTokens;
+      const dailyConsume = await tryConsumeDailyTokens(Number(user.id), totalTokens, plan);
+      if (!dailyConsume.ok) {
+        return NextResponse.json(
+          {
+            error: 'daily_token_limit_exceeded',
+            message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+            limit: dailyConsume.usage.dailyTokenCap,
+            used: dailyConsume.usage.dailyTokensUsed,
+            resetAt: dailyConsume.usage.dailyTokensResetAt,
+          },
+          { status: 429, headers: { 'Retry-After': '86400' } },
+        );
+      }
       await tryConsumeTokens(Number(user.id), totalTokens);
     }
     return NextResponse.json(
@@ -239,8 +271,6 @@ export async function POST(req: NextRequest) {
     framework: body.framework ?? DEFAULT_FRAMEWORK,
     createdAt: new Date().toISOString(),
   };
-
-  setCached(cacheK, response);
 
   // 7.5 Fire-and-forget ledger write — feeds weekly digest "tokens used this
   // week" + future "hours saved" telemetry. Never blocks the enhance response.
@@ -284,6 +314,19 @@ export async function POST(req: NextRequest) {
   let tokenOverage = false;
   if (user) {
     const totalTokens = result.inputTokens + result.outputTokens;
+    const dailyConsume = await tryConsumeDailyTokens(Number(user.id), totalTokens, plan);
+    if (!dailyConsume.ok) {
+      return NextResponse.json(
+        {
+          error: 'daily_token_limit_exceeded',
+          message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+          limit: dailyConsume.usage.dailyTokenCap,
+          used: dailyConsume.usage.dailyTokensUsed,
+          resetAt: dailyConsume.usage.dailyTokensResetAt,
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
     const consume = await tryConsumeTokens(Number(user.id), totalTokens);
     // High #6: the pre-LLM snapshot at the top of the handler can race
     // with another concurrent call — both pass the check at e.g. 49,500
@@ -299,6 +342,8 @@ export async function POST(req: NextRequest) {
       ...(tokenOverage ? { 'X-Token-Overage': '1' } : {}),
     };
   }
+
+  setCached(cacheK, response);
 
   // S5 (analytics): enhance_completed for anonymous users. The
   // authenticated path already emitted this from inside the

@@ -49,6 +49,8 @@ async function ensureSchema() {
         email TEXT UNIQUE NOT NULL,
         name TEXT,
         password_hash TEXT NOT NULL,
+        daily_tokens_used INTEGER NOT NULL DEFAULT 0,
+        daily_tokens_reset_at TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       )`,

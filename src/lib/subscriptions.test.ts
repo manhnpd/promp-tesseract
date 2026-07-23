@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import {
   dailyLimit,
+  dailyTokenCap,
+  DEFAULT_USAGE_ALERT_CONFIG,
+  getTokenUsage,
   isModelAllowed,
   isUnlimited,
+  isUsageAlert,
+  maxOutputTokens,
   setUserPlan,
   tokenQuota,
   tryConsumeDailyCall,
+  tryConsumeDailyTokens,
 } from '@/lib/subscriptions';
 import { db, queryOne, queryRun } from '@/lib/db';
 
@@ -22,6 +28,55 @@ describe('dailyLimit', () => {
     expect(dailyLimit('free')).toBe(15);
     expect(dailyLimit('pro')).toBe(300);
     expect(dailyLimit('team')).toBe(2_000);
+  });
+});
+
+
+describe('dailyTokenCap', () => {
+  it('returns plan-specific daily safety caps', () => {
+    expect(dailyTokenCap('free')).toBe(50_000);
+    expect(dailyTokenCap('pro')).toBe(500_000);
+    expect(dailyTokenCap('team')).toBe(2_000_000);
+  });
+});
+
+describe('maxOutputTokens', () => {
+  it('uses the safe defaults for each plan', () => {
+    const previous = {
+      free: process.env.LLM_MAX_OUTPUT_TOKENS_FREE,
+      pro: process.env.LLM_MAX_OUTPUT_TOKENS_PRO,
+      team: process.env.LLM_MAX_OUTPUT_TOKENS_TEAM,
+    };
+    delete process.env.LLM_MAX_OUTPUT_TOKENS_FREE;
+    delete process.env.LLM_MAX_OUTPUT_TOKENS_PRO;
+    delete process.env.LLM_MAX_OUTPUT_TOKENS_TEAM;
+    try {
+      expect(maxOutputTokens('free')).toBe(1_000);
+      expect(maxOutputTokens('pro')).toBe(4_000);
+      expect(maxOutputTokens('team')).toBe(8_000);
+    } finally {
+      if (previous.free === undefined) delete process.env.LLM_MAX_OUTPUT_TOKENS_FREE;
+      else process.env.LLM_MAX_OUTPUT_TOKENS_FREE = previous.free;
+      if (previous.pro === undefined) delete process.env.LLM_MAX_OUTPUT_TOKENS_PRO;
+      else process.env.LLM_MAX_OUTPUT_TOKENS_PRO = previous.pro;
+      if (previous.team === undefined) delete process.env.LLM_MAX_OUTPUT_TOKENS_TEAM;
+      else process.env.LLM_MAX_OUTPUT_TOKENS_TEAM = previous.team;
+    }
+  });
+
+  it('uses positive integer environment overrides and ignores invalid values', () => {
+    const previousFree = process.env.LLM_MAX_OUTPUT_TOKENS_FREE;
+    process.env.LLM_MAX_OUTPUT_TOKENS_FREE = '1234';
+    try {
+      expect(maxOutputTokens('free')).toBe(1_234);
+      process.env.LLM_MAX_OUTPUT_TOKENS_FREE = '-1';
+      expect(maxOutputTokens('free')).toBe(1_000);
+      process.env.LLM_MAX_OUTPUT_TOKENS_FREE = 'not-a-number';
+      expect(maxOutputTokens('free')).toBe(1_000);
+    } finally {
+      if (previousFree === undefined) delete process.env.LLM_MAX_OUTPUT_TOKENS_FREE;
+      else process.env.LLM_MAX_OUTPUT_TOKENS_FREE = previousFree;
+    }
   });
 });
 
@@ -46,6 +101,119 @@ describe('isModelAllowed', () => {
       expect(isModelAllowed(plan, 'claude-haiku')).toBe(true);
       expect(isModelAllowed(plan, 'gpt-4o-mini')).toBe(true);
     }
+  });
+});
+
+// Pure-function tests for the usage-alert cron threshold helper.
+// Lives at the top of the suite so it doesn't depend on the SQLite
+// fixtures the setUserPlan / tryConsumeDailyCall blocks need.
+describe('isUsageAlert', () => {
+  it('exposes sane defaults (100k daily, 80% monthly)', () => {
+    expect(DEFAULT_USAGE_ALERT_CONFIG.dailyThreshold).toBe(100_000);
+    expect(DEFAULT_USAGE_ALERT_CONFIG.monthlyThresholdPct).toBe(80);
+  });
+
+  it('flags a user who burned 150k tokens in 24h (daily reason only)', () => {
+    const r = isUsageAlert({
+      tokensUsed: 50_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 150_000,
+    });
+    expect(r.flagged).toBe(true);
+    expect(r.reasons).toEqual(['daily']);
+  });
+
+  it('flags a user at 85% of quota (monthly reason only)', () => {
+    const r = isUsageAlert({
+      tokensUsed: 850_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 0,
+    });
+    expect(r.flagged).toBe(true);
+    expect(r.reasons).toEqual(['monthly']);
+  });
+
+  it('flags a user when both thresholds are crossed (both reasons)', () => {
+    const r = isUsageAlert({
+      tokensUsed: 900_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 200_000,
+    });
+    expect(r.flagged).toBe(true);
+    expect(r.reasons).toContain('daily');
+    expect(r.reasons).toContain('monthly');
+    expect(r.reasons).toHaveLength(2);
+  });
+
+  it('does not flag a user under both thresholds', () => {
+    const r = isUsageAlert({
+      tokensUsed: 50_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 50_000,
+    });
+    expect(r.flagged).toBe(false);
+    expect(r.reasons).toHaveLength(0);
+  });
+
+  it('does not divide by zero when tokens_quota is 0 (corrupted row)', () => {
+    // tokens_quota = 0 means "no quota configured" — monthly branch
+    // must be skipped, daily still fires if it would have.
+    const safe = isUsageAlert({
+      tokensUsed: 50_000,
+      tokensQuota: 0,
+      dailyTokensLast24h: 0,
+    });
+    expect(safe.flagged).toBe(false);
+    expect(safe.reasons).toHaveLength(0);
+
+    // ... but a runaway loop on a 0-quota row still flags daily.
+    const daily = isUsageAlert({
+      tokensUsed: 50_000,
+      tokensQuota: 0,
+      dailyTokensLast24h: 150_000,
+    });
+    expect(daily.flagged).toBe(true);
+    expect(daily.reasons).toEqual(['daily']);
+  });
+
+  it('exempts team/unlimited accounts from the monthly near-cap check', () => {
+    // tokens_quota >= 10_000_000 marks the unlimited team tier; no
+    // monthly cap to warn about. Daily still fires independently.
+    const r = isUsageAlert({
+      tokensUsed: 9_500_000,
+      tokensQuota: 10_000_000,
+      dailyTokensLast24h: 0,
+    });
+    expect(r.flagged).toBe(false);
+
+    const daily = isUsageAlert({
+      tokensUsed: 9_500_000,
+      tokensQuota: 10_000_000,
+      dailyTokensLast24h: 500_000,
+    });
+    expect(daily.flagged).toBe(true);
+    expect(daily.reasons).toEqual(['daily']);
+  });
+
+  it('honours a custom config override (env-tunable thresholds)', () => {
+    // Lower threshold to make the assertion easy.
+    const r = isUsageAlert({
+      tokensUsed: 60_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 60_000,
+      config: { dailyThreshold: 50_000, monthlyThresholdPct: 90 },
+    });
+    expect(r.flagged).toBe(true);
+    expect(r.reasons).toEqual(['daily']);
+
+    // Higher monthly threshold should NOT flag the 60% user.
+    const high = isUsageAlert({
+      tokensUsed: 600_000,
+      tokensQuota: 1_000_000,
+      dailyTokensLast24h: 0,
+      config: { dailyThreshold: 50_000, monthlyThresholdPct: 90 },
+    });
+    expect(high.flagged).toBe(false);
   });
 });
 
@@ -177,5 +345,70 @@ describe('tryConsumeDailyCall', () => {
     expect(proUnder.ok).toBe(true);
     expect(proUnder.limit).toBe(300);
     expect(proUnder.used).toBe(16); // 15 prior + this one
+  });
+});
+
+describe('tryConsumeDailyTokens', () => {
+  const TEST_USER_ID = 555_555_555;
+
+  beforeAll(async () => {
+    await db.ready();
+    await queryRun(
+      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
+      [TEST_USER_ID, 'daily-token-test@example.local', 'x'],
+    );
+    await setUserPlan(TEST_USER_ID, 'free');
+  });
+
+  beforeEach(async () => {
+    await queryRun(
+      `UPDATE users
+          SET daily_tokens_used = 0,
+              daily_tokens_reset_at = ?
+        WHERE id = ?`,
+      [new Date(Date.now() + 86_400_000).toISOString(), TEST_USER_ID],
+    );
+  });
+
+  it('increments usage up to the cap and atomically rejects an overage', async () => {
+    const first = await tryConsumeDailyTokens(TEST_USER_ID, 49_000, 'free');
+    expect(first.ok).toBe(true);
+    expect(first.usage.dailyTokensUsed).toBe(49_000);
+
+    const atCap = await tryConsumeDailyTokens(TEST_USER_ID, 1_000, 'free');
+    expect(atCap.ok).toBe(true);
+    expect(atCap.usage.dailyTokensUsed).toBe(50_000);
+    expect(atCap.usage.dailyExceeded).toBe(true);
+
+    const rejected = await tryConsumeDailyTokens(TEST_USER_ID, 1, 'free');
+    expect(rejected.ok).toBe(false);
+    expect(rejected.usage.dailyTokensUsed).toBe(50_000);
+  });
+
+  it('rolls an expired daily window over before consuming', async () => {
+    await queryRun(
+      `UPDATE users
+          SET daily_tokens_used = 50000,
+              daily_tokens_reset_at = ?
+        WHERE id = ?`,
+      [new Date(Date.now() - 1_000).toISOString(), TEST_USER_ID],
+    );
+
+    const consumed = await tryConsumeDailyTokens(TEST_USER_ID, 25, 'free');
+    expect(consumed.ok).toBe(true);
+    expect(consumed.usage.dailyTokensUsed).toBe(25);
+    expect(new Date(consumed.usage.dailyTokensResetAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('allows only one of two concurrent requests that would cross the cap', async () => {
+    const results = await Promise.all([
+      tryConsumeDailyTokens(TEST_USER_ID, 30_000, 'free'),
+      tryConsumeDailyTokens(TEST_USER_ID, 30_000, 'free'),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+
+    const usage = await getTokenUsage(TEST_USER_ID);
+    expect(usage.dailyTokensUsed).toBe(30_000);
   });
 });

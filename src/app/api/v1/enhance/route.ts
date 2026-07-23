@@ -9,6 +9,13 @@ import {
 } from '@/lib/prompts/enhance-system';
 import { validateApiKey } from '@/lib/api-keys';
 import type { AIModel, EnhanceResponse } from '@/lib/types';
+import {
+  getTokenUsage,
+  getUserPlan,
+  maxOutputTokens,
+  tryConsumeDailyTokens,
+  tryConsumeTokens,
+} from '@/lib/subscriptions';
 
 /** Public API for the v1 surface — auth via X-API-Key (Bearer kept for compatibility). */
 
@@ -87,6 +94,31 @@ export async function POST(req: NextRequest) {
   const gate = await enforceModelGate(parsed.data.model, auth.userId);
   if (gate.response) return gate.response;
 
+  const plan = await getUserPlan(auth.userId);
+  const usage = await getTokenUsage(auth.userId);
+  if (usage.dailyExceeded) {
+    return NextResponse.json(
+      {
+        error: 'daily_token_limit_exceeded',
+        message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+        limit: usage.dailyTokenCap,
+        used: usage.dailyTokensUsed,
+        resetAt: usage.dailyTokensResetAt,
+      },
+      { status: 429, headers: { 'Retry-After': '86400' } },
+    );
+  }
+  if (usage.exceeded) {
+    return NextResponse.json(
+      {
+        error: 'token_quota_exceeded',
+        message: 'Đã đạt giới hạn token hàng tháng.',
+        resetAt: usage.resetAt,
+      },
+      { status: 429 },
+    );
+  }
+
   const system = buildEnhanceSystemPrompt(
     parsed.data.framework,
     parsed.data.granularity,
@@ -101,7 +133,23 @@ export async function POST(req: NextRequest) {
       system,
       user: userMsg,
       preferredModel: gate.model,
+      maxOutputTokens: maxOutputTokens(plan),
     });
+    const totalTokens = result.inputTokens + result.outputTokens;
+    const dailyConsume = await tryConsumeDailyTokens(auth.userId, totalTokens, plan);
+    if (!dailyConsume.ok) {
+      return NextResponse.json(
+        {
+          error: 'daily_token_limit_exceeded',
+          message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+          limit: dailyConsume.usage.dailyTokenCap,
+          used: dailyConsume.usage.dailyTokensUsed,
+          resetAt: dailyConsume.usage.dailyTokensResetAt,
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
+    await tryConsumeTokens(auth.userId, totalTokens);
     const enhanced = parseEnhanceResponse(result.text);
     const response: EnhanceResponse & {
       /** @deprecated Use tokensUsed. Retained for existing v1 clients. */

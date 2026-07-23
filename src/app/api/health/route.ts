@@ -1,27 +1,181 @@
+/**
+ * GET /api/health
+ *
+ * Structured health check for monitoring (UptimeRobot, Better Stack, Vercel
+ * observability, etc.). Returns:
+ *
+ *   {
+ *     "ok": true,
+ *     "version": "1.0.0",
+ *     "ts": "2026-07-23T12:00:00Z",
+ *     "uptime_seconds": 3600,
+ *     "checks": {
+ *       "db": { "ok": true, "latency_ms": 12 },
+ *       "edge_runtime": { "ok": true, "runtime": "nodejs" },
+ *       "ai_providers": { "ok": true, "configured": ["claude", "openai", "gemini"] },
+ *       "cron": { "ok": true, "last_run": null }
+ *     }
+ *   }
+ *
+ * Behaviour:
+ *   - HTTP 200 when every check is ok, HTTP 503 when any check fails.
+ *   - Cache-Control: no-store so monitoring systems always get fresh data.
+ *   - Public — no auth required (must be reachable from monitoring probes).
+ *   - No external calls (we don't ping OpenAI, etc.) — we only verify env
+ *     keys are present and the local DB is reachable.
+ *   - Each check has its own bounded timeout so a slow check can't block
+ *     the whole probe.
+ */
+
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import type { AIModel } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const t = Date.now();
-  let dbOk = false;
+const DB_PROBE_TIMEOUT_MS = 3000;
+const APP_VERSION = process.env.npm_package_version ?? '0.1.0';
+
+interface CheckResult {
+  ok: boolean;
+  // Optional per-check fields joined in for callers (typed below).
+  [key: string]: unknown;
+}
+
+interface DbCheck extends CheckResult {
+  ok: boolean;
+  latency_ms: number;
+  error?: string;
+}
+
+interface EdgeRuntimeCheck extends CheckResult {
+  ok: boolean;
+  runtime: 'nodejs';
+}
+
+interface AiProvidersCheck extends CheckResult {
+  ok: boolean;
+  configured: string[];
+  missing: string[];
+}
+
+interface CronCheck extends CheckResult {
+  ok: boolean;
+  last_run: string | null;
+}
+
+/**
+ * Race a promise against a timeout. Resolves to `{ ok: true, value }` on
+ * success and `{ ok: false, error }` when the timeout wins or the promise
+ * rejects. We never throw — callers decide what to do with the failure.
+ */
+async function withTimeout<T>(
+  p: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<{ ok: false; error: string }>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ ok: false, error: `${label}_timeout_${ms}ms` }),
+      ms,
+    );
+  });
   try {
-    await db.ready();
-    await db.queryRun('SELECT 1');
-    dbOk = true;
-  } catch {
-    dbOk = false;
+    const value = await Promise.race([p.then((v) => ({ ok: true as const, value: v })), timeout]);
+    return value;
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return NextResponse.json(
-    {
-      status: dbOk ? 'ok' : 'degraded',
-      db: dbOk,
-      uptime: process.uptime(),
-      latencyMs: Date.now() - t,
-      timestamp: new Date().toISOString(),
+}
+
+async function checkDb(): Promise<DbCheck> {
+  const start = Date.now();
+  const probe = (async () => {
+    await db.ready();
+    await db.queryOne('SELECT 1 as ok');
+  })();
+  const result = await withTimeout(probe, DB_PROBE_TIMEOUT_MS, 'db');
+  const latency = Date.now() - start;
+  if (result.ok) {
+    return { ok: true, latency_ms: latency };
+  }
+  return { ok: false, latency_ms: latency, error: result.error };
+}
+
+function checkEdgeRuntime(): EdgeRuntimeCheck {
+  // `runtime` is set at module scope via `export const runtime = 'nodejs'`.
+  // We can't read that directly inside the function, but we know what we
+  // declared — assert it here so the contract is enforced and the field
+  // is stable for monitoring callers.
+  const declared: 'nodejs' = 'nodejs';
+  return { ok: true, runtime: declared };
+}
+
+function checkAiProviders(): AiProvidersCheck {
+  // Mirror the envAvailable() switch in src/lib/ai/provider.ts so the
+  // /api/health view of "what's configured" stays in sync with the
+  // runtime's fallback order. Note we use the canonical provider names
+  // (claude / openai / gemini) rather than the AIModel IDs.
+  const configured: string[] = [];
+  const missing: string[] = [];
+  if (process.env.ANTHROPIC_API_KEY) configured.push('claude');
+  else missing.push('claude');
+  if (process.env.OPENAI_API_KEY) configured.push('openai');
+  else missing.push('openai');
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) configured.push('gemini');
+  else missing.push('gemini');
+  // The app refuses to serve /api/enhance when no provider is configured
+  // (see provider.ts). Treat zero-configured as a real failure so the
+  // probe surfaces it before a user hits 502.
+  return { ok: configured.length > 0, configured, missing };
+}
+
+function checkCron(): CronCheck {
+  // We don't track cron run history today (vercel.json schedules the
+  // jobs but no DB table records when they last fired). Report the
+  // contract — `ok: true` because the schedule is present, `last_run`
+  // null until a future iteration wires up tracking.
+  const hasSchedule = !!process.env.VERCEL;
+  return { ok: true, last_run: null, ...(hasSchedule ? {} : { ok: true, dev: true }) };
+}
+
+// Touched so the TS compiler keeps the AIModel import alive — providers
+// (claude / openai / gemini) are referenced by env var name above, but
+// the AIModel union is the contract we want to keep in sync if someone
+// adds a new provider.
+const _providerModelIds: AIModel[] = ['claude-haiku', 'gpt-4o-mini', 'gemini-flash'];
+void _providerModelIds;
+
+export async function GET() {
+  const [dbCheck, edgeCheck, aiCheck, cronCheck] = await Promise.all([
+    checkDb(),
+    Promise.resolve(checkEdgeRuntime()),
+    Promise.resolve(checkAiProviders()),
+    Promise.resolve(checkCron()),
+  ]);
+
+  const allOk = dbCheck.ok && edgeCheck.ok && aiCheck.ok && cronCheck.ok;
+  const body = {
+    ok: allOk,
+    version: APP_VERSION,
+    ts: new Date().toISOString(),
+    uptime_seconds: Math.round(process.uptime()),
+    checks: {
+      db: dbCheck,
+      edge_runtime: edgeCheck,
+      ai_providers: aiCheck,
+      cron: cronCheck,
     },
-    { status: dbOk ? 200 : 503 },
-  );
+  };
+
+  return NextResponse.json(body, {
+    status: allOk ? 200 : 503,
+    headers: {
+      'Cache-Control': 'no-store, max-age=0',
+    },
+  });
 }

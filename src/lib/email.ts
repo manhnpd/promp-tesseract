@@ -79,6 +79,15 @@ function logEmailToConsole(args: EmailArgs) {
   console.log('──────────────────────────────────────────────');
 }
 
+export async function handleEmailBounce(
+  messageId: string,
+  bounceType: 'bounce' | 'complaint',
+  reason?: string,
+): Promise<void> {
+  // TODO: integrate with Resend webhooks once email infra is configured
+  console.warn('[email] bounce handler stub:', { messageId, bounceType, reason });
+}
+
 // ─────────────────────────────────────────────────────────
 // HTML templates (Vietnamese + English)
 // ─────────────────────────────────────────────────────────

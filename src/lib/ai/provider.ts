@@ -7,6 +7,7 @@ export interface CallOptions {
   system: string;
   user: string;
   preferredModel?: AIModel;
+  maxOutputTokens?: number;
 }
 
 export interface CallResult {
@@ -61,15 +62,16 @@ async function invoke(
   opts: CallOptions,
 ): Promise<CallResult> {
   const msg = { system: opts.system, user: opts.user };
+  const maxOutputTokens = Math.max(1, Math.floor(opts.maxOutputTokens ?? 1_000));
   if (model === 'claude-haiku') {
-    const r: ClaudeResult = await callClaude(msg, model);
+    const r: ClaudeResult = await callClaude(msg, model, maxOutputTokens);
     return { ...r, model };
   }
   if (model === 'gpt-4o-mini') {
-    const r: OpenAIResult = await callOpenAI(msg, model);
+    const r: OpenAIResult = await callOpenAI(msg, model, maxOutputTokens);
     return { ...r, model };
   }
-  const r: GeminiResult = await callGemini(msg, model);
+  const r: GeminiResult = await callGemini(msg, model, maxOutputTokens);
   // Gemini may return a model ID like "gemini-2.5-flash-lite" — normalize to our enum
   if (r.model.includes('lite') || r.model.includes('2-5')) return { ...r, model: 'gemini-flash' };
   return { ...r, model };

@@ -26,6 +26,7 @@ export interface OpenAIResult {
 export async function callOpenAI(
   msg: OpenAIMessage,
   model: AIModel = 'gpt-4o-mini',
+  maxOutputTokens = 2_048,
 ): Promise<OpenAIResult> {
   if (!process.env.OPENAI_API_KEY) {
     throw new Error('openai_unavailable');
@@ -36,7 +37,7 @@ export async function callOpenAI(
 
   const response = await openai.chat.completions.create({
     model: modelId,
-    max_tokens: 2048,
+    max_tokens: maxOutputTokens,
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: msg.system },

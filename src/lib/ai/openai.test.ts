@@ -32,7 +32,8 @@ describe('callOpenAI — Critical #6 truncation detection', () => {
       ],
       usage: { prompt_tokens: 10, completion_tokens: 5 },
     });
-    const r = await callOpenAI({ system: 's', user: 'u' });
+    const r = await callOpenAI({ system: 's', user: 'u' }, 'gpt-4o-mini', 777);
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ max_tokens: 777 }));
     expect(r.text).toBe('{"enhanced":"hi"}');
     expect(r.inputTokens).toBe(10);
     expect(r.outputTokens).toBe(5);

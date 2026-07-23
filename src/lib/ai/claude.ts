@@ -26,6 +26,7 @@ export interface ClaudeResult {
 export async function callClaude(
   msg: ClaudeMessage,
   _model: AIModel = 'claude-haiku',
+  maxOutputTokens = 2_048,
 ): Promise<ClaudeResult> {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('claude_unavailable');
@@ -37,7 +38,7 @@ export async function callClaude(
 
   const response = await anthropic.messages.create({
     model: modelId,
-    max_tokens: 2048,
+    max_tokens: maxOutputTokens,
     system: msg.system,
     messages: [{ role: 'user', content: msg.user }],
   });

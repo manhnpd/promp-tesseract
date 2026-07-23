@@ -28,7 +28,8 @@ describe('callClaude — Critical #6 truncation detection', () => {
       content: [{ type: 'text', text: '{"enhanced":"hi"}' }],
       usage: { input_tokens: 10, output_tokens: 5 },
     });
-    const r = await callClaude({ system: 's', user: 'u' });
+    const r = await callClaude({ system: 's', user: 'u' }, 'claude-haiku', 777);
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ max_tokens: 777 }));
     expect(r.text).toBe('{"enhanced":"hi"}');
     expect(r.inputTokens).toBe(10);
     expect(r.outputTokens).toBe(5);

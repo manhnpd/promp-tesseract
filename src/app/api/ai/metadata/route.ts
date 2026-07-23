@@ -8,7 +8,13 @@ import {
 import { cacheKey, getCached, setCached } from '@/lib/cache';
 import { detectSensitive, getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
-import { tryConsumeTokens } from '@/lib/subscriptions';
+import {
+  getTokenUsage,
+  getUserPlan,
+  maxOutputTokens,
+  tryConsumeDailyTokens,
+  tryConsumeTokens,
+} from '@/lib/subscriptions';
 import type { Language } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -28,6 +34,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'unauthorized', message: 'Vui lòng đăng nhập để sử dụng AI gợi ý metadata.' },
       { status: 401 },
+    );
+  }
+
+  const plan = await getUserPlan(Number(user.id));
+  const usage = await getTokenUsage(Number(user.id));
+  if (usage.dailyExceeded) {
+    return NextResponse.json(
+      {
+        error: 'daily_token_limit_exceeded',
+        message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+        limit: usage.dailyTokenCap,
+        used: usage.dailyTokensUsed,
+        resetAt: usage.dailyTokensResetAt,
+      },
+      { status: 429, headers: { 'Retry-After': '86400' } },
     );
   }
 
@@ -96,7 +117,11 @@ export async function POST(req: NextRequest) {
   // 7. Call LLM
   let result;
   try {
-    result = await callWithFallback({ system, user: userMsg });
+    result = await callWithFallback({
+      system,
+      user: userMsg,
+      maxOutputTokens: maxOutputTokens(plan),
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json(
@@ -105,7 +130,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 8. Parse model output
+  // 8. Account for provider spend before parsing so malformed model output
+  // cannot bypass either token counter.
+  const totalTokens = result.inputTokens + result.outputTokens;
+  const dailyConsume = await tryConsumeDailyTokens(Number(user.id), totalTokens, plan);
+  if (!dailyConsume.ok) {
+    return NextResponse.json(
+      {
+        error: 'daily_token_limit_exceeded',
+        message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+        limit: dailyConsume.usage.dailyTokenCap,
+        used: dailyConsume.usage.dailyTokensUsed,
+        resetAt: dailyConsume.usage.dailyTokensResetAt,
+      },
+      { status: 429, headers: { 'Retry-After': '86400' } },
+    );
+  }
+  const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+
   let parsed;
   try {
     parsed = parseMetadataResponse(result.text);
@@ -119,15 +161,10 @@ export async function POST(req: NextRequest) {
 
   const response = {
     ...parsed,
-    tokensUsed: result.inputTokens + result.outputTokens,
+    tokensUsed: totalTokens,
     createdAt: new Date().toISOString(),
   };
-
   setCached(cacheK, response);
-
-  // Consume tokens for the authenticated user
-  const totalTokens = result.inputTokens + result.outputTokens;
-  const consume = await tryConsumeTokens(Number(user.id), totalTokens);
 
   return NextResponse.json(response, {
     headers: {

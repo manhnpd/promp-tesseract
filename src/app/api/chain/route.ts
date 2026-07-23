@@ -3,7 +3,15 @@ import { callWithFallback } from '@/lib/ai/provider';
 import { buildChainSystemPrompt } from '@/lib/prompts/chain-system';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
 import { dataGetUser } from '@/lib/data';
-import { getTokenUsage, getUserPlan, tryConsumeDailyCall, tryConsumeTokens } from '@/lib/subscriptions';
+import {
+  getTokenUsage,
+  getUserPlan,
+  maxOutputTokens,
+  tryConsumeDailyCall,
+  tryConsumeDailyTokens,
+  tryConsumeTokens,
+} from '@/lib/subscriptions';
+import type { Plan } from '@/lib/subscription-plans';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
@@ -12,9 +20,22 @@ export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   // Per-user token quota (authenticated) vs IP rate limit (anonymous)
   const user = await dataGetUser();
+  let plan: Plan = 'free';
   if (user) {
-    const plan = await getUserPlan(Number(user.id));
+    plan = await getUserPlan(Number(user.id));
     const usage = await getTokenUsage(Number(user.id));
+    if (usage.dailyExceeded) {
+      return NextResponse.json(
+        {
+          error: 'daily_token_limit_exceeded',
+          message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+          limit: usage.dailyTokenCap,
+          used: usage.dailyTokensUsed,
+          resetAt: usage.dailyTokensResetAt,
+        },
+        { status: 429, headers: { 'Retry-After': '86400' } },
+      );
+    }
     if (usage.exceeded) {
       return NextResponse.json(
         {
@@ -71,17 +92,29 @@ export async function POST(req: NextRequest) {
   const userMsg = `Prompt to decompose:\n---\n${body.prompt}\n---\nReturn the JSON.`;
 
   try {
-    const result = await callWithFallback({ system, user: userMsg, preferredModel: gate.model });
-    let text = result.text.trim();
-    if (text.startsWith('```')) {
-      text = text.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-    }
-    const obj = JSON.parse(text);
-
+    const result = await callWithFallback({
+      system,
+      user: userMsg,
+      preferredModel: gate.model,
+      maxOutputTokens: maxOutputTokens(plan),
+    });
     // Consume tokens for authenticated users
     let tokenHeaders: Record<string, string> = {};
     if (user) {
       const totalTokens = result.inputTokens + result.outputTokens;
+      const dailyConsume = await tryConsumeDailyTokens(Number(user.id), totalTokens, plan);
+      if (!dailyConsume.ok) {
+        return NextResponse.json(
+          {
+            error: 'daily_token_limit_exceeded',
+            message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+            limit: dailyConsume.usage.dailyTokenCap,
+            used: dailyConsume.usage.dailyTokensUsed,
+            resetAt: dailyConsume.usage.dailyTokensResetAt,
+          },
+          { status: 429, headers: { 'Retry-After': '86400' } },
+        );
+      }
       const consume = await tryConsumeTokens(Number(user.id), totalTokens);
       tokenHeaders = {
         'X-Token-Used': String(consume.usage.used),
@@ -90,6 +123,12 @@ export async function POST(req: NextRequest) {
         ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
       };
     }
+
+    let text = result.text.trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+    }
+    const obj = JSON.parse(text);
 
     return NextResponse.json(
       {

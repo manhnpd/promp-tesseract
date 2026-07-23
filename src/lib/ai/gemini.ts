@@ -42,6 +42,7 @@ export interface GeminiResult {
 export async function callGemini(
   msg: GeminiMessage,
   _model: AIModel = 'gemini-flash',
+  maxOutputTokens = 8_192,
 ): Promise<GeminiResult> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     throw new Error('gemini_unavailable');
@@ -56,7 +57,7 @@ export async function callGemini(
         systemInstruction: msg.system,
         generationConfig: {
           responseMimeType: 'application/json',
-          maxOutputTokens: 8192,
+          maxOutputTokens,
         },
       });
       const result = await genModel.generateContent(msg.user);

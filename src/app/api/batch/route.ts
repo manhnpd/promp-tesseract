@@ -8,7 +8,14 @@ import {
 } from '@/lib/prompts/enhance-system';
 import { dataGetUser, dataSavePrompt } from '@/lib/data';
 import { getClientId, rateLimit } from '@/lib/ratelimit';
-import { getTokenUsage, getUserPlan, tryConsumeDailyCall, tryConsumeTokens } from '@/lib/subscriptions';
+import {
+  getTokenUsage,
+  getUserPlan,
+  maxOutputTokens,
+  tryConsumeDailyCall,
+  tryConsumeDailyTokens,
+  tryConsumeTokens,
+} from '@/lib/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';
@@ -40,7 +47,20 @@ export async function POST(req: NextRequest) {
   }
 
   // Per-user token quota
+  const plan = await getUserPlan(Number(user.id));
   const usage = await getTokenUsage(Number(user.id));
+  if (usage.dailyExceeded) {
+    return NextResponse.json(
+      {
+        error: 'daily_token_limit_exceeded',
+        message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+        limit: usage.dailyTokenCap,
+        used: usage.dailyTokensUsed,
+        resetAt: usage.dailyTokensResetAt,
+      },
+      { status: 429, headers: { 'Retry-After': '86400' } },
+    );
+  }
   if (usage.exceeded) {
     return NextResponse.json(
       {
@@ -55,7 +75,6 @@ export async function POST(req: NextRequest) {
 
   // Critical #4: enforce per-plan daily call limit. Batch uses ONE call
   // regardless of item count, so the daily counter still increments by 1.
-  const plan = await getUserPlan(Number(user.id));
   const daily = await tryConsumeDailyCall(Number(user.id), plan);
   if (!daily.ok) {
     return NextResponse.json(
@@ -111,9 +130,25 @@ export async function POST(req: NextRequest) {
         system,
         user: userMsg,
         preferredModel: gate.model,
+        maxOutputTokens: maxOutputTokens(plan),
       });
+      const itemTokens = out.inputTokens + out.outputTokens;
+      const dailyConsume = await tryConsumeDailyTokens(Number(user.id), itemTokens, plan);
+      if (!dailyConsume.ok) {
+        return NextResponse.json(
+          {
+            error: 'daily_token_limit_exceeded',
+            message: 'Đã đạt giới hạn token hàng ngày. Vui lòng quay lại vào ngày mai.',
+            limit: dailyConsume.usage.dailyTokenCap,
+            used: dailyConsume.usage.dailyTokensUsed,
+            resetAt: dailyConsume.usage.dailyTokensResetAt,
+          },
+          { status: 429, headers: { 'Retry-After': '86400' } },
+        );
+      }
+      await tryConsumeTokens(Number(user.id), itemTokens);
       const parsedEnhanced = parseEnhanceResponse(out.text);
-      totalTokens += out.inputTokens + out.outputTokens;
+      totalTokens += itemTokens;
 
       try {
         await dataSavePrompt({
@@ -149,13 +184,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Consume tokens once for the whole batch
-  const consume = await tryConsumeTokens(Number(user.id), totalTokens);
+  // Each completed item is charged immediately so a long batch cannot race
+  // through the daily safety cap before accounting catches up.
+  const finalUsage = await getTokenUsage(Number(user.id));
   const tokenHeaders: Record<string, string> = {
-    'X-Token-Used': String(consume.usage.used),
-    'X-Token-Quota': String(consume.usage.quota),
-    'X-Token-Remaining': String(consume.usage.remaining),
-    ...(consume.usage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
+    'X-Token-Used': String(finalUsage.used),
+    'X-Token-Quota': String(finalUsage.quota),
+    'X-Token-Remaining': String(finalUsage.remaining),
+    ...(finalUsage.unlimited ? { 'X-Token-Unlimited': '1' } : {}),
   };
 
   return NextResponse.json(

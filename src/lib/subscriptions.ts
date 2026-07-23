@@ -3,7 +3,8 @@
  *
  * Two parallel concepts:
  * 1. `subscriptions` table — plan state (free / pro / team)
- * 2. `users` columns — `role` (user | admin), `tokens_used`, `tokens_quota`, `tokens_reset_at`
+ * 2. `users` columns — `role` (user | admin), monthly token quota fields,
+ *    and daily token safety-cap fields
  *
  * Token quota resets monthly. Per-plan quotas:
  *   free:  50,000 tokens / month +  15 calls / day
@@ -92,6 +93,8 @@ export async function ensureBillingSchema(): Promise<void> {
     `ALTER TABLE users ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE users ADD COLUMN tokens_quota INTEGER NOT NULL DEFAULT 50000`,
     `ALTER TABLE users ADD COLUMN tokens_reset_at TEXT DEFAULT (datetime('now', 'start of month', '+1 month'))`,
+    `ALTER TABLE users ADD COLUMN daily_tokens_used INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE users ADD COLUMN daily_tokens_reset_at TEXT`,
     // Phase 2 onboarding + digest state
     `ALTER TABLE users ADD COLUMN onboarded_at TEXT`,
     `ALTER TABLE users ADD COLUMN last_digest_at TEXT`,
@@ -228,6 +231,97 @@ export function dailyLimit(plan: Plan): number {
   if (plan === 'team') return 2000;
   if (plan === 'pro') return 300;
   return 15;
+}
+
+export function dailyTokenCap(plan: Plan): number {
+  if (plan === 'team') return 2_000_000;
+  if (plan === 'pro') return 500_000;
+  return 50_000;
+}
+
+function positiveIntegerEnv(name: string, fallback: number): number {
+  const parsed = Number(process.env[name]);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** Hard provider output ceiling for a single LLM request. */
+export function maxOutputTokens(plan: Plan): number {
+  if (plan === 'team') {
+    return positiveIntegerEnv('LLM_MAX_OUTPUT_TOKENS_TEAM', 8_000);
+  }
+  if (plan === 'pro') {
+    return positiveIntegerEnv('LLM_MAX_OUTPUT_TOKENS_PRO', 4_000);
+  }
+  return positiveIntegerEnv('LLM_MAX_OUTPUT_TOKENS_FREE', 1_000);
+}
+
+/**
+ * Configuration for the usage-alert cron. Tuned via env vars:
+ *   - LLM_DAILY_TOKEN_ALERT      (default 100_000 tokens / 24h ≈ $3-5 LLM cost)
+ *   - LLM_MONTHLY_TOKEN_ALERT_PCT (default 80% of `tokens_quota`)
+ */
+export interface UsageAlertConfig {
+  /** Hard daily token threshold (24h rolling window). Default 100k. */
+  dailyThreshold: number;
+  /** Monthly quota percentage that triggers a near-cap alert. Default 80. */
+  monthlyThresholdPct: number;
+}
+
+export const DEFAULT_USAGE_ALERT_CONFIG: UsageAlertConfig = {
+  dailyThreshold: 100_000,
+  monthlyThresholdPct: 80,
+};
+
+/**
+ * Pure threshold-check helper for the `/api/cron/usage-alert` job. Lives
+ * in subscriptions.ts so the cron + unit tests share one implementation
+ * (and so the threshold constants stay alongside the rest of the quota
+ * bookkeeping).
+ *
+ * Returns `flagged: true` plus the list of reasons the user tripped:
+ *   - 'daily'   — `dailyTokensLast24h >= config.dailyThreshold`
+ *   - 'monthly' — `tokensUsed / tokens_quota >= config.monthlyThresholdPct%`
+ *
+ * Edge cases:
+ *   - `tokensQuota = 0` (corrupted row) is treated as "no monthly
+ *     quota" → the monthly branch is skipped, never divides by zero.
+ *   - Team/unlimited accounts (`tokens_quota >= 10_000_000`) are exempt
+ *     from the monthly near-cap warning — they have no cap to warn about.
+ *     They can still trip the daily threshold.
+ */
+export function isUsageAlert(args: {
+  tokensUsed: number;
+  tokensQuota: number;
+  dailyTokensLast24h: number;
+  config?: Partial<UsageAlertConfig>;
+}): { flagged: boolean; reasons: Array<'daily' | 'monthly'> } {
+  const cfg: UsageAlertConfig = {
+    dailyThreshold:
+      args.config?.dailyThreshold ?? DEFAULT_USAGE_ALERT_CONFIG.dailyThreshold,
+    monthlyThresholdPct:
+      args.config?.monthlyThresholdPct ??
+      DEFAULT_USAGE_ALERT_CONFIG.monthlyThresholdPct,
+  };
+  const reasons: Array<'daily' | 'monthly'> = [];
+
+  // 1. Daily token spike — fires regardless of plan, since a runaway
+  //    loop on a free account is still worth surfacing.
+  if (args.dailyTokensLast24h >= cfg.dailyThreshold) {
+    reasons.push('daily');
+  }
+
+  // 2. Monthly near-cap — skip when there's no quota to compare against
+  //    (quota=0, an uninitialised row) or when the account is on the
+  //    unlimited team tier (10M+ tokens).
+  if (
+    args.tokensQuota > 0 &&
+    args.tokensQuota < 10_000_000 &&
+    args.tokensUsed >= args.tokensQuota * (cfg.monthlyThresholdPct / 100)
+  ) {
+    reasons.push('monthly');
+  }
+
+  return { flagged: reasons.length > 0, reasons };
 }
 
 /**
@@ -481,74 +575,155 @@ export interface TokenUsage {
   resetAt: string;
   unlimited: boolean;
   exceeded: boolean;
+  dailyTokensUsed: number;
+  dailyTokenCap: number;
+  dailyTokensRemaining: number;
+  dailyTokensResetAt: string;
+  dailyExceeded: boolean;
 }
 
-/**
- * Compute current usage — automatically rolls over `tokens_used` to 0
- * if `tokens_reset_at` is in the past. Caller can rely on a fresh window.
- */
-export async function getTokenUsage(userId: number): Promise<TokenUsage> {
-  await ensureBillingSchema();
-  const row = await queryOne<{
-    tokens_used: number;
-    tokens_quota: number;
-    tokens_reset_at: string;
-  }>('SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?', [userId]);
+interface TokenUsageRow {
+  tokens_used: number;
+  tokens_quota: number;
+  tokens_reset_at: string | null;
+  daily_tokens_used: number;
+  daily_tokens_reset_at: string | null;
+  plan: Plan | null;
+  subscription_status: Subscription['status'] | null;
+}
 
-  const used = row?.tokens_used ?? 0;
-  const quota = row?.tokens_quota ?? tokenQuota('free');
-  // High #23: use the same nextResetIso() helper that the write path uses,
-  // so the read fallback is anchored to the first of next month (UTC),
-  // not "now + 30 days". Without this, a row with NULL tokens_reset_at
-  // gets a synthetic future timestamp that never matches the column's
-  // default of first-of-next-month.
-  const resetAt = row?.tokens_reset_at ?? nextResetIso();
-
-  // Auto-reset if window expired. #43: wrap in a transaction so the
-  // SELECT, conditional UPDATE, and subsequent read of the post-reset
-  // row are atomic — a concurrent tryConsumeTokens on the same user
-  // can no longer land between our SELECT and the UPDATE and have its
-  // increment wiped by our reset.
-  if (new Date(resetAt).getTime() <= Date.now()) {
-    const nextReset = nextResetIso();
-    const reset = await withTransaction(async (tx) => {
-      await tx.execute({
-        sql: 'UPDATE users SET tokens_used = 0, tokens_reset_at = ?, tokens_quota = ? WHERE id = ?',
-        args: [nextReset, quota, userId],
-      });
-      return tx.execute({
-        sql: 'SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?',
-        args: [userId],
-      });
-    });
-    const finalRow = reset.rows[0] as unknown as
-      | { tokens_used: number; tokens_quota: number; tokens_reset_at: string }
-      | undefined;
-    const finalUsed = finalRow?.tokens_used ?? 0;
-    const finalQuota = finalRow?.tokens_quota ?? quota;
-    const finalResetAt = finalRow?.tokens_reset_at ?? nextReset;
-    // High #22: honor the quota-tier contract even on the auto-reset path.
-    const unlimited = finalQuota >= 10_000_000;
-    return {
-      used: finalUsed,
-      quota: finalQuota,
-      remaining: unlimited ? Number.MAX_SAFE_INTEGER : finalQuota,
-      resetAt: finalResetAt,
-      unlimited,
-      exceeded: !unlimited && finalUsed >= finalQuota,
-    };
+function planFromUsageRow(row: TokenUsageRow | null): Plan {
+  if (
+    row?.subscription_status === 'active' &&
+    (row.plan === 'pro' || row.plan === 'team')
+  ) {
+    return row.plan;
   }
+  return 'free';
+}
 
+function tokenUsageFromRow(row: TokenUsageRow | null): TokenUsage {
+  const used = Number(row?.tokens_used ?? 0);
+  const quota = Number(row?.tokens_quota ?? tokenQuota('free'));
+  const resetAt = row?.tokens_reset_at ?? nextResetIso();
+  const dailyTokensUsed = Number(row?.daily_tokens_used ?? 0);
+  const cap = dailyTokenCap(planFromUsageRow(row));
+  const dailyTokensResetAt = row?.daily_tokens_reset_at ?? nextDailyResetIso();
   const unlimited = quota >= 10_000_000;
-  const remaining = Math.max(0, quota - used);
+
   return {
     used,
     quota,
-    remaining,
+    remaining: unlimited ? Number.MAX_SAFE_INTEGER : Math.max(0, quota - used),
     resetAt,
     unlimited,
     exceeded: !unlimited && used >= quota,
+    dailyTokensUsed,
+    dailyTokenCap: cap,
+    dailyTokensRemaining: Math.max(0, cap - dailyTokensUsed),
+    dailyTokensResetAt,
+    dailyExceeded: dailyTokensUsed >= cap,
   };
+}
+
+function usageWindowExpired(value: string | null | undefined): boolean {
+  if (!value) return true;
+  const timestamp = new Date(value).getTime();
+  return !Number.isFinite(timestamp) || timestamp <= Date.now();
+}
+
+/**
+ * Compute monthly and daily token usage, atomically rolling expired windows
+ * forward before returning the counters.
+ */
+export async function getTokenUsage(userId: number): Promise<TokenUsage> {
+  await ensureBillingSchema();
+  const selectSql = `SELECT u.tokens_used, u.tokens_quota, u.tokens_reset_at,
+                            u.daily_tokens_used, u.daily_tokens_reset_at,
+                            s.plan, s.status AS subscription_status
+                       FROM users u
+                       LEFT JOIN subscriptions s ON s.user_id = u.id
+                      WHERE u.id = ?`;
+  let row = await queryOne<TokenUsageRow>(selectSql, [userId]);
+
+  const monthlyExpired = usageWindowExpired(row?.tokens_reset_at);
+  const dailyExpired = usageWindowExpired(row?.daily_tokens_reset_at);
+  if (monthlyExpired || dailyExpired) {
+    const nextMonthlyReset = nextResetIso();
+    const nextDailyReset = nextDailyResetIso();
+    const reset = await withTransaction(async (tx) => {
+      await tx.execute({
+        sql: `UPDATE users
+                 SET tokens_used = CASE
+                       WHEN tokens_reset_at IS NULL OR datetime(tokens_reset_at) <= datetime('now')
+                       THEN 0 ELSE tokens_used END,
+                     tokens_reset_at = CASE
+                       WHEN tokens_reset_at IS NULL OR datetime(tokens_reset_at) <= datetime('now')
+                       THEN ? ELSE tokens_reset_at END,
+                     daily_tokens_used = CASE
+                       WHEN daily_tokens_reset_at IS NULL OR datetime(daily_tokens_reset_at) <= datetime('now')
+                       THEN 0 ELSE daily_tokens_used END,
+                     daily_tokens_reset_at = CASE
+                       WHEN daily_tokens_reset_at IS NULL OR datetime(daily_tokens_reset_at) <= datetime('now')
+                       THEN ? ELSE daily_tokens_reset_at END
+               WHERE id = ?`,
+        args: [nextMonthlyReset, nextDailyReset, userId],
+      });
+      return tx.execute({ sql: selectSql, args: [userId] });
+    });
+    row = (reset.rows[0] as unknown as TokenUsageRow | undefined) ?? null;
+  }
+
+  return tokenUsageFromRow(row);
+}
+
+export type TokenConsumeResult =
+  | { ok: true; usage: TokenUsage }
+  | { ok: false; usage: TokenUsage };
+
+/**
+ * Atomically increment the current UTC day's token counter when the plan's
+ * safety cap has enough room. Expired windows reset as part of the same
+ * conditional UPDATE, preventing concurrent requests from both overspending.
+ */
+export async function tryConsumeDailyTokens(
+  userId: number,
+  tokens: number,
+  plan: Plan,
+): Promise<TokenConsumeResult> {
+  if (tokens <= 0) {
+    return { ok: true, usage: await getTokenUsage(userId) };
+  }
+
+  await ensureBillingSchema();
+  const cap = dailyTokenCap(plan);
+  const nextReset = nextDailyResetIso();
+  const r = await queryRun(
+    `UPDATE users
+        SET daily_tokens_used = CASE
+              WHEN daily_tokens_reset_at IS NULL
+                OR datetime(daily_tokens_reset_at) <= datetime('now')
+              THEN ?
+              ELSE daily_tokens_used + ?
+            END,
+            daily_tokens_reset_at = CASE
+              WHEN daily_tokens_reset_at IS NULL
+                OR datetime(daily_tokens_reset_at) <= datetime('now')
+              THEN ?
+              ELSE daily_tokens_reset_at
+            END
+      WHERE id = ?
+        AND CASE
+              WHEN daily_tokens_reset_at IS NULL
+                OR datetime(daily_tokens_reset_at) <= datetime('now')
+              THEN ?
+              ELSE daily_tokens_used + ?
+            END <= ?`,
+    [tokens, tokens, nextReset, userId, tokens, tokens, cap],
+  );
+
+  const usage = await getTokenUsage(userId);
+  return r.changes === 0 ? { ok: false, usage } : { ok: true, usage };
 }
 
 /**
@@ -559,7 +734,7 @@ export async function getTokenUsage(userId: number): Promise<TokenUsage> {
 export async function tryConsumeTokens(
   userId: number,
   tokens: number,
-): Promise<{ ok: true; usage: TokenUsage } | { ok: false; usage: TokenUsage }> {
+): Promise<TokenConsumeResult> {
   if (tokens <= 0) {
     const usage = await getTokenUsage(userId);
     return { ok: true, usage };
@@ -655,6 +830,13 @@ function nextResetIso(): string {
   const d = new Date();
   const next = new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0);
   return next.toISOString();
+}
+
+function nextDailyResetIso(): string {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+  ).toISOString();
 }
 
 /**
