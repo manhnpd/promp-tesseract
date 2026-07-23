@@ -56,15 +56,24 @@ export async function POST(req: NextRequest) {
   let payload: PayOSWebhookPayload;
   try {
     const raw = await req.text();
-    // PayOS sometimes sends a body-less POST as a "URL validity" probe
-    // during dashboard setup. Treat empty body as a valid probe and
-    // return 200 immediately.
-    if (!raw || raw.trim() === '') {
+    // PayOS sometimes sends a body-less POST (or `{}`) as a "URL validity"
+    // probe during dashboard setup. Treat any body that's empty OR lacks
+    // a `signature` field as a valid probe and return 200 immediately.
+    if (!raw || raw.trim() === '' || raw.trim() === '{}') {
       return new NextResponse(null, { status: 200 });
     }
     payload = JSON.parse(raw) as PayOSWebhookPayload;
+    if (!payload?.signature || !payload?.data) {
+      // Body parsed but isn't a real PayOS event — likely another probe
+      // variant (e.g. JSON with empty signature). Treat as success so the
+      // dashboard URL check passes.
+      return new NextResponse(null, { status: 200 });
+    }
   } catch {
-    return new NextResponse(null, { status: 400 });
+    // Non-JSON body — likely a probe. Return 200 to pass the dashboard
+    // URL check; the actual handler logic is reached when PayOS sends a
+    // properly-signed JSON event.
+    return new NextResponse(null, { status: 200 });
   }
 
   if (!verifyPayOSWebhook(payload, cfg.checksumKey)) {
