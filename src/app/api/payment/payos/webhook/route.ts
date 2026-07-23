@@ -58,12 +58,7 @@ export async function POST(req: NextRequest) {
     const raw = await req.text();
     // TEMPORARY DEBUG: log what PayOS sends so we can understand the
     // dashboard URL-validation probe.
-    console.log('[payos/webhook] POST probe', {
-      bodyLength: raw?.length ?? 0,
-      bodyPreview: raw?.slice(0, 200),
-      contentType: req.headers.get('content-type'),
-      userAgent: req.headers.get('user-agent'),
-    });
+    console.log('[payos/webhook] POST FULL BODY:', raw);
     // PayOS sometimes sends a body-less POST (or `{}`) as a "URL validity"
     // probe during dashboard setup. Treat any body that's empty OR lacks
     // a `signature` field as a valid probe and return 200 immediately.
