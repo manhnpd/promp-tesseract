@@ -55,7 +55,14 @@ export async function POST(req: NextRequest) {
 
   let payload: PayOSWebhookPayload;
   try {
-    payload = (await req.json()) as PayOSWebhookPayload;
+    const raw = await req.text();
+    // PayOS sometimes sends a body-less POST as a "URL validity" probe
+    // during dashboard setup. Treat empty body as a valid probe and
+    // return 200 immediately.
+    if (!raw || raw.trim() === '') {
+      return new NextResponse(null, { status: 200 });
+    }
+    payload = JSON.parse(raw) as PayOSWebhookPayload;
   } catch {
     return new NextResponse(null, { status: 400 });
   }
