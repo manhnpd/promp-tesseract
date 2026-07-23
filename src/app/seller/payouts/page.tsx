@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Wallet, Clock, TrendingUp } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { dataListSalesForSeller, dataSellerEarnings } from '@/lib/marketplace/queries';
 import { RelativeTime } from '@/components/ui/RelativeTime';
@@ -102,7 +102,7 @@ export default async function PayoutsPage() {
           )}
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

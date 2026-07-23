@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import {
   getUserPlan,
@@ -255,7 +255,7 @@ export default async function BillingPage() {
           </div>
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

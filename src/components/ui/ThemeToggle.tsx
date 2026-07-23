@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { Sun, Moon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cnLite } from '@/lib/utils-cn';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -60,7 +60,7 @@ export function ThemeToggle() {
     <button
       onClick={toggle}
       aria-label="Toggle dark mode"
-      className={cn(
+      className={cnLite(
         'flex h-9 w-9 items-center justify-center rounded-md border border-border bg-card/40 text-muted-foreground hover:bg-secondary hover:text-foreground transition',
       )}
       title={theme === 'dark' ? 'Chuyển sang sáng' : 'Chuyển sang tối'}

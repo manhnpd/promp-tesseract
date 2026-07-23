@@ -9,8 +9,14 @@
  * Phase 2 of the GTM plan: collect 50 leads for the closed beta.
  */
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { BetaSignupForm } from '@/components/beta/BetaSignupForm';
+
+// Beta landing page is static marketing copy. ISR at 1h lets a copy
+// edit propagate without a redeploy. The form itself is a client
+// component that POSTs to /api/beta/signup — no per-request DB work
+// in the page body, so the route qualifies for `revalidate`.
+export const revalidate = 3600;
 
 export const metadata = {
   title: 'Chương trình Beta — PrompTesseract',
@@ -47,7 +53,7 @@ export default function BetaPage() {
           </ul>
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

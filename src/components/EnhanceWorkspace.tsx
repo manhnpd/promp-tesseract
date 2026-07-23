@@ -1,15 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
 import { EnhanceForm } from '@/components/enhance/EnhanceForm';
 import { EnhanceResult } from '@/components/enhance/EnhanceResult';
 import { RelativeTime } from '@/components/ui/RelativeTime';
-import { OnboardingTour } from '@/components/onboarding/OnboardingTour';
 import type { EnhanceResponse } from '@/lib/types';
 
 const STORAGE_KEY = 'prompt_optimizer_history';
 const ONBOARD_KEY = 'pt_onboarded_v1';
+
+// OnboardingTour is only ever shown when ?onboard=1 is in the URL
+// (a tiny shareable link). Lazy-load it so most visitors never pull
+// in the Modal + 4-step component code.
+const OnboardingTour = dynamic(
+  () => import('@/components/onboarding/OnboardingTour').then((m) => ({ default: m.OnboardingTour })),
+  { ssr: false, loading: () => null },
+);
 
 interface Props {
   defaultExample?: string;

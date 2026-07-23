@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import type { ListingInitialState } from '@/components/marketplace/NewListingForm';
@@ -90,7 +90,7 @@ export default async function EditListingPage({ params }: PageProps) {
           <NewListingForm mode="edit" initial={initial} />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -14,7 +14,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { Languages, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cnLite } from '@/lib/utils-cn';
 import type { Locale } from '@/lib/i18n';
 
 const STORAGE_KEY = 'lang';
@@ -103,20 +103,20 @@ export function LanguageSwitcher({ variant = 'dropdown', className }: Props) {
   // Avoid SSR hydration mismatch — render a placeholder until mounted.
   if (!mounted) {
     return (
-      <div className={cn('h-9 w-9 rounded-md border border-border/60 bg-card/40', className)} />
+      <div className={cnLite('h-9 w-9 rounded-md border border-border/60 bg-card/40', className)} />
     );
   }
 
   if (variant === 'inline') {
     return (
-      <div ref={containerRef} className={cn('flex items-center gap-1', className)}>
+      <div ref={containerRef} className={cnLite('flex items-center gap-1', className)}>
         {OPTIONS.map((opt) => (
           <button
             key={opt.value}
             type="button"
             onClick={() => select(opt.value)}
             aria-pressed={locale === opt.value}
-            className={cn(
+            className={cnLite(
               'rounded-md border px-2.5 py-1 text-xs font-medium transition',
               locale === opt.value
                 ? 'border-primary bg-primary/10 text-primary'
@@ -132,7 +132,7 @@ export function LanguageSwitcher({ variant = 'dropdown', className }: Props) {
   }
 
   return (
-    <div ref={containerRef} className={cn('relative', className)}>
+    <div ref={containerRef} className={cnLite('relative', className)}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -156,7 +156,7 @@ export function LanguageSwitcher({ variant = 'dropdown', className }: Props) {
               <button
                 type="button"
                 onClick={() => select(opt.value)}
-                className={cn(
+                className={cnLite(
                   'flex w-full items-center justify-between gap-2 px-3 py-2 text-sm transition',
                   locale === opt.value
                     ? 'bg-primary/10 text-primary'

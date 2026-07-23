@@ -1,7 +1,14 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-/** Combine Tailwind class names safely */
+/**
+ * Combine Tailwind class names with smart conflict resolution.
+ *
+ * This pulls in `tailwind-merge` (~13 kB). Use it only when you must
+ * resolve conflicting Tailwind utilities (e.g. `cn('p-2', isOpen && 'p-4')`).
+ * For plain concatenation (e.g. `cn('block', 'h-9')` with no conflicts),
+ * prefer `cnLite` so the layout chunk stays small.
+ */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

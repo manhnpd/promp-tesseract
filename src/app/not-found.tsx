@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 
 export default function NotFound() {
   return (
@@ -20,7 +20,7 @@ export default function NotFound() {
           ← Về trang chủ
         </Link>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

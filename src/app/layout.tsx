@@ -2,13 +2,7 @@ import type { Metadata } from 'next';
 import { Fraunces, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
-import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
-import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
-import { CookieConsent } from '@/components/ui/CookieConsent';
-import { QuotaExhaustedBanner } from '@/components/billing/QuotaExhaustedBanner';
-import { PaymentFailedBanner } from '@/components/billing/PaymentFailedBanner';
-import { CommandPalette } from '@/components/ui/CommandPalette';
-import { ShortcutsHelp } from '@/components/ui/ShortcutsHelp';
+import { LayoutChrome } from '@/components/ui/LayoutChrome';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -116,14 +110,8 @@ export default function RootLayout({
           ))}
         </div>
         <ToastProvider>
-          <ServiceWorkerRegistrar />
-          <PaymentFailedBanner />
-          <QuotaExhaustedBanner />
           {children}
-          <CookieConsent />
-          <CommandPalette />
-          <ShortcutsHelp />
-          <FeedbackWidget />
+          <LayoutChrome />
         </ToastProvider>
       </body>
     </html>

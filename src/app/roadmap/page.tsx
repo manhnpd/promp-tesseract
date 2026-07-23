@@ -1,15 +1,28 @@
 import Link from 'next/link';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { CheckCircle2, Clock, Sparkles, Bug, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export const metadata = {
-  title: 'Roadmap · PrompTesseract',
-  description:
-    'Tính năng đang làm, sắp ra mắt và đang chờ ưu tiên. Minh bạch — bạn có thể vote và đóng góp ý tưởng.',
-};
+// Roadmap is content-driven and only changes when we ship a new column
+// or move an item. Re-render at most every 30 minutes so a deploy or
+// data edit propagates without forcing a redeploy. `getServerLocale()`
+// is only called inside `generateMetadata`; the page body itself is
+// static. The shared `Header` reads its own cookies behind a future
+// Suspense lift — until then, `revalidate` is the marker for that
+// intent (and makes the page eligible for static optimisation once the
+// header stops forcing dynamic rendering).
+export const revalidate = 1800;
+
+export async function generateMetadata() {
+  const locale = await getServerLocale();
+  return {
+    title: `${serverT('Roadmap', locale)} · PrompTesseract`,
+    description:
+      'Tính năng đang làm, sắp ra mắt và đang chờ ưu tiên. Minh bạch — bạn có thể vote và đóng góp ý tưởng.',
+  };
+}
 
 interface Item {
   title: string;
@@ -124,9 +137,6 @@ const STATUS_LABELS: Record<Item['status'], string> = {
 };
 
 export default async function RoadmapPage() {
-  const locale = await getServerLocale();
-  const t = (k: string) => serverT(k, locale);
-
   return (
     <>
       <Header />
@@ -207,7 +217,7 @@ export default async function RoadmapPage() {
           </p>
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

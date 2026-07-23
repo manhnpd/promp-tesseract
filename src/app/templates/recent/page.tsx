@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, History } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import RecentTemplates from './RecentTemplates';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default function RecentTemplatesPage() {
           <RecentTemplates />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

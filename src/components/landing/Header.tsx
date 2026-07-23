@@ -2,11 +2,9 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { Sparkles } from 'lucide-react';
-import { AccountMenu } from '@/components/auth/AccountMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { MobileMenu } from '@/components/ui/MobileMenu';
-import { TokenUsageBadge } from '@/components/billing/TokenUsageBadge';
+import { HeaderChrome } from '@/components/landing/HeaderChrome';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { validateSession } from '@/lib/repos/session';
 import { findUserById } from '@/lib/auth-utils';
@@ -100,18 +98,12 @@ export async function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <div className="hidden md:block">
-            <TokenUsageBadge />
-          </div>
-          <div className="hidden md:block">
             <LanguageSwitcher />
           </div>
           <div className="hidden md:block">
             <ThemeToggle />
           </div>
-          <div className="hidden md:block">
-            <AccountMenu />
-          </div>
-          <MobileMenu user={user ? { id: user.id, email: user.email, name: user.name } : null} />
+          <HeaderChrome user={user ? { id: user.id, email: user.email, name: user.name } : null} />
         </div>
       </div>
     </header>

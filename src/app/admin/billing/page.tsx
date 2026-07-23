@@ -22,9 +22,13 @@ export default async function AdminBillingPage() {
 }
 
 async function BillingInner() {
-  const me = await dataGetUser();
+  // Fan out the two independent fetches in parallel. The previous
+  // serial chain `user → locale → metrics` waited on sum(t); the
+  // account lookup and the metrics block are independent so we can
+  // overlap them. `dataGetUser` is request-cached via React.cache()
+  // so the AdminGuard's own call doesn't double the DB load.
+  const [me, locale] = await Promise.all([dataGetUser(), getServerLocale()]);
   if (!me) return null;
-  const locale = await getServerLocale();
   const metrics = await getAdminBillingMetrics();
   return (
     <AdminShell

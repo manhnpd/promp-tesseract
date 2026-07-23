@@ -50,8 +50,11 @@ describe('GET /api/health', () => {
     expect(body.checks.ai_providers.missing).toEqual([]);
     expect(body.checks.cron.ok).toBe(true);
     expect(body.checks.cron.last_run).toBeNull();
-    // Cache-Control must prevent monitoring from caching probe results.
-    expect(res.headers.get('Cache-Control')).toBe('no-store, max-age=0');
+    // Cache-Control must prevent private caches from storing the probe
+    // (`no-store`) while allowing shared CDN edges to absorb a probe
+    // burst for up to 10s (`max-age=10`). Monitoring systems still see
+    // a transition within ~10s.
+    expect(res.headers.get('Cache-Control')).toBe('no-store, max-age=10');
   });
 
   it('returns 503 when DB probe fails', async () => {

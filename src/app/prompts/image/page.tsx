@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ImageClient } from '@/components/prompts/ImageClient';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -26,7 +26,7 @@ export default function ImagePage() {
           <ImageClient />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

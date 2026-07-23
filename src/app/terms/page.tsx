@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -48,7 +48,7 @@ export default function TermsPage() {
           việc chấp nhận phiên bản mới.
         </Section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

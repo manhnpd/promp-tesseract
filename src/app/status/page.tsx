@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { CheckCircle2, AlertCircle, RefreshCw, Activity } from 'lucide-react';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
@@ -115,7 +115,7 @@ export default async function StatusPage() {
           </p>
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

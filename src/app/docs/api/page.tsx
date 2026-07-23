@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, Gauge, KeyRound, Terminal } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ApiReference } from './ApiReference';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
@@ -183,7 +183,7 @@ export default function ApiDocsPage() {
           </div>
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { listDeletedPrompts } from '@/lib/taxonomy';
 
@@ -37,7 +37,7 @@ export default async function TrashPage() {
             Đăng nhập
           </Link>
         </main>
-        <Footer />
+        <LandingFooter />
       </>
     );
   }
@@ -65,7 +65,7 @@ export default async function TrashPage() {
           <TrashList items={items} />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

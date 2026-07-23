@@ -2,7 +2,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { CheckCircle2, Info } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { SettingsForm } from '@/components/settings/SettingsForm';
 import { PlanCard } from '@/components/settings/PlanCard';
@@ -54,7 +54,7 @@ export default async function SettingsPage({
             {t('auth.signin')}
           </Link>
         </main>
-        <Footer />
+        <LandingFooter />
       </>
     );
   }
@@ -118,7 +118,7 @@ export default async function SettingsPage({
           }
         />
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataListPublicPrompts } from '@/lib/data';
 import { listTrending } from '@/lib/community-queries';
 import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
@@ -143,7 +143,7 @@ export default async function GalleryPage() {
           </div>
         )}
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

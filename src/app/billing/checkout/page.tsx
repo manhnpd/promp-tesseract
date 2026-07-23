@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { CheckoutShell } from '@/components/billing/checkout/CheckoutShell';
 
@@ -23,7 +23,7 @@ export default async function CheckoutPage() {
       <Suspense fallback={null}>
         <CheckoutShell />
       </Suspense>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useT } from '@/lib/i18n';
 import { CheckCircle2, XCircle, Info, AlertTriangle, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cnLite } from '@/lib/utils-cn';
 
 type ToastKind = 'success' | 'error' | 'info' | 'warning';
 
@@ -112,7 +112,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
   return (
     <div
       role="alert"
-      className={cn(
+      className={cnLite(
         'glass pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 shadow-xl animate-fade-in',
         styles,
       )}

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { EnhanceWorkspace } from '@/components/EnhanceWorkspace';
 import { ArrowRight, Sparkles, Target, BookOpen, Zap, Code } from 'lucide-react';
 
@@ -170,7 +170,7 @@ export default async function ForTopicPage({
           <h1 className="text-2xl font-bold">Topic không tồn tại</h1>
           <Link href="/" className="mt-4 inline-block underline">← Về trang chủ</Link>
         </main>
-        <Footer />
+        <LandingFooter />
       </>
     );
   }
@@ -242,7 +242,7 @@ export default async function ForTopicPage({
           </Link>
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

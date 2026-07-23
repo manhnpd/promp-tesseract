@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { db, queryAll, queryOne } from '@/lib/db';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
@@ -146,7 +146,7 @@ async function renderTagPage(tagId: number, tagName: string, tagColor: string) {
           </div>
         )}
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

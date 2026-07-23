@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser, dataListMyPrompts } from '@/lib/data';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -48,7 +48,7 @@ export default async function DashboardPage() {
             {t('auth.signin')}
           </Link>
         </main>
-        <Footer />
+        <LandingFooter />
       </>
     );
   }
@@ -91,7 +91,7 @@ export default async function DashboardPage() {
 
         <DashboardList prompts={prompts} />
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

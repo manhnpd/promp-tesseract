@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { getIronSession, type IronSession, type SessionOptions } from 'iron-session';
 import { cookies } from 'next/headers';
 import {
@@ -145,6 +146,19 @@ export async function getCurrentUser(): Promise<User | null> {
     return _findById(valid.session.userId);
   });
 }
+
+/**
+ * Request-scoped memo of `getCurrentUser`. The belt-and-braces combo
+ * `React.cache()` + the 30s `_getCachedForSession` cache means:
+ *   - within one request, every `getCurrentUser()` call short-circuits
+ *     to the first result (React dedup)
+ *   - across requests, the 30s session-keyed cache prevents re-fetching
+ *     the user row when the same session pings us again
+ * `React.cache()` is the right tool here because the underlying call
+ * chain (cookies -> iron-session -> validateSession -> findUserById) is
+ * expensive on cold start and the layout alone fires it 3+ times.
+ */
+export const getCurrentUserCached = cache(getCurrentUser);
 
 export async function requireUser(): Promise<User> {
   const u = await getCurrentUser();

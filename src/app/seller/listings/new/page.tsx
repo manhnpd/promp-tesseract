@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import nextDynamic from 'next/dynamic';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -46,7 +46,7 @@ export default async function NewListingPage() {
           <NewListingForm />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Store, Sparkles } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataListPublishedListings } from '@/lib/marketplace/queries';
 import { ListingCard } from '@/components/marketplace/ListingCard';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -137,7 +137,7 @@ export default async function MarketplacePage({ searchParams }: SearchParams) {
           </>
         )}
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

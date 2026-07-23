@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ChainClient } from '@/components/prompts/ChainClient';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -24,7 +24,7 @@ export default function ChainPage() {
           <ChainClient />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

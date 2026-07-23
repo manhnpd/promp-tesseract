@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Check, X, Sparkles, Crown, Building, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { UpgradeButton, type UpgradeProvider, type UpgradeCurrency, type UpgradeCycle } from '@/components/pricing/UpgradeButton';
 import { CurrencyToggle, type Currency } from '@/components/pricing/CurrencyToggle';
 import { BillingCycleToggle, type Cycle } from '@/components/pricing/BillingCycleToggle';
@@ -492,7 +492,7 @@ export default async function PricingPage({
           </p>
         ) : null}
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

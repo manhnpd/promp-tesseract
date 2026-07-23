@@ -1,21 +1,30 @@
 import Link from 'next/link';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { listBlogPosts } from '@/lib/blog';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
-export const metadata = {
-  title: 'Blog — Kỹ thuật viết prompt AI · PrompTesseract',
-  description:
-    'Hướng dẫn kỹ thuật viết prompt cho AI (ChatGPT, Claude, Gemini) bằng tiếng Việt. CO-STAR, CRISPE, RISEN, APE framework và các mẹo thực chiến.',
-  keywords: ['prompt engineering', 'viết prompt AI', 'CO-STAR', 'CRISPE', 'tiếng Việt'],
-};
+// Blog index: posts are static content. `getServerLocale` is only
+// called inside `generateMetadata` so the page body stays sync — the
+// surrounding chrome (HTML, layout, paragraphs) is eligible for ISR
+// caching once any future refactor moves the shared `Header` cookie
+// read behind a `Suspense` boundary. `revalidate` is declared now so
+// the route is wired up for that lift-and-shift.
+export const revalidate = 3600;
 
-export default async function BlogIndexPage() {
-  const posts = listBlogPosts();
+export async function generateMetadata() {
   const locale = await getServerLocale();
-  const t = (k: string) => serverT(k, locale);
+  return {
+    title: `${serverT('Blog — Kỹ thuật viết prompt AI', locale)} · PrompTesseract`,
+    description:
+      'Hướng dẫn kỹ thuật viết prompt cho AI (ChatGPT, Claude, Gemini) bằng tiếng Việt. CO-STAR, CRISPE, RISEN, APE framework và các mẹo thực chiến.',
+    keywords: ['prompt engineering', 'viết prompt AI', 'CO-STAR', 'CRISPE', 'tiếng Việt'],
+  };
+}
+
+export default function BlogIndexPage() {
+  const posts = listBlogPosts();
 
   return (
     <>
@@ -62,7 +71,7 @@ export default async function BlogIndexPage() {
           </Link>
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

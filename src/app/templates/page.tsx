@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { TemplatesBrowser } from '@/components/templates/TemplatesBrowser';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { CategoryGrid } from '@/components/templates/CategoryGrid';
@@ -168,7 +168,7 @@ export default async function TemplatesPage({ searchParams }: PageProps) {
           </div>
         )}
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

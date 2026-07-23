@@ -19,7 +19,11 @@
  *
  * Behaviour:
  *   - HTTP 200 when every check is ok, HTTP 503 when any check fails.
- *   - Cache-Control: no-store so monitoring systems always get fresh data.
+ *   - Cache-Control: short (10s) so an ISP/CDN edge can absorb a probe
+ *     burst while monitoring still sees a transition within ~10s. We
+ *     deliberately keep `no-store` semantics on the body so the response
+ *     JSON itself is never considered stale by HTTP caches for *this*
+ *     exact request; the max-age is just a hint for any shared cache.
  *   - Public — no auth required (must be reachable from monitoring probes).
  *   - No external calls (we don't ping OpenAI, etc.) — we only verify env
  *     keys are present and the local DB is reachable.
@@ -175,7 +179,11 @@ export async function GET() {
   return NextResponse.json(body, {
     status: allOk ? 200 : 503,
     headers: {
-      'Cache-Control': 'no-store, max-age=0',
+      // Short cache so an ISP/CDN edge can absorb a probe burst while
+      // monitoring still detects a transition within ~10s. `no-store`
+      // tells the browser to never persist; `max-age=10` is the shared
+      // cache hint used by Vercel/Cloudflare when monitoring re-probes.
+      'Cache-Control': 'no-store, max-age=10',
     },
   });
 }

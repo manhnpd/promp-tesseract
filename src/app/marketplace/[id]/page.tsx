@@ -3,7 +3,7 @@ import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Store, ShieldCheck, ShoppingCart, ChevronRight } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
 import { PaymentReturnBanner } from './PaymentReturnBanner';
@@ -115,7 +115,7 @@ export default async function ListingDetailPage({ params, searchParams }: PagePr
           )}
         </article>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

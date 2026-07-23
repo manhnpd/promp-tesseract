@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { getBlogPost, type BlogPostMeta } from '@/lib/blog';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { RelativeTime } from '@/components/ui/RelativeTime';
@@ -365,7 +365,7 @@ EXPECTATION:
           </Link>
         </nav>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

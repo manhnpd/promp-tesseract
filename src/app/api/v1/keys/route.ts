@@ -14,7 +14,15 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   try {
     const keys = await listApiKeys(Number(user.id));
-    return NextResponse.json({ keys });
+    return NextResponse.json(
+      { keys },
+      {
+        // Owner-scoped list — never share. `no-store` keeps the
+        // browser from caching key material even briefly; `private`
+        // blocks any shared cache from storing it on the user's behalf.
+        headers: { 'Cache-Control': 'private, no-store' },
+      },
+    );
   } catch (err) {
     return NextResponse.json(
       { error: 'failed', message: err instanceof Error ? err.message : 'unknown' },

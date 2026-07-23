@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ForgotPasswordForm } from '@/components/auth/ForgotPasswordForm';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
       <main className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-6xl items-center justify-center px-4 py-12">
         <ForgotPasswordForm />
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

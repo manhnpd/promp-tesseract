@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ResetPasswordForm } from '@/components/auth/ResetPasswordForm';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -20,7 +20,7 @@ export default function ResetPasswordPage() {
           <ResetPasswordForm />
         </Suspense>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -149,7 +149,11 @@ export async function GET(
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="invoice-${safeId}.pdf"`,
-      'Cache-Control': 'private, max-age=3600',
+      // Invoices are immutable once `issued_at` is set. `private` keeps
+      // a shared cache (CDN, ISP) from ever serving one user's PDF to
+      // another; `immutable` lets the browser skip the revalidation
+      // round-trip on subsequent downloads of the same invoice.
+      'Cache-Control': 'private, max-age=3600, immutable',
     },
   });
 }

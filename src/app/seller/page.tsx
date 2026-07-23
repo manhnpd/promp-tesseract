@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Store, Plus, ListChecks, Wallet } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { dataListSellerListings, dataSellerEarnings } from '@/lib/marketplace/queries';
 
@@ -116,7 +116,7 @@ export default async function SellerDashboard() {
           )}
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

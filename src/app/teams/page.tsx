@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Users } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryAll } from '@/lib/db';
 import { CreateTeamForm } from '@/components/teams/CreateTeamForm';
@@ -99,7 +99,7 @@ export default async function TeamsPage() {
           )}
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

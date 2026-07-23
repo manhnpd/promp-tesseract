@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { ArrowUpDown, ExternalLink, Filter } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
@@ -207,7 +207,7 @@ async function TemplatesInner({ searchParams }: PageProps) {
           </table>
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

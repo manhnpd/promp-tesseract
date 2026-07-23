@@ -1,10 +1,19 @@
 import Link from 'next/link';
 import { Code, Key, AlertTriangle } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+
+// API docs page copy is essentially static. `getServerLocale` reads a
+// cookie which opts this page into dynamic rendering — the `revalidate`
+// constant is kept here as a marker that "this is content, not user
+// data" so a future refactor that moves the locale lookup into a
+// <Suspense> child can lift the page back onto ISR without revisiting
+// the file. Other gated pages (settings, dashboard, billing) follow
+// the same pattern.
+export const revalidate = 3600;
 
 export async function generateMetadata() {
   const locale = await getServerLocale();
@@ -146,7 +155,7 @@ export default function DocsPage() {
           </div>
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import dynamic from 'next/dynamic';
 import { dataGetUser } from '@/lib/data';
 import { getUserPlan, dailyLimit } from '@/lib/subscriptions';
@@ -60,7 +60,7 @@ export default async function BatchPage() {
           />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

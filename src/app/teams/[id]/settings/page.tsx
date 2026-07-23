@@ -6,7 +6,7 @@ import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne } from '@/lib/db';
 import { isTeamOwner, canManageTeam, getTeamMembership } from '@/lib/teams/acl';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { ArrowLeft } from 'lucide-react';
 
 // TeamSettingsForm is 265 lines with member-management actions. Lazy-
@@ -97,7 +97,7 @@ export default async function TeamSettingsPage({
           />
         </div>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -55,7 +55,7 @@ export default function AboutPage() {
           Mọi ý kiến đóng góp, báo lỗi hoặc đề xuất tính năng xin gửi về GitHub.
         </p>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { ActivityFeed } from '@/components/teams/ActivityFeed';
 import { listTeamActivity } from '@/lib/teams/activity';
 import { ensureVnpaySchema } from "@/lib/db";
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne } from '@/lib/db';
 import { getTeamMembership, type TeamRole } from '@/lib/teams/acl';
@@ -216,7 +216,7 @@ export default async function TeamDetailPage({ params }: Params) {
           <ActivityFeed events={activity} />
         </section>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

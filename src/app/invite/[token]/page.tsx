@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Mail } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryOne } from '@/lib/db';
 import { AcceptInviteForm } from '@/components/teams/AcceptInviteForm';
@@ -58,7 +58,7 @@ export default async function InvitePage({ params }: Params) {
             Về Teams
           </Link>
         </main>
-        <Footer />
+        <LandingFooter />
       </>
     );
   }
@@ -104,7 +104,7 @@ export default async function InvitePage({ params }: Params) {
           <Link href="/teams" className="hover:text-foreground">← Quay lại Teams</Link>
         </p>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }

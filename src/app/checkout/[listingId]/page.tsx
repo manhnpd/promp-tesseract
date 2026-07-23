@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { ShieldCheck, Sparkles } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
-import { Footer } from '@/components/landing/Footer';
+import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
 import { CheckoutSummary } from '@/components/checkout/CheckoutSummary';
@@ -68,7 +68,7 @@ export default async function CheckoutPage({ params }: PageProps) {
           token hóa; chúng tôi chỉ giữ license + lịch sử giao dịch.
         </p>
       </main>
-      <Footer />
+      <LandingFooter />
     </>
   );
 }
