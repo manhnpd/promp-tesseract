@@ -1,4 +1,3 @@
-import dynamic from 'next/dynamic';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
@@ -7,21 +6,7 @@ import {
   listAuditActionTypes,
   type AuditFilters,
 } from '@/lib/audit';
-
-// Audit log table has 323 lines of filter/pagination logic + clipboard
-// copy + toast. Lazy-load so it stays out of the initial admin chunk —
-// the shell + sidebar render immediately while the table fetches.
-const AuditClient = dynamic(
-  () => import('@/components/admin/AuditClient').then((m) => m.AuditClient),
-  {
-    loading: () => (
-      <div className="space-y-3">
-        <div className="h-12 animate-pulse rounded-lg bg-secondary/40" />
-        <div className="h-72 animate-pulse rounded-lg bg-secondary/30" />
-      </div>
-    ),
-  },
-);
+import { AuditClientLazy } from '@/components/admin/AuditClientLazy';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -109,7 +94,7 @@ async function AuditInner({ searchParams }: PageProps) {
           <code className="rounded bg-secondary px-1 py-0.5">idx_audit_actor</code>.
         </p>
       </header>
-      <AuditClient entries={entries} total={total} actionTypes={actionTypes} />
+      <AuditClientLazy entries={entries} total={total} actionTypes={actionTypes} />
     </AdminShell>
   );
 }

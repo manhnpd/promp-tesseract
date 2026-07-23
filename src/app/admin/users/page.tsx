@@ -1,24 +1,10 @@
-import dynamic from 'next/dynamic';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser, dataListAllUsers } from '@/lib/data';
 import { listAllUsers } from '@/lib/admin-queries';
 import { getUserAccount } from '@/lib/subscriptions';
 import type { AdminUserRowExt } from '@/components/admin/UsersClient';
-
-// Users client is 267 lines with role/plan filter, debounced search,
-// inline edit. Lazy-load so admin shell renders immediately.
-const UsersClient = dynamic(
-  () => import('@/components/admin/UsersClient').then((m) => m.UsersClient),
-  {
-    loading: () => (
-      <div className="space-y-3">
-        <div className="h-12 animate-pulse rounded-lg bg-secondary/40" />
-        <div className="h-96 animate-pulse rounded-lg bg-secondary/30" />
-      </div>
-    ),
-  },
-);
+import { UsersClientLazy } from '@/components/admin/UsersClientLazy';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -73,7 +59,7 @@ async function UsersInner() {
       me={{ id: me.id, email: me.email, name: me.name }}
       active="users"
     >
-      <UsersClient users={rows} />
+      <UsersClientLazy users={rows} />
     </AdminShell>
   );
 }

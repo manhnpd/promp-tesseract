@@ -5,7 +5,6 @@
  * (which leads to convert) and product decisions (which feedback
  * categories to prioritize).
  */
-import dynamic from 'next/dynamic';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
@@ -18,20 +17,7 @@ import {
   type FeedbackRow,
 } from '@/lib/admin-queries';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
-
-// Beta admin client is 242 lines of tab logic + CSV export. Lazy-load so
-// the rest of the admin shell can render immediately.
-const BetaAdminClient = dynamic(
-  () => import('@/components/admin/BetaAdminClient').then((m) => m.BetaAdminClient),
-  {
-    loading: () => (
-      <div className="space-y-3">
-        <div className="h-10 w-48 animate-pulse rounded bg-secondary/40" />
-        <div className="h-72 animate-pulse rounded-lg bg-secondary/30" />
-      </div>
-    ),
-  },
-);
+import { BetaAdminClientLazy } from '@/components/admin/BetaAdminClientLazy';
 
 export async function generateMetadata() {
   const locale = await getServerLocale();
@@ -69,7 +55,7 @@ export default async function AdminBetaPage({ searchParams }: PageProps) {
     <AdminGuard>
       <AdminShell me={user ? { id: String(user.id), email: user.email ?? '', name: user.name ?? null } : { id: '', email: '', name: null }} active="beta">
         <h1 className="mb-4 text-2xl font-bold tracking-tight">Beta & Feedback</h1>
-        <BetaAdminClient
+        <BetaAdminClientLazy
           initialTab={tab}
           signups={signups}
           feedback={feedback}

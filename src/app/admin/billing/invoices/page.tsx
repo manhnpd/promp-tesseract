@@ -1,31 +1,16 @@
 import { Suspense } from 'react';
-import nextDynamic from 'next/dynamic';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
 import { queryAll } from '@/lib/db';
 import { ensureBillingSchema } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
+import { InvoicesClientLazy } from '@/components/admin/InvoicesClientLazy';
 
-// Lazy-load the client table so the filter/search/pagination state machine
-// and its lucide-react imports don't ship until the admin actually opens
-// the invoices route. The shell + sidebar stay interactive while the
-// table chunk fetches in the background. `AdminInvoiceRow` type lives in
-// the same file so it's re-exported from the lazy module via a tiny
-// barrel we import eagerly below. (Alias `nextDynamic` because the page
-// also declares `export const dynamic = 'force-dynamic'` for the route
-// segment, which shadows a default-named import.)
-const InvoicesClient = nextDynamic(
-  () => import('@/components/admin/InvoicesClient').then((m) => m.InvoicesClient),
-  {
-    loading: () => (
-      <div className="space-y-3">
-        <div className="h-8 w-64 animate-pulse rounded bg-secondary/40" />
-        <div className="h-72 animate-pulse rounded-lg bg-secondary/30" />
-      </div>
-    ),
-  },
-);
+// `AdminInvoiceRow` is a TS-only type re-exported by the heavy
+// InvoicesClient module. Inline `import('@/...').X` is type-only so
+// it gets stripped at build time — InvoicesClient's runtime code
+// only loads when `InvoicesClientLazy` actually mounts.
 type AdminInvoiceRow = import('@/components/admin/InvoicesClient').AdminInvoiceRow;
 
 export const dynamic = 'force-dynamic';
@@ -99,7 +84,7 @@ async function InvoicesInner({
           </div>
         }
       >
-        <InvoicesClient
+        <InvoicesClientLazy
           invoices={invoices.rows}
           total={invoices.total}
           page={page}
