@@ -1,20 +1,27 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import nextDynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
 import { EnhanceForm } from '@/components/enhance/EnhanceForm';
-import { EnhanceResult } from '@/components/enhance/EnhanceResult';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import type { EnhanceResponse } from '@/lib/types';
 
 const STORAGE_KEY = 'prompt_optimizer_history';
 const ONBOARD_KEY = 'pt_onboarded_v1';
 
+// Result details are only needed after an enhancement completes. Keep the
+// initial editor chunk focused on the form and defer the result UI (including
+// its charts and actions) until it is actually rendered.
+const EnhanceResult = nextDynamic(
+  () => import('@/components/enhance/EnhanceResult').then((m) => ({ default: m.EnhanceResult })),
+  { ssr: false, loading: () => null },
+);
+
 // OnboardingTour is only ever shown when ?onboard=1 is in the URL
 // (a tiny shareable link). Lazy-load it so most visitors never pull
 // in the Modal + 4-step component code.
-const OnboardingTour = dynamic(
+const OnboardingTour = nextDynamic(
   () => import('@/components/onboarding/OnboardingTour').then((m) => ({ default: m.OnboardingTour })),
   { ssr: false, loading: () => null },
 );
