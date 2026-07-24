@@ -2,9 +2,9 @@ import { redirect, notFound } from 'next/navigation';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon } from 'lucide-react';
-import { MemberActionsMenu } from '@/components/teams/MemberActionsMenu';
-import { CancelInviteButton } from '@/components/teams/CancelInviteButton';
-import { ActivityFeed } from '@/components/teams/ActivityFeed';
+import { MemberActionsMenuLazy } from '@/components/teamsLazy/MemberActionsMenuLazy';
+import { CancelInviteButtonLazy } from '@/components/teamsLazy/CancelInviteButtonLazy';
+import { ActivityFeedLazy } from '@/components/teamsLazy/ActivityFeedLazy';
 import { listTeamActivity } from '@/lib/teams/activity';
 import { ensureVnpaySchema } from "@/lib/db";
 import { Header } from '@/components/landing/Header';
@@ -12,7 +12,7 @@ import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne } from '@/lib/db';
 import { getTeamMembership, type TeamRole } from '@/lib/teams/acl';
-import { InviteDialog } from '@/components/teams/InviteDialog';
+import { InviteDialogLazy } from '@/components/teamsLazy/InviteDialogLazy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const dynamic = 'force-dynamic';
@@ -129,7 +129,7 @@ export default async function TeamDetailPage({ params }: Params) {
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-muted-foreground">Thành viên ({members.length})</h2>
-            {canManage ? <InviteDialog teamId={teamId} /> : null}
+            {canManage ? <InviteDialogLazy teamId={teamId} /> : null}
           </div>
           <ul className="divide-y divide-border/60 rounded-2xl border border-border bg-card/60">
             {members.map((m) => (
@@ -141,7 +141,7 @@ export default async function TeamDetailPage({ params }: Params) {
                 <span className="hidden text-xs text-muted-foreground sm:inline">
                   <RelativeTime from={m.joined_at} />
                 </span>
-                <MemberActionsMenu
+                <MemberActionsMenuLazy
                   teamId={teamId}
                   userId={m.user_id}
                   userName={m.name}
@@ -173,7 +173,7 @@ export default async function TeamDetailPage({ params }: Params) {
                     <Clock className="mr-1 inline h-3 w-3" />
                     hết hạn <RelativeTime from={inv.expires_at} />
                   </span>
-                  <CancelInviteButton teamId={teamId} inviteId={inv.id} email={inv.email} />
+                  <CancelInviteButtonLazy teamId={teamId} inviteId={inv.id} email={inv.email} />
                 </li>
               ))}
             </ul>
@@ -213,7 +213,7 @@ export default async function TeamDetailPage({ params }: Params) {
         {/* Activity feed */}
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Hoạt động gần đây</h2>
-          <ActivityFeed events={activity} />
+          <ActivityFeedLazy events={activity} />
         </section>
       </main>
       <LandingFooter />

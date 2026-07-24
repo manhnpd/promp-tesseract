@@ -3,7 +3,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { listBlogPosts } from '@/lib/blog';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
-import { RelativeTime } from '@/components/ui/RelativeTime';
+import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 
 // Blog index: posts are static content. `getServerLocale` is only
 // called inside `generateMetadata` so the page body stays sync — the
@@ -49,7 +49,7 @@ export default function BlogIndexPage() {
               className="block rounded-lg border border-border bg-card p-6 transition-colors hover:bg-secondary/40"
             >
               <p className="text-xs text-muted-foreground">
-                <RelativeTime from={post.publishedAt} /> · {post.readingMinutes} phút đọc
+                <RelativeTimeLazy from={post.publishedAt} /> · {post.readingMinutes} phút đọc
               </p>
               <h2 className="mt-2 text-xl font-semibold tracking-tight">{post.title}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{post.description}</p>

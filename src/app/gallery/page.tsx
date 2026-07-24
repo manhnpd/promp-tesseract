@@ -4,7 +4,7 @@ import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataListPublicPrompts } from '@/lib/data';
 import { listTrending } from '@/lib/community-queries';
 import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
-import { RelativeTime } from '@/components/ui/RelativeTime';
+import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 import { TagPills } from '@/components/prompts/TagPills';
 import { Thumbnail } from '@/components/gallery/Thumbnail';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -119,7 +119,7 @@ export default async function GalleryPage() {
                   />
                   <div className="p-5">
                     <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                      <span><RelativeTime from={r.created_at} /></span>
+                      <span><RelativeTimeLazy from={r.created_at} /></span>
                       <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
                         {avg}/100
                       </span>

@@ -5,7 +5,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { getBlogPost, type BlogPostMeta } from '@/lib/blog';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
-import { RelativeTime } from '@/components/ui/RelativeTime';
+import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 
 function getBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -85,7 +85,7 @@ export default async function LoiPhoBienPage({ params }: { params: Promise<{ slu
               {post.title}
             </h1>
             <p className="mt-3 text-sm text-muted-foreground">
-              <RelativeTime from={post.publishedAt} /> · {post.readingMinutes} phút đọc
+              <RelativeTimeLazy from={post.publishedAt} /> · {post.readingMinutes} phút đọc
             </p>
           </header>
 

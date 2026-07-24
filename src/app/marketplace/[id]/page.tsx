@@ -6,7 +6,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
-import { PaymentReturnBanner } from './PaymentReturnBanner';
+import { PaymentReturnBannerLazy } from '@/components/marketplace/PaymentReturnBannerLazy';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +44,7 @@ export default async function ListingDetailPage({ params, searchParams }: PagePr
           Marketplace
         </Link>
 
-        <PaymentReturnBanner searchParams={sp} />
+        <PaymentReturnBannerLazy searchParams={sp} />
 
         <article className="mt-4">
           <header className="rounded-2xl border border-border bg-card/60 p-6">

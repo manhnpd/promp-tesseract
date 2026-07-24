@@ -5,7 +5,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryAll } from '@/lib/db';
-import { CreateTeamForm } from '@/components/teams/CreateTeamForm';
+import { CreateTeamFormLazy } from '@/components/teamsLazy/CreateTeamFormLazy';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
@@ -60,7 +60,7 @@ export default async function TeamsPage() {
         </div>
 
         <section className="mt-8">
-          <CreateTeamForm />
+          <CreateTeamFormLazy />
         </section>
 
         <section className="mt-10">

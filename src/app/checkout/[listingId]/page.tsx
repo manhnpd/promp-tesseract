@@ -5,7 +5,7 @@ import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetListing } from '@/lib/marketplace/queries';
 import { dataGetUser } from '@/lib/data';
 import { CheckoutSummary } from '@/components/checkout/CheckoutSummary';
-import { CheckoutClient } from '@/components/checkout/CheckoutClient';
+import { CheckoutClientLazy } from '@/components/checkout/CheckoutClientLazy';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +58,7 @@ export default async function CheckoutPage({ params }: PageProps) {
           <CheckoutSummary listing={listing} />
 
           {/* Right: client form */}
-          <CheckoutClient listing={listing} isLoggedIn={isLoggedIn} />
+          <CheckoutClientLazy listing={listing} isLoggedIn={isLoggedIn} />
         </div>
 
         {/* Privacy footnote */}

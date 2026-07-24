@@ -3,7 +3,7 @@ import { Store, Sparkles } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataListPublishedListings } from '@/lib/marketplace/queries';
-import { ListingCard } from '@/components/marketplace/ListingCard';
+import { ListingCardLazy } from '@/components/marketplace/ListingCardLazy';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
@@ -131,7 +131,7 @@ export default async function MarketplacePage({ searchParams }: SearchParams) {
             </p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listings.map((l) => (
-                <ListingCard key={l.id} listing={l} />
+                <ListingCardLazy key={l.id} listing={l} />
               ))}
             </div>
           </>

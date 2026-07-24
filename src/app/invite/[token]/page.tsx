@@ -5,7 +5,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
 import { queryOne } from '@/lib/db';
-import { AcceptInviteForm } from '@/components/teams/AcceptInviteForm';
+import { AcceptInviteFormLazy } from '@/components/teamsLazy/AcceptInviteFormLazy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const dynamic = 'force-dynamic';
@@ -92,7 +92,7 @@ export default async function InvitePage({ params }: Params) {
               Lời mời này dành cho <strong>{invite.email}</strong>. Bạn đang đăng nhập với email khác. Đăng xuất và đăng nhập lại bằng đúng email.
             </div>
           ) : (
-            <AcceptInviteForm token={(await params).token} teamId={invite.team_slug} teamName={invite.team_name} />
+            <AcceptInviteFormLazy token={(await params).token} teamId={invite.team_slug} teamName={invite.team_name} />
           )}
 
           <p className="mt-4 text-xs text-muted-foreground">

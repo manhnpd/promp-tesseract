@@ -7,13 +7,13 @@ import { queryOne } from '@/lib/db';
 import { dataGetPrompt, dataGetUser } from '@/lib/data';
 import { getLikeCount, userLikesSet } from '@/lib/community-queries';
 import { getPromptTags } from '@/lib/taxonomy';
-import { RelativeTime } from '@/components/ui/RelativeTime';
-import { DiffView } from '@/components/enhance/DiffView';
-import { CommentSection } from "@/components/prompts/CommentSection";
+import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
+import { DiffViewLazy } from '@/components/enhance/DiffViewLazy';
+import { CommentSectionLazy } from '@/components/prompts/CommentSectionLazy';
 import { ExplainPanel } from '@/components/enhance/ExplainPanel';
 import { QualityScore } from '@/components/enhance/QualityScore';
-import { TestButton } from '@/components/enhance/TestButton';
-import { LikeButton } from '@/components/community/LikeButton';
+import { TestButtonLazy } from '@/components/enhance/TestButtonLazy';
+import { LikeButtonLazy } from '@/components/community/LikeButtonLazy';
 import { TagPills, MetadataBadge } from '@/components/prompts/TagPills';
 
 interface PageProps {
@@ -73,7 +73,7 @@ export default async function GalleryDetail({ params }: PageProps) {
         <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
           <Link href="/gallery" className="hover:text-foreground">← Gallery</Link>
           <span>·</span>
-          <RelativeTime from={row.created_at} />
+          <RelativeTimeLazy from={row.created_at} />
           <span>·</span>
           <span>👁 {row.view_count + 1}</span>
         </div>
@@ -82,7 +82,7 @@ export default async function GalleryDetail({ params }: PageProps) {
 
         {row.is_public ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <LikeButton
+            <LikeButtonLazy
               promptId={numeric}
               initialCount={initialLikeCount}
               initialLiked={initialLiked}
@@ -130,7 +130,7 @@ export default async function GalleryDetail({ params }: PageProps) {
 
         <div className="mt-6">
           <h3 className="mb-2 font-semibold">So sánh thay đổi</h3>
-          <DiffView original={row.original} enhanced={row.enhanced} />
+          <DiffViewLazy original={row.original} enhanced={row.enhanced} />
         </div>
 
         <div className="mt-6">
@@ -140,11 +140,11 @@ export default async function GalleryDetail({ params }: PageProps) {
 
         <div className="mt-8 rounded-2xl border border-border bg-card/40 p-4">
           <h3 className="mb-2 font-semibold">Test prompt này</h3>
-          <TestButton prompt={row.enhanced} />
+          <TestButtonLazy prompt={row.enhanced} />
         </div>
 
         <div className="mt-8">
-          <CommentSection promptId={numeric} />
+          <CommentSectionLazy promptId={numeric} />
         </div>
       </main>
       <LandingFooter />

@@ -1,6 +1,6 @@
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
-import dynamic from 'next/dynamic';
+import nextDynamic from 'next/dynamic';
 import { dataGetUser } from '@/lib/data';
 import { getUserPlan, dailyLimit } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
@@ -8,8 +8,9 @@ import { getServerLocale, serverT } from '@/lib/i18n-server';
 // BatchClient is 476 lines with file upload (drag/drop), CSV/JSON
 // parsing, progress polling, and the bulk-submit state machine. Lazy-
 // load so the marketing header + the route chrome render immediately
-// while the upload chunk ships in the background.
-const BatchClient = dynamic(
+// while the upload chunk ships in the background. Aliasing the dynamic
+// import as `nextDynamic` is defensive against future route config.
+const BatchClient = nextDynamic(
   () => import('@/components/batch/BatchClient').then((m) => m.BatchClient),
   {
     loading: () => (

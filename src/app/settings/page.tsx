@@ -1,22 +1,23 @@
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
+import nextDynamic from 'next/dynamic';
 import { CheckCircle2, Info } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
-import { SettingsForm } from '@/components/settings/SettingsForm';
-import { PlanCard } from '@/components/settings/PlanCard';
+import { SettingsFormLazy } from '@/components/settingsLazy/SettingsFormLazy';
+import { PlanCardLazy } from '@/components/settingsLazy/PlanCardLazy';
 import { UsageStats } from '@/components/settings/UsageStats';
-import { ApiKeyManager } from '@/components/api/ApiKeyManager';
+import { ApiKeyManagerLazy } from '@/components/apiLazy/ApiKeyManagerLazy';
 import { getUserPlan } from '@/lib/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // SettingsTabs is the wrapper that ships the Tabs/TabPanel chrome +
-// the four sub-panels; lazy-load it so the "Settings" page chrome and
-// the upgrade-success banner render immediately. The four sub-panels
-// (SettingsForm, PlanCard, UsageStats, ApiKeyManager) are also
-// gated-imported inside SettingsTabs via the props we pass in.
-const SettingsTabs = dynamic(
+// lazy-mounts each panel's client island. The page hands each panel
+// as a JSX node — `<SettingsTabsLazy plan={<PlanCardLazy …/>} />` — so
+// the four panels stay out of the page's initial chunk. Aliasing the
+// dynamic import is defensive (in case a future refactor adds
+// `export const dynamic` here).
+const SettingsTabsLazy = nextDynamic(
   () => import('@/components/settings/SettingsTabs').then((m) => m.SettingsTabs),
   {
     loading: () => (
@@ -87,9 +88,9 @@ export default async function SettingsPage({
           <p>{t('settings.vietqrNotice')}</p>
         </div>
 
-        <SettingsTabs
+        <SettingsTabsLazy
           usage={<UsageStats userId={user.id} />}
-          plan={<PlanCard plan={plan} />}
+          plan={<PlanCardLazy plan={plan} />}
           apiKeys={
             <section className="rounded-2xl border border-border bg-card/40 p-6">
               <div className="mb-4 flex items-start justify-between gap-3">
@@ -104,11 +105,11 @@ export default async function SettingsPage({
                   </p>
                 </div>
               </div>
-              <ApiKeyManager />
+              <ApiKeyManagerLazy />
             </section>
           }
           profile={
-            <SettingsForm
+            <SettingsFormLazy
               initial={{
                 email: user.email,
                 name: user.name ?? '',

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Code, Key, AlertTriangle } from 'lucide-react';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
-import { ApiKeyManager } from '@/components/api/ApiKeyManager';
+import { ApiKeyManagerLazy } from '@/components/api/ApiKeyManagerLazy';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
@@ -37,7 +37,7 @@ export default function DocsPage() {
             <Key className="h-5 w-5 text-primary" />
             API Keys
           </h2>
-          <ApiKeyManager />
+          <ApiKeyManagerLazy />
         </div>
 
         <section className="mt-12">
