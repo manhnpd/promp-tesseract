@@ -643,3 +643,92 @@ export function refundIssuedEmail(args: {
 
   return { subject, html, text };
 }
+
+/**
+ * Webhook fail-rate alert — fired by /api/cron/webhook-fail-rate when any
+ * payment gateway's failure ratio in the last hour crosses the configured
+ * threshold. Vietnamese-primary (matches the rest of the admin copy).
+ *
+ * The cron debounces per gateway using `audit_log` — a single sustained
+ * outage won't spam the admin inbox. This template is invoked only when
+ * the breach is new for a given gateway.
+ */
+export function webhookFailRateAlertEmail(args: {
+  breaches: Array<{
+    gateway: string;
+    total: number;
+    failed: number;
+    rate_pct: number;
+  }>;
+  thresholds: { rate_pct: number; min_volume: number };
+  appUrl: string;
+}): EmailTemplate {
+  const greeting = 'Cảnh báo từ hệ thống,';
+  const adminUrl = `${args.appUrl}/admin/billing`;
+  const auditUrl = `${args.appUrl}/admin/audit?action=webhook_fail_rate_alerted`;
+
+  const rows = args.breaches
+    .map(
+      (b) => `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;font-weight:bold;">${escapeHtml(b.gateway.toUpperCase())}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;">${b.failed.toLocaleString('vi-VN')} / ${b.total.toLocaleString('vi-VN')}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;color:#dc2626;">${b.rate_pct.toFixed(2)}%</td>
+      </tr>`,
+    )
+    .join('');
+
+  const textRows = args.breaches
+    .map((b) => `  ${b.gateway.toUpperCase().padEnd(8)}  ${b.failed} / ${b.total}  (${b.rate_pct.toFixed(2)}%)`)
+    .join('\n');
+
+  const subject = `⚠️ Webhook fail rate cao — ${args.breaches.length} cổng vượt ngưỡng`;
+
+  const html = `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;">
+    <h1 style="color:#dc2626;margin:0 0 16px 0;">⚠️ Webhook fail rate cao</h1>
+    <p>${greeting}</p>
+    <p>Có <strong>${args.breaches.length}</strong> cổng thanh toán vượt ngưỡng thất bại trong 1 giờ qua. Ngưỡng hiện tại: <strong>${args.thresholds.rate_pct}%</strong> (tối thiểu <strong>${args.thresholds.min_volume}</strong> request/giờ để tránh nhiễu).</p>
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+      <tr>
+        <th style="text-align:left;padding:8px 0;border-bottom:2px solid #7c3aed;">Cổng</th>
+        <th style="text-align:right;padding:8px 0;border-bottom:2px solid #7c3aed;">Failed / Total</th>
+        <th style="text-align:right;padding:8px 0;border-bottom:2px solid #7c3aed;">Tỉ lệ</th>
+      </tr>
+      ${rows}
+    </table>
+    <p>Mở admin dashboard để xem chi tiết từng gateway + signature errors:</p>
+    <p>
+      <a href="${adminUrl}" style="display:inline-block;padding:10px 18px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;margin-right:8px;">Mở Admin Billing</a>
+      <a href="${auditUrl}" style="display:inline-block;padding:10px 18px;background:#f3f4f6;color:#111;border-radius:8px;text-decoration:none;">Xem lịch sử alert</a>
+    </p>
+    <p style="color:#666;font-size:12px;">Cảnh báo này được gửi 1 lần cho mỗi cổng khi vượt ngưỡng. Cron sẽ gửi lại khi tỉ lệ thất bại trở về bình thường rồi vượt ngưỡng lần nữa (debounce qua <code>audit_log</code>).</p>
+    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
+    <p style="color:#666;font-size:12px;margin:0;">Email tự động từ PrompTesseract · <code>/api/cron/webhook-fail-rate</code></p>
+  </div>`;
+
+  const text = [
+    greeting,
+    '',
+    `⚠️ Webhook fail rate cao — ${args.breaches.length} cổng vượt ngưỡng.`,
+    '',
+    `Ngưỡng: ${args.thresholds.rate_pct}% (tối thiểu ${args.thresholds.min_volume} request/giờ)`,
+    '',
+    textRows,
+    '',
+    `Mở admin billing: ${adminUrl}`,
+    `Lịch sử alert: ${auditUrl}`,
+    '',
+    '— PrompTesseract /api/cron/webhook-fail-rate',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
