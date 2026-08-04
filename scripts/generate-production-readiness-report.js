@@ -327,7 +327,7 @@ const doc = new Document({
 
         h2('1.2. 4 Production-Blocker bắt buộc xử lý trước go-live'),
         ...callout('B1 · Real Gemini API key trong .env.example', C.rose, C.redBg,
-          '.env.example:8 và .env.local:6 chứa GOOGLE_GENERATIVE_AI_API_KEY=AQ.Ab8RN6IwHSzErmXsnw7cW5N8uW4hQzNT9sb-GDz6oQQJFT7B7Q. Xóa khỏi .env.example ngay + rotate key (có thể đã bị mirror index).'),
+          '.env.example:8 và .env.local:6 chứa GOOGLE_GENERATIVE_AI_API_KEY (giá trị đã bị rotate & xoá khỏi repo, xem git history). Xoá khỏi .env.example ngay + rotate key (có thể đã bị mirror index).'),
         ...callout('B2 · Mock payment bypass production guard', C.rose, C.redBg,
           'src/app/api/billing/mock-checkout/route.ts:34-44 chỉ chặn theo env, không chặn theo NODE_ENV=production. .env.example:52 lại ship ENABLE_MOCK_PAYMENT=true. User free có thể tự nâng cấp Pro/Team miễn phí nếu deploy quên flip env.'),
         ...callout('B3 · /api/v1/enhance không gọi enforceModelGate', C.rose, C.redBg,
