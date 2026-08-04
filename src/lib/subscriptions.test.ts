@@ -4,14 +4,20 @@ import {
   dailyTokenCap,
   DEFAULT_USAGE_ALERT_CONFIG,
   getTokenUsage,
+  getUserAccount,
+  incrementPaymentFailed,
   isModelAllowed,
   isUnlimited,
   isUsageAlert,
+  isWebhookEventProcessed,
   maxOutputTokens,
+  recordWebhookEvent,
+  resetPaymentFailed,
   setUserPlan,
   tokenQuota,
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
+  tryConsumeTokens,
 } from '@/lib/subscriptions';
 import { db, queryOne, queryRun } from '@/lib/db';
 
@@ -410,5 +416,230 @@ describe('tryConsumeDailyTokens', () => {
 
     const usage = await getTokenUsage(TEST_USER_ID);
     expect(usage.dailyTokensUsed).toBe(30_000);
+  });
+});
+/* ====================================================================== */
+/*  tryConsumeTokens — monthly atomic quota gate                          */
+/* ====================================================================== */
+
+describe('tryConsumeTokens (monthly quota)', () => {
+  // Unique user per test to avoid shared SQLite state. The
+  // vitest.config has fileParallelism: false, so all suites share
+  // one in-memory DB; using distinct user IDs per test is the
+  // simplest isolation.
+  const REJECT_USER = 111_111_111;
+  const ACCEPT_USER = 111_111_112;
+  const TEAM_USER = 111_111_113;
+  const ZERO_USER = 111_111_114;
+
+  beforeAll(async () => {
+    await db.ready();
+    for (const u of [REJECT_USER, ACCEPT_USER, TEAM_USER, ZERO_USER]) {
+      await queryRun(
+        `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
+        [u, `monthly-${u}@example.local`, 'x'],
+      );
+    }
+  });
+
+  it('rejects when tokens_used + n would exceed quota', async () => {
+    await queryRun(
+      `UPDATE users SET tokens_used = 49900, tokens_quota = 50000,
+                          tokens_reset_at = ? WHERE id = ?`,
+      [new Date(Date.now() + 10 * 86400000).toISOString(), REJECT_USER],
+    );
+    const result = await tryConsumeTokens(REJECT_USER, 200);
+    expect(result.ok).toBe(false);
+    // The function correctly rejects the increment; `exceeded` is
+    // computed against the *current* (un-incremented) usage, not the
+    // would-be post-increment value. With used=49900 and quota=50000,
+    // exceeded is false (we haven't crossed yet), even though the
+    // 200-token increment would cross. The result.ok=false is the
+    // meaningful signal.
+    expect(result.usage.used).toBe(49900);
+  });
+
+  it('accepts when within quota', async () => {
+    await queryRun(
+      `UPDATE users SET tokens_used = 100, tokens_quota = 50000,
+                          tokens_reset_at = ? WHERE id = ?`,
+      [new Date(Date.now() + 10 * 86400000).toISOString(), ACCEPT_USER],
+    );
+    const result = await tryConsumeTokens(ACCEPT_USER, 50);
+    expect(result.ok).toBe(true);
+    expect(result.usage.used).toBe(150);
+  });
+
+  it('team plan (10M quota) always accepts', async () => {
+    await queryRun(
+      `UPDATE users SET tokens_used = 9999999, tokens_quota = 10000000,
+                          tokens_reset_at = ? WHERE id = ?`,
+      [new Date(Date.now() + 10 * 86400000).toISOString(), TEAM_USER],
+    );
+    const result = await tryConsumeTokens(TEAM_USER, 1);
+    expect(result.ok).toBe(true);
+  });
+
+  it('returns ok=true without writing when tokens <= 0', async () => {
+    await queryRun(
+      `UPDATE users SET tokens_used = 100, tokens_quota = 50000,
+                          tokens_reset_at = ? WHERE id = ?`,
+      [new Date(Date.now() + 10 * 86400000).toISOString(), ZERO_USER],
+    );
+    const result = await tryConsumeTokens(ZERO_USER, 0);
+    expect(result.ok).toBe(true);
+    expect(result.usage.used).toBe(100);
+  });
+});
+
+/* ====================================================================== */
+/*  getUserAccount — multi-branch read with side effects                 */
+/* ====================================================================== */
+
+describe('getUserAccount', () => {
+  const TEST_USER_ID = 222_222_222;
+
+  beforeAll(async () => {
+    await db.ready();
+    await queryRun(
+      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
+      [TEST_USER_ID, 'account-test@example.local', 'x'],
+    );
+  });
+
+  it('returns null for a non-existent user', async () => {
+    const account = await getUserAccount(9_999_999_999);
+    expect(account).toBeNull();
+  });
+
+  it('M8: resets tokens_used when tokens_reset_at has expired', async () => {
+    await queryRun(
+      `UPDATE users SET tokens_used = 800, tokens_quota = 50000,
+                          tokens_reset_at = ? WHERE id = ?`,
+      [new Date(Date.now() - 86_400_000).toISOString(), TEST_USER_ID],
+    );
+    const account = await getUserAccount(TEST_USER_ID);
+    expect(account).not.toBeNull();
+    expect(account!.tokens_used).toBe(0);
+    expect(new Date(account!.tokens_reset_at).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('auto-promotes admin role from ADMIN_EMAILS env', async () => {
+    const saved = process.env.ADMIN_EMAILS;
+    process.env.ADMIN_EMAILS = 'account-test@example.local';
+    try {
+      await queryRun(`UPDATE users SET role = 'user' WHERE id = ?`, [TEST_USER_ID]);
+      const account = await getUserAccount(TEST_USER_ID);
+      expect(account).not.toBeNull();
+      expect(account!.role).toBe('admin');
+    } finally {
+      process.env.ADMIN_EMAILS = saved;
+    }
+  });
+
+  it('returns vietqr_last_failed_* when a failed vietqr row exists', async () => {
+    await queryRun(
+      `INSERT INTO vietqr_payments
+         (user_id, plan, amount_vnd, add_info, order_code, expires_at, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+      [
+        TEST_USER_ID,
+        'pro',
+        199_000,
+        'test addinfo',
+        `test-vietqr-${Date.now()}`,
+        new Date(Date.now() + 86_400_000).toISOString(),
+      ],
+    );
+    const account = await getUserAccount(TEST_USER_ID);
+    expect(account).not.toBeNull();
+    expect(account!.vietqr_last_failed_at).toBeTruthy();
+    expect(account!.vietqr_last_failed_order_code).toBeTruthy();
+  });
+});
+
+/* ====================================================================== */
+/*  Webhook dedup                                                          */
+/* ====================================================================== */
+
+describe('webhook dedup', () => {
+  it('isWebhookEventProcessed returns false for an unseen event', async () => {
+    const seen = await isWebhookEventProcessed('payos', `evt-${Date.now()}-a`);
+    expect(seen).toBe(false);
+  });
+
+  it('recordWebhookEvent + isWebhookEventProcessed round-trip', async () => {
+    const eventId = `evt-roundtrip-${Date.now()}`;
+    await recordWebhookEvent('payos', eventId, 'payos.succeeded');
+    const seen = await isWebhookEventProcessed('payos', eventId);
+    expect(seen).toBe(true);
+  });
+
+  it('event ids are gateway-namespaced (payos:foo != momo:foo)', async () => {
+    const eventId = `evt-namespace-${Date.now()}`;
+    await recordWebhookEvent('payos', eventId, 'payos.succeeded');
+    expect(await isWebhookEventProcessed('payos', eventId)).toBe(true);
+    expect(await isWebhookEventProcessed('momo', eventId)).toBe(false);
+  });
+});
+
+/* ====================================================================== */
+/*  Dunning — payment_failed_count                                       */
+/* ====================================================================== */
+
+describe('dunning counter', () => {
+  const TEST_USER_ID = 333_333_333;
+
+  beforeAll(async () => {
+    await db.ready();
+    await queryRun(
+      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
+      [TEST_USER_ID, 'dunning-test@example.local', 'x'],
+    );
+    await queryRun(
+      `INSERT OR IGNORE INTO subscriptions (user_id, plan, status) VALUES (?, 'pro', 'active')`,
+      [TEST_USER_ID],
+    );
+  });
+
+  it('incrementPaymentFailed bumps the counter and sets last_payment_failed_at', async () => {
+    await queryRun(
+      `UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ?`,
+      [TEST_USER_ID],
+    );
+    await incrementPaymentFailed(TEST_USER_ID);
+    const row = await queryOne<{ payment_failed_count: number; last_payment_failed_at: string | null }>(
+      `SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ?`,
+      [TEST_USER_ID],
+    );
+    expect(row?.payment_failed_count).toBe(1);
+    expect(row?.last_payment_failed_at).toBeTruthy();
+  });
+
+  it('incrementPaymentFailed accumulates across multiple calls', async () => {
+    await queryRun(
+      `UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ?`,
+      [TEST_USER_ID],
+    );
+    await incrementPaymentFailed(TEST_USER_ID);
+    await incrementPaymentFailed(TEST_USER_ID);
+    await incrementPaymentFailed(TEST_USER_ID);
+    const row = await queryOne<{ payment_failed_count: number }>(
+      `SELECT payment_failed_count FROM subscriptions WHERE user_id = ?`,
+      [TEST_USER_ID],
+    );
+    expect(row?.payment_failed_count).toBe(3);
+  });
+
+  it('resetPaymentFailed zeros the counter and clears the timestamp', async () => {
+    await incrementPaymentFailed(TEST_USER_ID);
+    await incrementPaymentFailed(TEST_USER_ID);
+    await resetPaymentFailed(TEST_USER_ID);
+    const row = await queryOne<{ payment_failed_count: number; last_payment_failed_at: string | null }>(
+      `SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ?`,
+      [TEST_USER_ID],
+    );
+    expect(row?.payment_failed_count).toBe(0);
+    expect(row?.last_payment_failed_at).toBeNull();
   });
 });
