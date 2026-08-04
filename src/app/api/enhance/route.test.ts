@@ -19,92 +19,123 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Mock collaborators ──────────────────────────────────────────────
+// vi.mock factories are hoisted to the top of the file, BEFORE the
+// const declarations below. Use vi.hoisted() to define mocks so the
+// factory closures can reference them without a TDZ violation.
+const {
+  mockDataGetUser,
+  mockEnforceModelGate,
+  mockCallWithFallback,
+  mockGetCached,
+  mockSetCached,
+  mockGetClientId,
+  mockRateLimit,
+  mockDetectSensitive,
+  mockGetUserPlan,
+  mockGetTokenUsage,
+  mockMaxOutputTokens,
+  mockTryConsumeDailyCall,
+  mockTryConsumeDailyTokens,
+  mockTryConsumeTokens,
+  mockBuildSystem,
+  mockBuildUser,
+  mockParseResponse,
+  mockCapture,
+  mockQueryRun,
+  mockReady,
+  mockQueryOne,
+  mockQueryAll,
+  lastCacheKeyRef,
+} = vi.hoisted(() => {
+  return {
+    mockDataGetUser: vi.fn(),
+    mockEnforceModelGate: vi.fn(),
+    mockCallWithFallback: vi.fn(),
+    mockGetCached: vi.fn(),
+    mockSetCached: vi.fn(),
+    mockGetClientId: vi.fn(() => 'ip-1.2.3.4'),
+    mockRateLimit: vi.fn(),
+    mockDetectSensitive: vi.fn(() => [] as Array<{ type: string; match: string; masked: string }>),
+    mockGetUserPlan: vi.fn(),
+    mockGetTokenUsage: vi.fn(),
+    mockMaxOutputTokens: vi.fn(() => 1000),
+    mockTryConsumeDailyCall: vi.fn(),
+    mockTryConsumeDailyTokens: vi.fn(),
+    mockTryConsumeTokens: vi.fn(),
+    mockBuildSystem: vi.fn(() => 'SYSTEM_PROMPT'),
+    mockBuildUser: vi.fn((p: string) => `USER_${p}`),
+    mockParseResponse: vi.fn(),
+    mockCapture: vi.fn(),
+    mockQueryRun: vi.fn().mockResolvedValue({ changes: 1, lastInsertRowid: 0 }),
+    mockReady: vi.fn().mockResolvedValue(undefined),
+    mockQueryOne: vi.fn(),
+    mockQueryAll: vi.fn(),
+    lastCacheKeyRef: { current: null as unknown },
+  };
+});
 
-const mockDataGetUser = vi.fn();
 vi.mock('@/lib/data', () => ({
   dataGetUser: () => mockDataGetUser(),
 }));
 
-const mockEnforceModelGate = vi.fn();
 vi.mock('@/lib/ai-gate', () => ({
-  enforceModelGate: (...args: unknown[]) => mockEnforceModelGate(...args),
+  enforceModelGate: mockEnforceModelGate,
 }));
 
-const mockCallWithFallback = vi.fn();
 vi.mock('@/lib/ai/provider', () => ({
-  callWithFallback: (...args: unknown[]) => mockCallWithFallback(...args),
+  callWithFallback: mockCallWithFallback,
 }));
 
-const mockGetCached = vi.fn();
-const mockSetCached = vi.fn();
-let lastCacheKeyCall: unknown = null;
 vi.mock('@/lib/cache', () => ({
   cacheKey: (parts: unknown) => {
-    lastCacheKeyCall = parts;
+    lastCacheKeyRef.current = parts;
     return 'mocked-key';
   },
-  getCached: (...args: unknown[]) => mockGetCached(...args),
-  setCached: (...args: unknown[]) => mockSetCached(...args),
+  getCached: mockGetCached,
+  setCached: mockSetCached,
 }));
 
-const mockGetClientId = vi.fn(() => 'ip-1.2.3.4');
-const mockRateLimit = vi.fn();
-const mockDetectSensitive = vi.fn(() => [] as Array<{ type: string; match: string; masked: string }>);
 vi.mock('@/lib/ratelimit', () => ({
   getClientId: () => mockGetClientId(),
-  rateLimit: (...args: unknown[]) => mockRateLimit(...args),
+  rateLimit: mockRateLimit,
   detectSensitive: () => mockDetectSensitive(),
 }));
 
-const mockGetUserPlan = vi.fn();
-const mockGetTokenUsage = vi.fn();
-const mockMaxOutputTokens = vi.fn(() => 1000);
-const mockTryConsumeDailyCall = vi.fn();
-const mockTryConsumeDailyTokens = vi.fn();
-const mockTryConsumeTokens = vi.fn();
 vi.mock('@/lib/subscriptions', async () => {
   const actual = await vi.importActual<typeof import('@/lib/subscriptions')>(
     '@/lib/subscriptions',
   );
   return {
     ...actual,
-    getUserPlan: (...args: unknown[]) => mockGetUserPlan(...args),
-    getTokenUsage: (...args: unknown[]) => mockGetTokenUsage(...args),
-    maxOutputTokens: (...args: unknown[]) => mockMaxOutputTokens(...args),
-    tryConsumeDailyCall: (...args: unknown[]) => mockTryConsumeDailyCall(...args),
-    tryConsumeDailyTokens: (...args: unknown[]) => mockTryConsumeDailyTokens(...args),
-    tryConsumeTokens: (...args: unknown[]) => mockTryConsumeTokens(...args),
+    getUserPlan: mockGetUserPlan,
+    getTokenUsage: mockGetTokenUsage,
+    maxOutputTokens: mockMaxOutputTokens,
+    tryConsumeDailyCall: mockTryConsumeDailyCall,
+    tryConsumeDailyTokens: mockTryConsumeDailyTokens,
+    tryConsumeTokens: mockTryConsumeTokens,
   };
 });
 
-const mockBuildSystem = vi.fn(() => 'SYSTEM_PROMPT');
-const mockBuildUser = vi.fn((p: string) => `USER_${p}`);
-const mockParseResponse = vi.fn();
 vi.mock('@/lib/prompts/enhance-system', () => ({
   buildEnhanceSystemPrompt: () => mockBuildSystem(),
-  buildEnhanceUserPrompt: (...args: unknown[]) => mockBuildUser(...args),
-  parseEnhanceResponse: (...args: unknown[]) => mockParseResponse(...args),
+  buildEnhanceUserPrompt: mockBuildUser,
+  parseEnhanceResponse: mockParseResponse,
 }));
 
-const mockCapture = vi.fn();
 vi.mock('@/lib/observability', () => ({
-  capture: (...args: unknown[]) => mockCapture(...args),
+  capture: mockCapture,
 }));
 
-const mockQueryRun = vi.fn().mockResolvedValue({ changes: 1, lastInsertRowid: 0 });
-const mockReady = vi.fn().mockResolvedValue(undefined);
-const mockQueryOne = vi.fn();
-const mockQueryAll = vi.fn();
 vi.mock('@/lib/db', () => ({
   db: {
     ready: () => mockReady(),
-    queryRun: (...args: unknown[]) => mockQueryRun(...args),
-    queryOne: (...args: unknown[]) => mockQueryOne(...args),
-    queryAll: (...args: unknown[]) => mockQueryAll(...args),
+    queryRun: mockQueryRun,
+    queryOne: mockQueryOne,
+    queryAll: mockQueryAll,
   },
-  queryRun: (...args: unknown[]) => mockQueryRun(...args),
-  queryOne: (...args: unknown[]) => mockQueryOne(...args),
-  queryAll: (...args: unknown[]) => mockQueryAll(...args),
+  queryRun: mockQueryRun,
+  queryOne: mockQueryOne,
+  queryAll: mockQueryAll,
 }));
 
 // Must come after the mocks.
@@ -164,7 +195,7 @@ describe('POST /api/enhance', () => {
       changes: [{ what: 'role', why: 'clarity' }],
       quality: { clarity: 85 },
     });
-    lastCacheKeyCall = null;
+    lastCacheKeyRef.current = null;
   });
 
   it('1. anonymous: identifies caller + skips authenticated-only paths', async () => {
