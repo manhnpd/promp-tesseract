@@ -85,8 +85,21 @@ describe('sessions repo', () => {
 
   it('touchSession is a no-op when last_seen_at is recent', async () => {
     const { id } = await createSession({ userId: TEST_USER_ID });
+    // Override the just-created last_seen_at to a value 1 minute ago
+    // — well within the 5-minute throttle window.
+    const recent = new Date(Date.now() - 60 * 1000).toISOString();
+    await queryRun('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [recent, id]);
     const updated = await touchSession(id);
     expect(updated).toBe(false);
+  });
+
+  it('touchSession updates when last_seen_at is older than the throttle window', async () => {
+    const { id } = await createSession({ userId: TEST_USER_ID });
+    // Set last_seen_at to 10 minutes ago — past the 5-minute throttle.
+    const old = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    await queryRun('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [old, id]);
+    const updated = await touchSession(id);
+    expect(updated).toBe(true);
   });
 
   it('revokeSession returns rows affected', async () => {
