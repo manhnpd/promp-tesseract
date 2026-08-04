@@ -39,8 +39,18 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify migrations are up-to-date
-        run: npm run db:gen -- --check
-        continue-on-error: true
+        run: |
+          # Phase A (sub-task #1d): schema drift now hard-fails CI.
+          # `drizzle-kit check` compares the live schema files against
+          # the latest snapshot in meta/ and exits 1 on divergence.
+          npx drizzle-kit check --config=drizzle.config.sqlite.ts || {
+            echo "::error::SQLite migration drift detected. Run 'npm run db:gen' locally and commit the result."
+            exit 1
+          }
+          npx drizzle-kit check --config=drizzle.config.pg.ts || {
+            echo "::error::Postgres migration drift detected. Run 'npm run db:gen' locally and commit the result."
+            exit 1
+          }
       - name: Run DB tests (schema consistency + migration apply)
         run: npm run test:db
       - name: Typecheck

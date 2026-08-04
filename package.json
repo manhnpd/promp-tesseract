@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "db:gen": "echo '⚠️  db:gen is a no-op for SQLite (placeholder schema, see src/lib/drizzle/schema.sqlite.ts). Real schema lives in src/lib/db.ts ensureSchema().' && exit 1",
+    "db:gen": "drizzle-kit generate --config=drizzle.config.sqlite.ts && drizzle-kit generate --config=drizzle.config.pg.ts",
     "db:studio": "drizzle-kit studio",
     "db:diff": "drizzle-kit pull --print",
     "test:db": "vitest run drizzle/schema-consistency.test.ts drizzle/migration-apply.test.ts",
