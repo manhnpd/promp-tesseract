@@ -925,6 +925,12 @@ const VI_EXTRA: Dict = {
   'subscription.cancelAtPeriodEnd': 'Đã đăng ký hủy — về Free cuối kỳ',
   'subscription.monthly': 'Tháng',
   'subscription.yearly': 'Năm',
+  // Public prompt page (S2)
+  'public.by': 'bởi',
+  'public.changes': 'Những thay đổi',
+  'public.quality': 'Điểm chất lượng',
+  'public.cta': 'Bạn muốn tối ưu prompt của riêng mình?',
+  'public.ctaLink': 'Dùng thử PrompTesseract miễn phí →',
   'subscription.saveYearly': 'Tiết kiệm 20%',
 };
 
