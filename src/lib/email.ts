@@ -44,7 +44,15 @@ export function isResendConfigured(): boolean {
 
 const FROM_EMAIL = process.env.EMAIL_FROM ?? 'PrompTesseract <noreply@promp-tesseract.app>';
 
-export async function sendEmail(args: EmailArgs): Promise<{ sent: boolean; via: 'resend' | 'console'; id?: string }> {
+export async function sendEmail(args: EmailArgs): Promise<{ sent: boolean; via: 'resend' | 'console'; id?: string; bounced?: boolean }> {
+  // M2 (GTM plan): suppress transactional mail to users who have
+  // bounced or complained (set by the Resend webhook at
+  // /api/webhooks/resend). We skip Resend entirely — the function
+  // returns { sent: false, bounced: true } so callers can log it.
+  if (await isBouncedRecipient(args.to)) {
+    return { sent: false, via: 'console', bounced: true };
+  }
+
   if (isResendConfigured()) {
     try {
       const { Resend } = await import('resend');
@@ -77,6 +85,28 @@ function logEmailToConsole(args: EmailArgs) {
   console.log('[email/mock] Subject:', args.subject);
   console.log('[email/mock] Text:', args.text ?? '(see html)');
   console.log('──────────────────────────────────────────────');
+}
+
+/**
+ * M2: check if a recipient has been marked as bounced. Uses the
+ * legacy `users` table for now (the Drizzle mirror doesn't have the
+ * column yet). Returns false if the user doesn't exist or has no
+ * bounce record.
+ */
+async function isBouncedRecipient(email: string): Promise<boolean> {
+  try {
+    const { queryOne } = await import('@/lib/db');
+    const row = await queryOne<{ bounced_at: string | null }>(
+      'SELECT bounced_at FROM users WHERE email = ? LIMIT 1',
+      [email.toLowerCase()],
+    );
+    return !!row?.bounced_at;
+  } catch {
+    // If the column doesn't exist (pre-M2 deployment), the query
+    // throws. Default to "not bounced" so existing installs keep
+    // working until the column is added.
+    return false;
+  }
 }
 
 export async function handleEmailBounce(

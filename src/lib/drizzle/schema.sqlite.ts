@@ -43,6 +43,11 @@ export const users = sqliteTable('users', {
   tokensResetAt: text('tokens_reset_at'),
   onboardedAt: text('onboarded_at'),
   lastDigestAt: text('last_digest_at'),
+  // M2 (GTM plan): bounce / complaint suppression. Set by the
+  // Resend webhook at /api/webhooks/resend when an email hard-bounces
+  // or a user marks the message as spam. Read at the top of sendEmail()
+  // to skip transactional mail for bounced addresses.
+  bouncedAt: text('bounced_at'),
   createdAt: text('created_at').default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
   updatedAt: text('updated_at').default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
 });

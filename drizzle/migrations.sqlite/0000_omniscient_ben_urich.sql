@@ -384,6 +384,7 @@ CREATE TABLE `users` (
 	`tokens_reset_at` text,
 	`onboarded_at` text,
 	`last_digest_at` text,
+	`bounced_at` text,
 	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );

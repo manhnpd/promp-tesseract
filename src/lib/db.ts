@@ -62,7 +62,12 @@ async function ensureSchema() {
         daily_tokens_used INTEGER NOT NULL DEFAULT 0,
         daily_tokens_reset_at TEXT,
         created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now'))
+        updated_at TEXT DEFAULT (datetime('now')),
+        -- M2 (GTM plan): bounce / complaint suppression. Set by
+        -- the Resend webhook at /api/webhooks/resend. Idempotent
+        -- on fresh installs; existing deployments get this column
+        -- from the Drizzle migration applied on first deploy.
+        bounced_at TEXT
       )`,
       `CREATE TABLE IF NOT EXISTS prompts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

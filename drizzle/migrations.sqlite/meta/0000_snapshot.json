@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1b0a1c5a-c9eb-45ea-8f06-2148cbfcbd90",
+  "id": "98a20532-4cbb-40c9-8c35-2017adc30aae",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "api_keys": {
@@ -2731,6 +2731,13 @@
         },
         "last_digest_at": {
           "name": "last_digest_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bounced_at": {
+          "name": "bounced_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
