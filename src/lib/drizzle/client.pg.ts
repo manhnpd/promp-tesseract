@@ -6,9 +6,11 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema.pg';
 
-let cached: ReturnType<typeof drizzle<typeof schema>> | null = null;
+export type PgClient = ReturnType<typeof drizzle<typeof schema>>;
 
-export function getPgClient() {
+let cached: PgClient | null = null;
+
+export function getPgClient(): PgClient {
   if (cached) return cached;
   const url = process.env.POSTGRES_URL;
   if (!url) {

@@ -6,9 +6,11 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
 import * as schema from './schema.sqlite';
 
-let cached: ReturnType<typeof drizzle<typeof schema>> | null = null;
+export type SqliteClient = ReturnType<typeof drizzle<typeof schema>>;
 
-export function getSqliteClient() {
+let cached: SqliteClient | null = null;
+
+export function getSqliteClient(): SqliteClient {
   if (cached) return cached;
   const url = process.env.SQLITE_PATH ?? 'file:./data/dev.db';
   const client = createClient({ url });
