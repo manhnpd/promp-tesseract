@@ -1,3 +1,13 @@
+// Phase A (1f): this file is the legacy raw-SQL access layer. New
+// code should use the Drizzle repos at `src/lib/repos/*` instead.
+// The file remains because ~50 consumer files (API routes, pages,
+// cron handlers) still call queryOne/All/Run/withTransaction +
+// ensureSchema/ensureBillingSchema directly. Migrating those
+// consumers to the repos is tracked as a follow-up; until then
+// this layer is the source of truth for the non-repo code paths.
+//
+// Do not add new call sites to queryOne/All/Run — add a function to
+// the appropriate repo and import from `src/lib/repos/*` instead.
 import { createClient, type Client, type InArgs, type Value } from '@libsql/client';
 
 /**
