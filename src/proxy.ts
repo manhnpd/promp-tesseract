@@ -50,18 +50,12 @@ export async function proxy(req: NextRequest) {
   if (isProtected) {
     // Explicit cookie list — substring match was fragile and would
     // silently break when a new auth provider changed cookie names.
-    // High #19: also accept the project-specific Supabase cookie
-    // sb-<ref>-auth-token (resolved from NEXT_PUBLIC_SUPABASE_URL) so
-    // different Supabase projects don't accidentally lock out users.
-    const supabaseRef = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').match(
-      /^https:\/\/([^.]+)\.supabase\.co/,
-    )?.[1];
-    const supabaseCookie = supabaseRef ? `sb-${supabaseRef}-auth-token` : null;
+    // Phase A (1g): the Supabase cookie variants (sb-access-token,
+    // sb-auth-token, sb-<ref>-auth-token) were removed — Supabase
+    // is not in use on the active deployment and the orphan files
+    // were deleted in commit.
     const SESSION_COOKIES = [
       'pt_session',
-      'sb-access-token',
-      'sb-auth-token',
-      ...(supabaseCookie ? [supabaseCookie] : []),
     ];
     const hasSession = SESSION_COOKIES.some((n) => req.cookies.has(n));
     if (!hasSession) {

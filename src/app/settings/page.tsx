@@ -62,7 +62,9 @@ export default async function SettingsPage({
 
   const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
-  const backend = process.env.NEXT_PUBLIC_SUPABASE_URL ? 'supabase' : 'sqlite';
+  // Phase A (1g): the Supabase backend indicator was cosmetic and
+  // Supabase isn't in use. Always 'sqlite' now.
+  const backend: 'sqlite' | 'supabase' = 'sqlite';
 
   return (
     <>
