@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import {
   duplicatePrompt,
+  emptyTrash as emptyTrashFromTaxonomy,
   ensureTaxonomyTables,
   listDeletedPrompts,
   moveToFolder,
@@ -79,8 +80,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok });
     }
     if (parsed.data.action === 'empty_trash') {
-      const { emptyTrash } = await import('@/lib/queries');
-      const count = await emptyTrash(uid);
+      // Phase A (1e.3): canonical home for emptyTrash moved to the
+      // taxonomy repo. The dynamic import was a code-split trick to
+      // avoid pulling the queries.ts bundle on this hot path — now
+      // that queries.ts is a thin shim, the dynamic import is
+      // unnecessary. Use the taxonomy import that's already at the
+      // top of the file.
+      const count = await emptyTrashFromTaxonomy(uid);
       return NextResponse.json({ ok: true, deleted: count });
     }
     if (parsed.data.action === 'duplicate') {
