@@ -33,12 +33,14 @@
 
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { isRateLimitDegradedInProd, isUpstashConfigured } from '@/lib/ratelimit';
 import type { AIModel } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const DB_PROBE_TIMEOUT_MS = 3000;
+const REDIS_PROBE_TIMEOUT_MS = 1500;
 const APP_VERSION = process.env.npm_package_version ?? '0.1.0';
 
 interface CheckResult {
@@ -67,6 +69,64 @@ interface AiProvidersCheck extends CheckResult {
 interface CronCheck extends CheckResult {
   ok: boolean;
   last_run: string | null;
+}
+
+/**
+ * Phase A (sub-task #2): surfaces whether the rate limiter is running on
+ * shared (Upstash) or per-instance (in-memory) storage. In dev, missing
+ * Upstash is fine — `ok: true, configured: false`. In prod, missing
+ * Upstash is a misconfiguration we want to be loud about — `ok: false,
+ * degraded_in_prod: true` so monitoring surfaces it and the route still
+ * serves from the in-memory fallback.
+ */
+interface RedisCheck extends CheckResult {
+  ok: boolean;
+  configured: boolean;
+  degraded_in_prod: boolean;
+  latency_ms?: number;
+  error?: string;
+}
+
+async function checkRedis(): Promise<RedisCheck> {
+  const configured = isUpstashConfigured();
+  const degraded = isRateLimitDegradedInProd();
+
+  // In dev without Upstash, this is the expected state — don't probe and
+  // don't mark the overall health check as failed.
+  if (!configured) {
+    return {
+      ok: !degraded,
+      configured: false,
+      degraded_in_prod: degraded,
+    };
+  }
+
+  // Configured: do a cheap ping via the same /pipeline endpoint the
+  // rate limiter uses. Use a no-op command (PING) so we don't pollute
+  // the bucket namespace.
+  const start = Date.now();
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const probe = (async () => {
+    const res = await fetch(`${url}/ping`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(`upstash_ping_http_${res.status}`);
+    return res.json();
+  })();
+  const result = await withTimeout(probe, REDIS_PROBE_TIMEOUT_MS, 'redis');
+  const latency_ms = Date.now() - start;
+  if (result.ok) {
+    return { ok: true, configured: true, degraded_in_prod: false, latency_ms };
+  }
+  return {
+    ok: false,
+    configured: true,
+    degraded_in_prod: false,
+    latency_ms,
+    error: result.error,
+  };
 }
 
 /**
@@ -155,14 +215,15 @@ const _providerModelIds: AIModel[] = ['claude-haiku', 'gpt-4o-mini', 'gemini-fla
 void _providerModelIds;
 
 export async function GET() {
-  const [dbCheck, edgeCheck, aiCheck, cronCheck] = await Promise.all([
+  const [dbCheck, edgeCheck, aiCheck, cronCheck, redisCheck] = await Promise.all([
     checkDb(),
     Promise.resolve(checkEdgeRuntime()),
     Promise.resolve(checkAiProviders()),
     Promise.resolve(checkCron()),
+    checkRedis(),
   ]);
 
-  const allOk = dbCheck.ok && edgeCheck.ok && aiCheck.ok && cronCheck.ok;
+  const allOk = dbCheck.ok && edgeCheck.ok && aiCheck.ok && cronCheck.ok && redisCheck.ok;
   const body = {
     ok: allOk,
     version: APP_VERSION,
@@ -173,6 +234,7 @@ export async function GET() {
       edge_runtime: edgeCheck,
       ai_providers: aiCheck,
       cron: cronCheck,
+      redis: redisCheck,
     },
   };
 

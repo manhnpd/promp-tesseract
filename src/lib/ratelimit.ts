@@ -1,6 +1,12 @@
 /**
  * Rate limiter. Uses Upstash Redis when configured, falls back to in-memory
  * Map (single-instance) so the app works out of the box without external setup.
+ *
+ * Phase A (sub-task #2): in production, a missing Upstash config logs a
+ * one-time warning at boot and is reported as `degraded_in_prod` via
+ * /api/health. We never hard-throw because the route handlers still need
+ * to serve — the in-memory fallback keeps the app available while making
+ * the misconfiguration visible.
  */
 
 interface RateLimitOptions {
@@ -24,6 +30,33 @@ interface Bucket {
 }
 
 const memoryStore = new Map<string, Bucket>();
+
+/** True iff both UPSTASH_REDIS_REST_URL and _TOKEN are set. */
+export function isUpstashConfigured(): boolean {
+  return !!process.env.UPSTASH_REDIS_REST_URL && !!process.env.UPSTASH_REDIS_REST_TOKEN;
+}
+
+/**
+ * True iff we're in production but Upstash is not configured — i.e. the
+ * rate limiter is silently falling back to per-instance in-memory storage.
+ * Multi-instance deploys will then have inconsistent rate limits until
+ * the env vars are set.
+ */
+let _prodDegradedWarned = false;
+export function isRateLimitDegradedInProd(): boolean {
+  return process.env.NODE_ENV === 'production' && !isUpstashConfigured();
+}
+
+function warnProdDegradedOnce(): void {
+  if (_prodDegradedWarned) return;
+  _prodDegradedWarned = true;
+  console.warn(
+    '[ratelimit] UPSTASH_REDIS_REST_URL/TOKEN not set in production. ' +
+      'Falling back to per-instance in-memory rate limiting — limits will be ' +
+      'inconsistent across Vercel function instances. Set the env vars in ' +
+      'the Vercel dashboard to fix.',
+  );
+}
 
 async function memoryLimit(
   identifier: string,
@@ -57,7 +90,10 @@ async function upstashLimit(
 ): Promise<RateLimitResult> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return memoryLimit(identifier, limit, windowSec);
+  if (!url || !token) {
+    if (process.env.NODE_ENV === 'production') warnProdDegradedOnce();
+    return memoryLimit(identifier, limit, windowSec);
+  }
 
   const key = `ratelimit:${identifier}`;
   const headers = {
