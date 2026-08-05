@@ -1,0 +1,63 @@
+# D.3: Dead code audit (2026-08-05)
+
+## Scope
+Find unused exports, dead shims, and unreferenced files that can
+be removed in the Phase A 1f cleanup.
+
+## Findings
+
+### Shims with no direct callers (kept for 1f migration)
+
+The following files re-export functions as no-ops so the 1f
+consumer migration can move callers in batches without breaking
+the build. Each is called by 15+ consumer files still on raw SQL:
+
+| File | Re-export | Consumers |
+|---|---|---|
+| `src/lib/queries.ts` | `listPromptsPaginated`, `listDeletedPrompts`, `emptyTrash` | gallery/[id], dashboard, gallery |
+| `src/lib/community-queries.ts` | `toggleLike`, `getLikeCount`, `userLikesSet`, `listTrending` | gallery/[id], likes route |
+| `src/lib/taxonomy.ts` | 14 tag/folder/soft-delete fns | dashboard, prompts/manage, components |
+| `src/lib/templates-analytics.ts` | `getPopularity`, `addFavorite`, `recordUse` | templates routes |
+| `src/lib/subscriptions.ts` | 12 plan/quota/dunning fns | every AI/billing route |
+| `src/lib/audit.ts` | `logAudit` | admin + cron handlers |
+| `src/lib/api-keys.ts` | `createApiKey`, `validateApiKey` | /api/v1/keys |
+
+### No-op schema bootstrappers (not dead, but worth tracking)
+
+| Function | Caller count | Why it's still here |
+|---|---|---|
+| `ensureBillingSchema` | 15+ API routes + crons | Calls into Drizzle repos (no-op); awaited for backwards compat |
+| `ensureTaxonomyTables` | 6+ components + routes | Same pattern |
+| `ensureApiKeysTable` | 1 route | Same |
+| `ensureAuditTable` | N routes | Same |
+| `ensureSessionsTable` | N routes | Same |
+| `ensureVnpaySchema` | 5 payment routes | Adds columns not in the Drizzle migration (multi-step) |
+
+### Phase A pre-stubs that can be removed
+
+- `src/lib/supabase/{client,server,queries}.ts` — removed in 1g ✅
+- `supabase/schema.sql` — removed in 1g ✅
+
+## Recommendation
+
+**Do NOT remove the 1f shims yet.** They are actively used. The
+proper cleanup is:
+1. Finish 1f (migrate all 33 remaining consumer files)
+2. Once each consumer imports directly from a repo, remove the
+   shim's no-op function (callers stop calling it)
+3. After all shim functions are unused, delete the shim file
+
+This is tracked as a follow-up to 1f. Estimated: 1 commit per
+shim removed, ~6 commits total.
+
+## Files reviewed
+
+- `src/lib/queries.ts` ✅ (in use)
+- `src/lib/community-queries.ts` ✅ (in use)
+- `src/lib/taxonomy.ts` ✅ (in use)
+- `src/lib/templates-analytics.ts` ✅ (in use)
+- `src/lib/subscriptions.ts` ✅ (in use)
+- `src/lib/audit.ts` ✅ (in use)
+- `src/lib/api-keys.ts` ✅ (in use)
+- `src/lib/db.ts` ✅ (in use by ~30 consumer files pre-1f migration)
+- `src/lib/supabase/` ✅ (removed in 1g)
