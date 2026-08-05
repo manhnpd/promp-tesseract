@@ -5,7 +5,9 @@
  * earliest timestamp).
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryRun } from '@/lib/db';
+import { eq, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users } from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,10 +17,11 @@ export async function POST(_req: NextRequest) {
     const { dataGetUser } = await import('@/lib/data');
     const user = await dataGetUser();
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    await queryRun(
-      `UPDATE users SET onboarded_at = COALESCE(onboarded_at, datetime('now')) WHERE id = ?`,
-      [Number(user.id)],
-    );
+    const dbClient = getSqliteClient();
+    await dbClient
+      .update(users)
+      .set({ onboardedAt: sql`COALESCE(onboarded_at, ${sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`})` })
+      .where(eq(users.id, Number(user.id)));
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(
