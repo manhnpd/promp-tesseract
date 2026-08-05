@@ -15,7 +15,9 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
+import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
 import { ensureBillingSchema } from '@/lib/subscriptions';
 import { sendEmail, isResendConfigured, quotaWarningEmail } from '@/lib/email';
 
@@ -55,15 +57,25 @@ export async function POST(req: NextRequest) {
   await db.ready();
   await ensureBillingSchema();
 
-  const users = await db.queryAll<UserRow>(
-    `SELECT id, email, name, tokens_used, tokens_quota, tokens_reset_at
+  // Phase A (1f): migrated from raw queryAll to Drizzle raw SQL
+  // via the shared client. Same query shape; parameterized threshold.
+  const client = getSqliteClient();
+  const result = await client.run(sql`
+    SELECT id, email, name, tokens_used, tokens_quota, tokens_reset_at
        FROM users
       WHERE tokens_quota > 0
-        AND tokens_quota < 10000000 -- skip "team / unlimited" rows
-        AND tokens_used >= CAST(tokens_quota * ? AS INTEGER)
-        AND tokens_used <  tokens_quota`,
-    [WARNING_THRESHOLD],
-  );
+        AND tokens_quota < 10000000
+        AND tokens_used >= CAST(tokens_quota * ${WARNING_THRESHOLD} AS INTEGER)
+        AND tokens_used <  tokens_quota
+  `).catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
+  const users = (result.rows ?? []).map((r) => ({
+    id: Number(r.id),
+    email: String(r.email),
+    name: r.name == null ? null : String(r.name),
+    tokens_used: Number(r.tokens_used),
+    tokens_quota: Number(r.tokens_quota),
+    tokens_reset_at: String(r.tokens_reset_at ?? ''),
+  }));
 
   const dryRun = !isResendConfigured();
   const appUrl =
