@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { and, eq } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { teamInvites } from '@/lib/drizzle/schema.sqlite';
 import { canManageTeam } from '@/lib/teams/acl';
 import { logAudit } from '@/lib/audit';
 
@@ -9,6 +11,8 @@ export const runtime = 'nodejs';
 /**
  * DELETE /api/teams/[id]/invites/[inviteId] — cancel a pending invite.
  * Admin/owner only. Removes the invite row (CASCADE-safe).
+ *
+ * Phase A (1f): invite lookup + delete migrated to Drizzle.
  */
 export async function DELETE(
   _req: NextRequest,
@@ -26,18 +30,22 @@ export async function DELETE(
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
-  const invite = await queryOne<{ id: string; team_id: number; accepted_at: string | null }>(
-    `SELECT id, team_id, accepted_at FROM team_invites WHERE id = ?`,
-    [inviteId],
-  );
-  if (!invite || invite.team_id !== teamId) {
+  const dbClient = getSqliteClient();
+  const inviteRows = await dbClient
+    .select({ id: teamInvites.id, teamId: teamInvites.teamId, acceptedAt: teamInvites.acceptedAt })
+    .from(teamInvites)
+    .where(eq(teamInvites.id, inviteId))
+    .limit(1);
+  if (inviteRows.length === 0 || inviteRows[0].teamId !== teamId) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
-  if (invite.accepted_at) {
+  if (inviteRows[0].acceptedAt) {
     return NextResponse.json({ error: 'already_accepted' }, { status: 409 });
   }
 
-  await queryRun(`DELETE FROM team_invites WHERE id = ?`, [inviteId]);
+  await dbClient
+    .delete(teamInvites)
+    .where(and(eq(teamInvites.id, inviteId), eq(teamInvites.teamId, teamId)));
   await logAudit({
     actorId: Number(user.id),
     actorEmail: user.email,
