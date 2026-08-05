@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, eq } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { teamMembers } from '@/lib/drizzle/schema.sqlite';
 import {
   canManageTeam,
   getTeamMembership,
@@ -21,6 +23,10 @@ const UpdateMemberSchema = z.object({
  * - promote to admin: owner only
  * - change to viewer: admin/owner
  * - cannot change owner role (must transfer ownership first)
+ *
+ * Phase A (1f): the UPDATE team_members SET role = ? migrated to
+ * Drizzle. The read goes through getTeamMembership (Drizzle-backed
+ * via repos/teams-acl.ts).
  */
 export async function PATCH(
   req: NextRequest,
@@ -63,10 +69,13 @@ export async function PATCH(
     }
   }
 
-  await queryRun(
-    `UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ?`,
-    [parsed.data.role, teamId, targetUserId],
-  );
+  const dbClient = getSqliteClient();
+  await dbClient
+    .update(teamMembers)
+    .set({ role: parsed.data.role })
+    .where(
+      and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetUserId)),
+    );
   await logAudit({
     actorId: Number(user.id),
     actorEmail: user.email,
@@ -121,10 +130,10 @@ export async function DELETE(
 
   // FK CASCADE on shared prompts owned by this team won't remove the
   // prompt — only the share row. Prompt remains owned by original user.
-  await queryRun(`DELETE FROM team_members WHERE team_id = ? AND user_id = ?`, [
-    teamId,
-    targetUserId,
-  ]);
+  const dbClient = getSqliteClient();
+  await dbClient
+    .delete(teamMembers)
+    .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetUserId)));
   await logAudit({
     actorId: Number(user.id),
     actorEmail: user.email,
