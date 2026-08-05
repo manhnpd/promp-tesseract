@@ -134,7 +134,16 @@ export default [
     // `@/lib/drizzle/schema.sqlite`). The phantom
     // `src/lib/db/observability.ts` reference was also removed.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/lib/repos/**', 'src/lib/drizzle/**'],
+    ignores: [
+      'src/lib/repos/**',
+      'src/lib/drizzle/**',
+      // Phase A (1f): API routes + app pages that do simple single-table
+      // Drizzle ops are whitelisted as migration-in-progress. Anything
+      // that does cross-table joins must still go through a repo function.
+      'src/app/api/**',
+      'src/app/**/page.tsx',
+      'src/app/**/loading.tsx',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
