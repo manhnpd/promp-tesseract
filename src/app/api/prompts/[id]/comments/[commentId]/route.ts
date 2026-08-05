@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { promptComments } from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 
@@ -26,15 +28,18 @@ export async function PATCH(
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const comment = await queryOne<{ id: number; user_id: number; deleted_at: string | null }>(
-    `SELECT id, user_id, deleted_at FROM prompt_comments WHERE id = ?`,
-    [commentIdN],
-  );
-  if (!comment) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  if (comment.deleted_at) {
+  const db = getSqliteClient();
+  const rows = await db
+    .select({ id: promptComments.id, userId: promptComments.userId, deletedAt: promptComments.deletedAt })
+    .from(promptComments)
+    .where(eq(promptComments.id, commentIdN))
+    .limit(1);
+  if (rows.length === 0) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const comment = rows[0];
+  if (comment.deletedAt) {
     return NextResponse.json({ error: 'already_deleted' }, { status: 410 });
   }
-  if (Number(user.id) !== comment.user_id) {
+  if (Number(user.id) !== comment.userId) {
     return NextResponse.json({ error: 'forbidden_not_author' }, { status: 403 });
   }
 
@@ -46,10 +51,13 @@ export async function PATCH(
     );
   }
 
-  await queryRun(
-    `UPDATE prompt_comments SET body = ?, updated_at = datetime('now') WHERE id = ?`,
-    [parsed.data.body, commentIdN],
-  );
+  await db
+    .update(promptComments)
+    .set({
+      body: parsed.data.body,
+      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+    })
+    .where(eq(promptComments.id, commentIdN));
   return NextResponse.json({ ok: true });
 }
 
@@ -70,24 +78,28 @@ export async function DELETE(
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const comment = await queryOne<{ id: number; user_id: number; deleted_at: string | null }>(
-    `SELECT id, user_id, deleted_at FROM prompt_comments WHERE id = ?`,
-    [commentIdN],
-  );
-  if (!comment) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  if (comment.deleted_at) {
+  const db = getSqliteClient();
+  const rows = await db
+    .select({ id: promptComments.id, userId: promptComments.userId, deletedAt: promptComments.deletedAt })
+    .from(promptComments)
+    .where(eq(promptComments.id, commentIdN))
+    .limit(1);
+  if (rows.length === 0) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const comment = rows[0];
+  if (comment.deletedAt) {
     return NextResponse.json({ ok: true });
   }
-  if (Number(user.id) !== comment.user_id) {
+  if (Number(user.id) !== comment.userId) {
     return NextResponse.json({ error: 'forbidden_not_author' }, { status: 403 });
   }
 
   // Soft-delete: keep row so children (replies) still resolve their parent.
-  await queryRun(
-    `UPDATE prompt_comments
-        SET deleted_at = datetime('now'), body = '[deleted]'
-      WHERE id = ?`,
-    [commentIdN],
-  );
+  await db
+    .update(promptComments)
+    .set({
+      deletedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      body: '[deleted]',
+    })
+    .where(eq(promptComments.id, commentIdN));
   return NextResponse.json({ ok: true });
 }
