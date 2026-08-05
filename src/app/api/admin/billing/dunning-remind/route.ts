@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import { requireAdmin } from '@/lib/admin';
-import { queryOne } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, subscriptions } from '@/lib/drizzle/schema.sqlite';
 import { sendEmail, paymentFailedEmail } from '@/lib/email';
 import { logAudit } from '@/lib/audit';
 import { captureServer } from '@/lib/observability.server';
@@ -20,12 +22,7 @@ const Schema = z.object({
  * the configured payment-failure template so users see consistent copy
  * regardless of the channel that noticed the failure.
  *
- * Auth: admin-only via `requireAdmin`.
- * Body: `{ userId: number }`.
- *
- * Best-effort on email delivery — a Resend failure is logged but does
- * not 4xx the request, since the user was already going to retry
- * payment after the admin noticed the queue.
+ * Phase A (1f): the user+subscription join migrated to Drizzle.
  */
 export async function POST(req: NextRequest) {
   let admin;
@@ -49,18 +46,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const user = await queryOne<{
-    email: string;
-    name: string | null;
-    plan: string | null;
-    payment_failed_count: number | null;
-  }>(
-    `SELECT u.email, u.name, s.plan, s.payment_failed_count
-       FROM users u
-       LEFT JOIN subscriptions s ON s.user_id = u.id
-      WHERE u.id = ?`,
-    [parsed.data.userId],
-  );
+  const dbClient = getSqliteClient();
+  const rows = await dbClient
+    .select({
+      email: users.email,
+      name: users.name,
+      plan: subscriptions.plan,
+      paymentFailedCount: subscriptions.paymentFailedCount,
+    })
+    .from(users)
+    .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
+    .where(eq(users.id, parsed.data.userId))
+    .limit(1);
+  if (rows.length === 0) {
+    return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
+  }
+  const user = rows[0];
   if (!user) {
     return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
   }
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
   // for the email copy since the failure must have happened on a paid tier.
   const plan: 'pro' | 'team' =
     user.plan === 'team' ? 'team' : 'pro';
-  const failureCount = Math.max(1, Number(user.payment_failed_count ?? 0));
+  const failureCount = Math.max(1, Number(user.paymentFailedCount ?? 0));
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://promp-tesseract.app';
 
   const template = paymentFailedEmail({
