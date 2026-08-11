@@ -3,7 +3,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataListPublicPrompts } from '@/lib/data';
 import { listTrending } from '@/lib/community-queries';
-import { getPromptTagsBulk, type Tag } from '@/lib/taxonomy';
+import { getPromptTagsBulk, type Tag } from '@/lib/repos/taxonomy';
 import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 import { TagPills } from '@/components/prompts/TagPills';
 import { Thumbnail } from '@/components/gallery/Thumbnail';

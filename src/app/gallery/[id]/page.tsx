@@ -8,7 +8,7 @@ import { getSqliteClient } from '@/lib/drizzle';
 import { users } from '@/lib/drizzle/schema.sqlite';
 import { dataGetPrompt, dataGetUser } from '@/lib/data';
 import { getLikeCount, userLikesSet } from '@/lib/community-queries';
-import { getPromptTags } from '@/lib/taxonomy';
+import { getPromptTags } from '@/lib/repos/taxonomy';
 import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 import { DiffViewLazy } from '@/components/enhance/DiffViewLazy';
 import { CommentSectionLazy } from '@/components/prompts/CommentSectionLazy';

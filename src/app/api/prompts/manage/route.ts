@@ -4,14 +4,13 @@ import { dataGetUser } from '@/lib/data';
 import {
   duplicatePrompt,
   emptyTrash as emptyTrashFromTaxonomy,
-  ensureTaxonomyTables,
   listDeletedPrompts,
   moveToFolder,
   permanentlyDeletePrompt,
   restorePrompt,
   setPromptTags,
   softDeletePrompt,
-} from '@/lib/taxonomy';
+} from '@/lib/repos/taxonomy';
 
 export const runtime = 'nodejs';
 
@@ -59,7 +58,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
 
-  await ensureTaxonomyTables();
   const uid = Number(user.id);
   const id = parsed.data.promptId;
 

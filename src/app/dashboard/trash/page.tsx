@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
-import { listDeletedPrompts } from '@/lib/taxonomy';
+import { listDeletedPrompts } from '@/lib/repos/taxonomy';
 
 // TrashList is 150 lines with restore/permanent-delete handlers. Lazy
 // so the header + "back to dashboard" link render immediately.
