@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { queryAll } from '@/lib/db';
+import { sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  users as usersTable,
+  prompts as promptsTable,
+  enhanceEvents,
+} from '@/lib/drizzle/schema.sqlite';
 import { sendEmail, isResendConfigured, weeklyDigestEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
@@ -54,20 +60,26 @@ export async function POST(req: NextRequest) {
     name: string | null;
     last_digest_at: string | null;
   };
-  const users = await queryAll<User>(
-    `SELECT id, email, name, last_digest_at
-     FROM users
-     WHERE email IS NOT NULL
-       AND (last_digest_at IS NULL OR last_digest_at < ?)`,
-    [cutoff],
-  ).catch(() => []);
+  const dbClient = getSqliteClient();
+  const usersList: User[] = await dbClient
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      name: usersTable.name,
+      last_digest_at: usersTable.lastDigestAt,
+    })
+    .from(usersTable)
+    .where(
+      sql`${usersTable.email} IS NOT NULL AND (${usersTable.lastDigestAt} IS NULL OR ${usersTable.lastDigestAt} < ${cutoff})`,
+    )
+    .catch((): User[] => []);
 
   const dryRun = !isResendConfigured();
 
   const sent: Array<{ email: string; via: 'resend' | 'console'; skipped?: string }> = [];
   let failures = 0;
 
-  for (const user of users) {
+  for (const user of usersList) {
     try {
       // Stats: prompt count + tokens used in the last 7 days
       type Stats = {
@@ -76,19 +88,21 @@ export async function POST(req: NextRequest) {
         tokens_in: number | null;
         tokens_out: number | null;
       };
-      const stats = await queryAll<Stats>(
-        `SELECT
-          (SELECT COUNT(*) FROM prompts WHERE user_id = ? AND created_at >= ?) AS prompt_count,
-          (SELECT COUNT(*) FROM prompts WHERE user_id = ? AND is_public = 1 AND created_at >= ?) AS public_count,
-          COALESCE((SELECT SUM(tokens_in) FROM enhance_events WHERE user_id = ? AND created_at >= ?), 0) AS tokens_in,
-          COALESCE((SELECT SUM(tokens_out) FROM enhance_events WHERE user_id = ? AND created_at >= ?), 0) AS tokens_out`,
-        [user.id, cutoff, user.id, cutoff, user.id, cutoff, user.id, cutoff],
-      ).catch(() => []);
+      const statsRows: Stats[] = await dbClient
+        .select({
+          prompt_count: sql<number>`(SELECT COUNT(*) FROM ${promptsTable} WHERE ${promptsTable.userId} = ${user.id} AND ${promptsTable.createdAt} >= ${cutoff})`.as('prompt_count'),
+          public_count: sql<number>`(SELECT COUNT(*) FROM ${promptsTable} WHERE ${promptsTable.userId} = ${user.id} AND ${promptsTable.isPublic} = 1 AND ${promptsTable.createdAt} >= ${cutoff})`.as('public_count'),
+          tokens_in: sql<number>`COALESCE((SELECT SUM(${enhanceEvents.tokensIn}) FROM ${enhanceEvents} WHERE ${enhanceEvents.userId} = ${user.id} AND ${enhanceEvents.createdAt} >= ${cutoff}), 0)`.as('tokens_in'),
+          tokens_out: sql<number>`COALESCE((SELECT SUM(${enhanceEvents.tokensOut}) FROM ${enhanceEvents} WHERE ${enhanceEvents.userId} = ${user.id} AND ${enhanceEvents.createdAt} >= ${cutoff}), 0)`.as('tokens_out'),
+        })
+        .from(usersTable)
+        .where(sql`1 = 1`)
+        .catch((): Stats[] => []);
 
-      const promptCount = Number(stats[0]?.prompt_count ?? 0);
-      const publicCount = Number(stats[0]?.public_count ?? 0);
+      const promptCount = Number(statsRows[0]?.prompt_count ?? 0);
+      const publicCount = Number(statsRows[0]?.public_count ?? 0);
       const tokensUsed =
-        Number(stats[0]?.tokens_in ?? 0) + Number(stats[0]?.tokens_out ?? 0);
+        Number(statsRows[0]?.tokens_in ?? 0) + Number(statsRows[0]?.tokens_out ?? 0);
 
       // Skip users with zero activity this week
       if (promptCount === 0 && tokensUsed === 0) {
@@ -105,10 +119,10 @@ export async function POST(req: NextRequest) {
 
       // Update last_digest_at (best-effort)
       try {
-        await (await import('@/lib/db')).queryRun(
-          `UPDATE users SET last_digest_at = datetime('now') WHERE id = ?`,
-          [user.id],
-        );
+        await dbClient
+          .update(usersTable)
+          .set({ lastDigestAt: sql`datetime('now')` })
+          .where(sql`${usersTable.id} = ${user.id}`);
       } catch {
         /* noop */
       }
@@ -121,7 +135,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     dryRun,
-    attempted: users.length,
+    attempted: usersList.length,
     sent: sent.length,
     failures,
     via: sent[0]?.via ?? (dryRun ? 'console' : 'resend'),

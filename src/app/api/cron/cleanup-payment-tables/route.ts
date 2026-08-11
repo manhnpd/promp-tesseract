@@ -23,7 +23,13 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryRun } from '@/lib/db';
+import { and, eq, lt } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  vietqrPayments,
+  processedEvents,
+  dailyCallCounter,
+} from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,14 +37,6 @@ export const dynamic = 'force-dynamic';
 const ONE_HOUR_MS = 60 * 60_000;
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60_000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60_000;
-
-interface UpdateResult {
-  changes?: number;
-}
-
-interface QueryResult {
-  rows?: unknown[];
-}
 
 export async function POST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -51,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await db.ready();
+  const dbClient = getSqliteClient();
 
   const nowIso = new Date().toISOString();
   const expireCutoffIso = new Date(Date.now() - ONE_HOUR_MS).toISOString();
@@ -63,14 +61,16 @@ export async function POST(req: NextRequest) {
   //    historical states that admin should still see.
   let expiredVietqr = 0;
   try {
-    const result = (await queryRun(
-      `UPDATE vietqr_payments
-          SET status = 'expired'
-        WHERE status = 'pending'
-          AND expires_at < ?`,
-      [expireCutoffIso],
-    )) as UpdateResult;
-    expiredVietqr = result.changes ?? 0;
+    const result = await dbClient
+      .update(vietqrPayments)
+      .set({ status: 'expired' })
+      .where(
+        and(
+          eq(vietqrPayments.status, 'pending'),
+          lt(vietqrPayments.expiresAt, expireCutoffIso),
+        ),
+      );
+    expiredVietqr = (result as unknown as { changes?: number }).changes ?? 0;
   } catch (err) {
     console.error('[cron/cleanup-payment-tables] vietqr expire failed', err);
   }
@@ -78,11 +78,10 @@ export async function POST(req: NextRequest) {
   // 2. Prune processed_events older than 90 days.
   let prunedEvents = 0;
   try {
-    const result = (await queryRun(
-      `DELETE FROM processed_events WHERE processed_at < ?`,
-      [eventsCutoffIso],
-    )) as UpdateResult;
-    prunedEvents = result.changes ?? 0;
+    const result = await dbClient
+      .delete(processedEvents)
+      .where(lt(processedEvents.processedAt, eventsCutoffIso));
+    prunedEvents = (result as unknown as { changes?: number }).changes ?? 0;
   } catch (err) {
     console.error('[cron/cleanup-payment-tables] processed_events prune failed', err);
   }
@@ -91,13 +90,10 @@ export async function POST(req: NextRequest) {
   //    is text 'YYYY-MM-DD' UTC so string comparison is correct.
   let prunedDaily = 0;
   try {
-    const cutoffDate = eventsCutoffIso; // unused — left to satisfy ts
-    void cutoffDate;
-    const result = (await queryRun(
-      `DELETE FROM daily_call_counter WHERE day < ?`,
-      [dailyCutoffIso.slice(0, 10)],
-    )) as UpdateResult;
-    prunedDaily = result.changes ?? 0;
+    const result = await dbClient
+      .delete(dailyCallCounter)
+      .where(lt(dailyCallCounter.day, dailyCutoffIso.slice(0, 10)));
+    prunedDaily = (result as unknown as { changes?: number }).changes ?? 0;
   } catch (err) {
     console.error('[cron/cleanup-payment-tables] daily_call_counter prune failed', err);
   }
