@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { getUserAccount, modelsForPlan } from '@/lib/subscriptions';
+import { getUserAccount, modelsForPlan } from '@/lib/repos/subscriptions';
 import { getSqliteClient } from '@/lib/drizzle';
 import { users, enhanceEvents } from '@/lib/drizzle/schema.sqlite';
 

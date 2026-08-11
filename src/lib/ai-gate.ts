@@ -14,7 +14,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getUserPlan, isModelAllowed } from '@/lib/subscriptions';
+import { getUserPlan, isModelAllowed } from '@/lib/repos/subscriptions';
 import type { AIModel } from '@/lib/types';
 
 export interface ModelGateResult {

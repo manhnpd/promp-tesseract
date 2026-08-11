@@ -15,7 +15,7 @@ import {
   maxOutputTokens,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 
 /** Public API for the v1 surface — auth via X-API-Key (Bearer kept for compatibility). */
 

@@ -14,7 +14,7 @@ import {
   maxOutputTokens,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import type { Language } from '@/lib/types';
 
 export const runtime = 'nodejs';
