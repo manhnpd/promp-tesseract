@@ -14,7 +14,14 @@
  * so the dashboard renders don't re-query the DB on every refresh.
  */
 
-import { db, queryAll, queryOne } from '@/lib/db';
+import { sql, gte, and, eq, isNotNull, ne, count, countDistinct, sum } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  users as usersTable,
+  subscriptions as subscriptionsTable,
+  invoices as invoicesTable,
+  auditLog,
+} from '@/lib/drizzle/schema.sqlite';
 
 const MEMO_TTL_MS = 60_000;
 
@@ -62,28 +69,36 @@ export interface MrrResult {
 
 export async function getMrr(opts: { sinceIso?: string } = {}): Promise<MrrResult> {
   return memo('mrr', async () => {
-    await db.ready();
+    const dbClient = getSqliteClient();
     // Current MRR + 6-month trend are independent queries against the
     // same `invoices` table. Run them in parallel — they used to be
     // serial `await`s, which doubled the wall time for no reason.
     const [current, trendRows] = await Promise.all([
-      queryOne<{ s: number | null }>(
-        `SELECT COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
-           FROM invoices
-          WHERE status = 'paid'
-            AND paid_at >= datetime('now', 'start of month')`,
-      ),
-      queryAll<{ ym: string; s: number }>(
-        `SELECT strftime('%Y-%m', paid_at) AS ym,
-                COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
-           FROM invoices
-          WHERE status = 'paid'
-            AND paid_at >= datetime('now', '-6 months')
-          GROUP BY strftime('%Y-%m', paid_at)
-          ORDER BY ym ASC`,
-      ),
+      dbClient
+        .select({ s: sql<number>`COALESCE(SUM(${invoicesTable.amountVnd} + ${invoicesTable.vatVnd}), 0)`.as('s') })
+        .from(invoicesTable)
+        .where(
+          and(
+            eq(invoicesTable.status, 'paid'),
+            gte(invoicesTable.paidAt, sql`datetime('now', 'start of month')`),
+          ),
+        ),
+      dbClient
+        .select({
+          ym: sql<string>`strftime('%Y-%m', ${invoicesTable.paidAt})`.as('ym'),
+          s: sql<number>`COALESCE(SUM(${invoicesTable.amountVnd} + ${invoicesTable.vatVnd}), 0)`.as('s'),
+        })
+        .from(invoicesTable)
+        .where(
+          and(
+            eq(invoicesTable.status, 'paid'),
+            gte(invoicesTable.paidAt, sql`datetime('now', '-6 months')`),
+          ),
+        )
+        .groupBy(sql`strftime('%Y-%m', ${invoicesTable.paidAt})`)
+        .orderBy(sql`ym ASC`),
     ]);
-    const currentMrr = Number(current?.s ?? 0);
+    const currentMrr = Number(current[0]?.s ?? 0);
 
     // Fill any missing months with 0 so the chart has continuous x-axis.
     const trendByMonth = new Map<string, number>();
@@ -115,23 +130,30 @@ export interface ArpuResult {
 
 export async function getArpu(opts: { sinceIso?: string } = {}): Promise<ArpuResult> {
   return memo('arpu', async () => {
-    await db.ready();
+    const dbClient = getSqliteClient();
     void opts.sinceIso;
-    const rev = await queryOne<{ s: number | null }>(
-      `SELECT COALESCE(SUM(amount_vnd + vat_vnd), 0) AS s
-         FROM invoices
-        WHERE status = 'paid'
-          AND paid_at >= datetime('now', 'start of month')`,
-    );
-    const totalRevenue = Number(rev?.s ?? 0);
+    const revRows = await dbClient
+      .select({ s: sql<number>`COALESCE(SUM(${invoicesTable.amountVnd} + ${invoicesTable.vatVnd}), 0)`.as('s') })
+      .from(invoicesTable)
+      .where(
+        and(
+          eq(invoicesTable.status, 'paid'),
+          gte(invoicesTable.paidAt, sql`datetime('now', 'start of month')`),
+        ),
+      );
+    const totalRevenue = Number(revRows[0]?.s ?? 0);
     // Paying users = distinct user_id with an active paid subscription
     // (pro or team). Free users are excluded.
-    const payingRow = await queryOne<{ c: number }>(
-      `SELECT COUNT(DISTINCT user_id) AS c
-         FROM subscriptions
-        WHERE plan IN ('pro', 'team') AND status = 'active'`,
-    );
-    const payingUsers = Number(payingRow?.c ?? 0);
+    const payingRows = await dbClient
+      .select({ c: countDistinct(subscriptionsTable.userId).as('c') })
+      .from(subscriptionsTable)
+      .where(
+        and(
+          eq(subscriptionsTable.status, 'active'),
+          sql`${subscriptionsTable.plan} IN ('pro', 'team')`,
+        ),
+      );
+    const payingUsers = Number(payingRows[0]?.c ?? 0);
     const arpuVnd = payingUsers > 0 ? Math.round(totalRevenue / payingUsers) : 0;
     return { arpuVnd, payingUsers };
   });
@@ -158,7 +180,7 @@ export async function getConversionFunnel(
   opts: { sinceIso?: string } = {},
 ): Promise<ConversionFunnelPoint[]> {
   return memo('funnel', async () => {
-    await db.ready();
+    const dbClient = getSqliteClient();
     void opts.sinceIso;
 
     // All four stages are independent aggregations against different
@@ -171,42 +193,50 @@ export async function getConversionFunnel(
         // PostHog only; intentionally do not write high-volume page views to
         // audit_log. The SQL dashboard cannot query PostHog, so new users this
         // month remain a free-user proxy and the stage stays unmeasured.
-        queryOne<{ c: number }>(
-          `SELECT COUNT(DISTINCT u.id) AS c
-             FROM users u
-            WHERE u.created_at >= datetime('now', 'start of month')`,
-        ),
+        dbClient
+          .select({ c: countDistinct(usersTable.id).as('c') })
+          .from(usersTable)
+          .where(gte(usersTable.createdAt, sql`datetime('now', 'start of month')`)),
         // Stage 2 (checkout_click): count audit_log entries for checkout
         // initializers across all gateways.
-        queryOne<{ c: number }>(
-          `SELECT COUNT(*) AS c
-             FROM audit_log
-            WHERE action IN ('payos_checkout_created','vietqr_checkout_created')
-              AND created_at >= datetime('now', 'start of month')`,
-        ),
+        dbClient
+          .select({ c: count().as('c') })
+          .from(auditLog)
+          .where(
+            and(
+              sql`${auditLog.action} IN ('payos_checkout_created','vietqr_checkout_created')`,
+              gte(auditLog.createdAt, sql`datetime('now', 'start of month')`),
+            ),
+          ),
         // Stage 3 (payment_completed): audit log captures `payment_completed`
         // from observability events (see Phase 2 onboarding). Best-effort.
-        queryOne<{ c: number }>(
-          `SELECT COUNT(*) AS c
-             FROM audit_log
-            WHERE action = 'payment_completed'
-              AND created_at >= datetime('now', 'start of month')`,
-        ),
+        dbClient
+          .select({ c: count().as('c') })
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.action, 'payment_completed'),
+              gte(auditLog.createdAt, sql`datetime('now', 'start of month')`),
+            ),
+          ),
         // Stage 4 (active_subscriber): distinct users with an active paid
         // subscription created this calendar month.
-        queryOne<{ c: number }>(
-          `SELECT COUNT(DISTINCT user_id) AS c
-             FROM subscriptions
-            WHERE plan IN ('pro','team')
-              AND status = 'active'
-              AND updated_at >= datetime('now', 'start of month')`,
-        ),
+        dbClient
+          .select({ c: countDistinct(subscriptionsTable.userId).as('c') })
+          .from(subscriptionsTable)
+          .where(
+            and(
+              sql`${subscriptionsTable.plan} IN ('pro','team')`,
+              eq(subscriptionsTable.status, 'active'),
+              gte(subscriptionsTable.updatedAt, sql`datetime('now', 'start of month')`),
+            ),
+          ),
       ]);
 
-    const pricingVisit = Number(pricingVisitRow?.c ?? 0);
-    const checkoutClick = Number(checkoutClickRow?.c ?? 0);
-    const paymentCompleted = Number(paymentCompletedRow?.c ?? 0);
-    const activeSubscriber = Number(activeSubscriberRow?.c ?? 0);
+    const pricingVisit = Number(pricingVisitRow[0]?.c ?? 0);
+    const checkoutClick = Number(checkoutClickRow[0]?.c ?? 0);
+    const paymentCompleted = Number(paymentCompletedRow[0]?.c ?? 0);
+    const activeSubscriber = Number(activeSubscriberRow[0]?.c ?? 0);
 
     return [
       {
@@ -236,25 +266,23 @@ export async function getProviderMix(
   opts: { sinceIso?: string } = {},
 ): Promise<ProviderMix[]> {
   return memo('providermix', async () => {
-    await db.ready();
+    const dbClient = getSqliteClient();
     void opts.sinceIso;
     // Classify each paid invoice by the marker columns set by the
     // PayOS / VietQR pipelines. Legacy invoice marker columns remain in
     // the database for compatibility but are intentionally not consulted.
     type Row = { provider: string; count: number; amount: number };
-    const rows = (await queryAll<Row>(
-      `SELECT
-         CASE
-           WHEN payos_order_code IS NOT NULL AND payos_order_code != '' THEN 'payos'
-           ELSE 'vietqr'
-         END AS provider,
-         COUNT(*) AS count,
-         COALESCE(SUM(amount_vnd + vat_vnd), 0) AS amount
-         FROM invoices
-        WHERE status = 'paid'
-        GROUP BY provider
-        ORDER BY amount DESC`,
-    )) as Row[];
+    const grouped = await dbClient
+      .select({
+        provider: sql<string>`CASE WHEN ${invoicesTable.payosOrderCode} IS NOT NULL AND ${invoicesTable.payosOrderCode} != '' THEN 'payos' ELSE 'vietqr' END`.as('provider'),
+        count: count().as('count'),
+        amount: sql<number>`COALESCE(SUM(${invoicesTable.amountVnd} + ${invoicesTable.vatVnd}), 0)`.as('amount'),
+      })
+      .from(invoicesTable)
+      .where(eq(invoicesTable.status, 'paid'))
+      .groupBy(sql`provider`)
+      .orderBy(sql`amount DESC`);
+    const rows = grouped as Row[];
 
     // Ensure both active providers show up even if one bucket is 0 so
     // the dashboard pie chart has a consistent legend.
@@ -285,24 +313,29 @@ export interface DunningRow {
 
 export async function getDunningQueue(): Promise<DunningRow[]> {
   return memo('dunning', async () => {
-    await db.ready();
+    const dbClient = getSqliteClient();
     type Row = {
       user_id: number;
       email: string | null;
       payment_failed_count: number | null;
       last_payment_failed_at: string | null;
     };
-    const rows = (await queryAll<Row>(
-      `SELECT u.id AS user_id, u.email,
-              s.payment_failed_count,
-              s.last_payment_failed_at
-         FROM subscriptions s
-         JOIN users u ON u.id = s.user_id
-        WHERE COALESCE(s.payment_failed_count, 0) > 0
-        ORDER BY s.payment_failed_count DESC,
-                 COALESCE(s.last_payment_failed_at, '') DESC
-        LIMIT 50`,
-    )) as Row[];
+    const rowsRaw = await dbClient
+      .select({
+        user_id: usersTable.id,
+        email: usersTable.email,
+        payment_failed_count: subscriptionsTable.paymentFailedCount,
+        last_payment_failed_at: subscriptionsTable.lastPaymentFailedAt,
+      })
+      .from(subscriptionsTable)
+      .innerJoin(usersTable, eq(usersTable.id, subscriptionsTable.userId))
+      .where(sql`COALESCE(${subscriptionsTable.paymentFailedCount}, 0) > 0`)
+      .orderBy(
+        sql`${subscriptionsTable.paymentFailedCount} DESC`,
+        sql`COALESCE(${subscriptionsTable.lastPaymentFailedAt}, '') DESC`,
+      )
+      .limit(50);
+    const rows = rowsRaw as Row[];
     return rows.map((r) => ({
       userId: Number(r.user_id),
       email: r.email ?? '',
