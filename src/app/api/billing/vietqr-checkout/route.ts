@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { db } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { vietqrPayments } from '@/lib/drizzle/schema.sqlite';
 import { PLAN_PRICES_VND } from '@/lib/repos/subscriptions';
 
 export const runtime = 'nodejs';
@@ -105,13 +106,15 @@ export async function POST(req: NextRequest) {
   const sessionId = `vqr_${orderCode}`;
   const expiresAt = new Date(Date.now() + 900_000).toISOString();
   try {
-    await db.ready();
-    await db.queryRun(
-      `INSERT INTO vietqr_payments
-         (user_id, plan, amount_vnd, add_info, order_code, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [Number(user.id), plan, amountVnd, addInfo, orderCode, expiresAt],
-    );
+    const dbClient = getSqliteClient();
+    await dbClient.insert(vietqrPayments).values({
+      userId: Number(user.id),
+      plan,
+      amountVnd,
+      addInfo,
+      orderCode,
+      expiresAt,
+    });
   } catch (err) {
     console.error('[VIETQR] failed to record payment:', err);
     // Non-fatal — QR still works, admin can confirm by addInfo code manually

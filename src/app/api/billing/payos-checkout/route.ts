@@ -9,7 +9,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { db } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { vietqrPayments } from '@/lib/drizzle/schema.sqlite';
 import {
   createPayOSCheckout,
   getPayOSConfig,
@@ -134,20 +135,15 @@ export async function POST(req: NextRequest) {
   // We reuse the existing vietqr_payments table — orderCode column holds
   // the PayOS orderCode. The webhook reads it back by order_code.
   try {
-    await db.ready();
-    await db.queryRun(
-      `INSERT INTO vietqr_payments
-         (user_id, plan, amount_vnd, add_info, order_code, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        Number(user.id),
-        plan,
-        amountVnd,
-        addInfo,
-        orderCodeStr,
-        expiresAt,
-      ],
-    );
+    const dbClient = getSqliteClient();
+    await dbClient.insert(vietqrPayments).values({
+      userId: Number(user.id),
+      plan,
+      amountVnd,
+      addInfo,
+      orderCode: orderCodeStr,
+      expiresAt,
+    });
   } catch (err) {
     // Non-fatal — the checkout URL is still valid; admin can reconcile
     // via PayOS dashboard if the row insert fails.

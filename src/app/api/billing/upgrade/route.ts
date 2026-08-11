@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
 import { setUserPlan, PLAN_PRICES_VND, type Plan } from '@/lib/repos/subscriptions';
-import { db, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import { generateInvoiceNumber } from '@/lib/invoice';
 import { z } from 'zod';
 
@@ -66,17 +68,21 @@ export async function POST(req: NextRequest) {
   // gateway reference.
   if (plan === 'pro' || plan === 'team') {
     try {
-      await db.ready();
       const amountVnd = PLAN_PRICES_VND[plan].monthly;
       const vatVnd = Math.round(amountVnd * 0.1);
       const invoiceNumber = await generateInvoiceNumber();
-      await queryRun(
-        `INSERT INTO invoices (
-            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
-            status, issued_at, paid_at
-         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'))`,
-        [targetUserId, invoiceNumber, plan, amountVnd, vatVnd],
-      );
+      const dbClient = getSqliteClient();
+      await dbClient.insert(invoicesTable).values({
+        userId: targetUserId,
+        invoiceNumber,
+        plan,
+        amountVnd,
+        vatVnd,
+        currency: 'VND',
+        status: 'paid',
+        issuedAt: sql`datetime('now')`,
+        paidAt: sql`datetime('now')`,
+      });
     } catch (err) {
       // Best-effort — admin override succeeds even if the invoice
       // insert fails. Console so it's visible in Vercel logs.
