@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
-import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
+import { and, desc, eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, prompts as promptsTable } from '@/lib/drizzle/schema.sqlite';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
-import { queryAll, queryOne } from '@/lib/db';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 interface PageProps {
@@ -23,7 +24,7 @@ interface ProfileUser {
   id: number;
   email: string;
   name: string | null;
-  created_at: string;
+  createdAt: string | null;
 }
 
 interface ProfilePrompt {
@@ -31,15 +32,9 @@ interface ProfilePrompt {
   slug: string;
   original: string;
   enhanced: string;
-  quality: {
-    clarity: number;
-    specificity: number;
-    completeness: number;
-    structure: number;
-    effectiveness: number;
-  };
-  view_count: number;
-  created_at: string;
+  quality: string;
+  viewCount: number;
+  createdAt: string | null;
 }
 
 export default async function UserProfilePage({ params }: PageProps) {
@@ -47,35 +42,39 @@ export default async function UserProfilePage({ params }: PageProps) {
   const decoded = decodeURIComponent(email);
   const normalized = decoded.trim().toLowerCase();
 
-  const userRow = (await queryOne<ProfileUser>(
-    'SELECT id, email, name, created_at FROM users WHERE email = ?',
-    [normalized],
-  ));
+  const dbClient = getSqliteClient();
+  const userRows = await dbClient
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(eq(users.email, normalized))
+    .limit(1);
+  const userRow = userRows[0] as
+    | { id: number; email: string; name: string | null; createdAt: string | null }
+    | undefined;
   if (!userRow) notFound();
 
-  const promptRows = (await queryAll(
-    `SELECT id, slug, original, enhanced, quality, view_count, created_at
-     FROM prompts WHERE user_id = ? AND is_public = 1 ORDER BY created_at DESC LIMIT 50`,
-    [userRow.id],
-  )) as Array<{
-    id: number;
-    slug: string;
-    original: string;
-    enhanced: string;
-    quality: string;
-    view_count: number;
-    created_at: string;
-  }>;
+  const promptRows = await dbClient
+    .select({
+      id: promptsTable.id,
+      slug: promptsTable.slug,
+      original: promptsTable.original,
+      enhanced: promptsTable.enhanced,
+      quality: promptsTable.quality,
+      viewCount: promptsTable.viewCount,
+      createdAt: promptsTable.createdAt,
+    })
+    .from(promptsTable)
+    .where(and(eq(promptsTable.userId, userRow.id), eq(promptsTable.isPublic, true)))
+    .orderBy(desc(promptsTable.createdAt))
+    .limit(50);
 
   const prompts: ProfilePrompt[] = promptRows.map((p) => ({
     ...p,
-    quality: safeParse(p.quality, {
-      clarity: 0,
-      specificity: 0,
-      completeness: 0,
-      structure: 0,
-      effectiveness: 0,
-    }),
   }));
 
   return (
@@ -93,7 +92,7 @@ export default async function UserProfilePage({ params }: PageProps) {
             <h1 className="text-2xl font-bold">{userRow.name || userRow.email.split('@')[0]}</h1>
             <p className="text-sm text-muted-foreground">{userRow.email}</p>
             <p className="text-xs text-muted-foreground">
-              Tham gia <RelativeTime from={userRow.created_at} />
+              Tham gia <RelativeTime from={userRow.createdAt ?? ''} />
             </p>
           </div>
         </div>
@@ -102,7 +101,7 @@ export default async function UserProfilePage({ params }: PageProps) {
           <StatBox label="Prompts công khai" value={prompts.length} />
           <StatBox
             label="Tổng lượt xem"
-            value={prompts.reduce((a, p) => a + (p.view_count || 0), 0)}
+            value={prompts.reduce((a, p) => a + (p.viewCount || 0), 0)}
           />
           <StatBox
             label="Quality trung bình"
@@ -116,7 +115,13 @@ export default async function UserProfilePage({ params }: PageProps) {
         ) : (
           <div className="mt-4 grid gap-3">
             {prompts.map((p) => {
-              const q = p.quality;
+              const q = safeParse(p.quality, {
+                clarity: 0,
+                specificity: 0,
+                completeness: 0,
+                structure: 0,
+                effectiveness: 0,
+              });
               const avg = Math.round(
                 (q.clarity + q.specificity + q.completeness + q.structure + q.effectiveness) / 5,
               );
@@ -127,7 +132,7 @@ export default async function UserProfilePage({ params }: PageProps) {
                   className="block rounded-2xl border border-border bg-card/60 p-4 hover:border-primary/40 hover:shadow-lg"
                 >
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <RelativeTime from={p.created_at} />
+                    <RelativeTime from={p.createdAt ?? ''} />
                     <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
                       {avg}/100
                     </span>
@@ -135,7 +140,7 @@ export default async function UserProfilePage({ params }: PageProps) {
                   <div className="mt-2 line-clamp-2 text-sm">{p.enhanced}</div>
                   <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                     <span className="line-clamp-1">{p.original}</span>
-                    <span>👁 {p.view_count}</span>
+                    <span>👁 {p.viewCount}</span>
                   </div>
                 </Link>
               );
@@ -157,20 +162,16 @@ function StatBox({ label, value }: { label: string; value: number }) {
   );
 }
 
-function avgQuality(
-  prompts: Array<{
-    quality: {
-      clarity: number;
-      specificity: number;
-      completeness: number;
-      structure: number;
-      effectiveness: number;
-    };
-  }>,
-) {
+function avgQuality(prompts: ProfilePrompt[]) {
   if (!prompts.length) return 0;
   const sum = prompts.reduce((a, p) => {
-    const q = p.quality || ({} as ProfilePrompt['quality']);
+    const q = safeParse(p.quality, {
+      clarity: 0,
+      specificity: 0,
+      completeness: 0,
+      structure: 0,
+      effectiveness: 0,
+    });
     return a + (q.clarity + q.specificity + q.completeness + q.structure + q.effectiveness) / 5;
   }, 0);
   return Math.round(sum / prompts.length);
