@@ -8,7 +8,6 @@ import {
 } from '@/lib/payment/vnpay';
 import { verifyVnpayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/repos/audit';
-import { ensureVnpaySchema } from '@/lib/db';
 import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
@@ -25,7 +24,6 @@ export const runtime = 'nodejs';
  * vnp_TxnRef + check existing sale status before updating.
  */
 export async function POST(req: NextRequest) {
-  await ensureVnpaySchema();
   const secret = getVnpayHashSecret();
   if (!secret) {
     return NextResponse.json({ error: 'vnpay_not_configured' }, { status: 503 });

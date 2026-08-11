@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
 import {
   getCassoConfig,
   isCassoConfigured,
@@ -15,7 +16,8 @@ import {
 } from '@/lib/subscriptions';
 import { logAudit } from '@/lib/repos/audit';
 import { captureServer } from '@/lib/observability.server';
-import { db, queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { vietqrPayments, invoices } from '@/lib/drizzle/schema.sqlite';
 import { generateInvoiceNumber } from '@/lib/invoice';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
@@ -94,7 +96,9 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 200 });
   }
 
-  await db.ready();
+  // Cross-dialect readiness: in production this awaits the Postgres pool;
+  // on SQLite it's a no-op. Drizzle's client construction handles its own
+  // init, so the legacy `await db.ready()` call is dropped here.
 
   // Look up the matching pending vietqr_payments row by add_info substring
   // match. The bank app normalises Vietnamese diacritics out of the
@@ -103,37 +107,57 @@ export async function POST(req: NextRequest) {
   // precise anchor — falling back to a LIKE match on add_info if no
   // exact order_code was recovered.
   const orderCodeMatch = tx.description.match(/\bPT\d{6,}/);
-  const pending = orderCodeMatch
-    ? await queryOne<{
+  const dbClient = getSqliteClient();
+  const pendingRows = orderCodeMatch
+    ? await dbClient
+        .select({
+          id: vietqrPayments.id,
+          userId: vietqrPayments.userId,
+          plan: vietqrPayments.plan,
+          amountVnd: vietqrPayments.amountVnd,
+          addInfo: vietqrPayments.addInfo,
+          orderCode: vietqrPayments.orderCode,
+        })
+        .from(vietqrPayments)
+        .where(
+          and(
+            eq(vietqrPayments.status, 'pending'),
+            eq(vietqrPayments.orderCode, orderCodeMatch[0]),
+          ),
+        )
+        .orderBy(desc(vietqrPayments.createdAt))
+        .limit(1)
+    : await dbClient
+        .select({
+          id: vietqrPayments.id,
+          userId: vietqrPayments.userId,
+          plan: vietqrPayments.plan,
+          amountVnd: vietqrPayments.amountVnd,
+          addInfo: vietqrPayments.addInfo,
+          orderCode: vietqrPayments.orderCode,
+        })
+        .from(vietqrPayments)
+        .where(
+          and(
+            eq(vietqrPayments.status, 'pending'),
+            like(vietqrPayments.addInfo, `%${tx.description.slice(0, 40)}%`),
+          ),
+        )
+        .orderBy(desc(vietqrPayments.createdAt))
+        .limit(1);
+  // The Drizzle schema types `plan` as plain string and `status` as a
+  // narrow enum that doesn't include 'succeeded'. Narrow here once so
+  // downstream usage is typed.
+  const pending = pendingRows[0] as
+    | {
         id: number;
-        user_id: number;
+        userId: number;
         plan: 'pro' | 'team';
-        amount_vnd: number;
-        add_info: string;
-        order_code: string;
-      }>(
-        `SELECT id, user_id, plan, amount_vnd, add_info, order_code
-           FROM vietqr_payments
-          WHERE status = 'pending'
-            AND order_code = ?
-          ORDER BY datetime(created_at) DESC LIMIT 1`,
-        [orderCodeMatch[0]],
-      )
-    : await queryOne<{
-        id: number;
-        user_id: number;
-        plan: 'pro' | 'team';
-        amount_vnd: number;
-        add_info: string;
-        order_code: string;
-      }>(
-        `SELECT id, user_id, plan, amount_vnd, add_info, order_code
-           FROM vietqr_payments
-          WHERE status = 'pending'
-            AND add_info LIKE '%' || ? || '%'
-          ORDER BY datetime(created_at) DESC LIMIT 1`,
-        [tx.description.slice(0, 40)],
-      );
+        amountVnd: number;
+        addInfo: string;
+        orderCode: string;
+      }
+    | undefined;
 
   if (!pending) {
     // Could be a duplicate that's already been confirmed, or a transfer
@@ -158,7 +182,7 @@ export async function POST(req: NextRequest) {
     await logAudit({
       action: 'casso_amount_below_min',
       targetType: 'order',
-      targetId: pending.order_code,
+      targetId: pending.orderCode,
       metadata: {
         tid: tx.tid,
         expected_min_vnd: minVnd,
@@ -172,48 +196,48 @@ export async function POST(req: NextRequest) {
 
   // Sale-level idempotency: if another webhook already marked this
   // vietqr_payments row `succeeded`, short-circuit (don't double-upgrade).
-  const existing = await queryOne<{ status: string }>(
-    `SELECT status FROM vietqr_payments WHERE id = ?`,
-    [pending.id],
-  );
+  const existingRows = await dbClient
+    .select({ status: vietqrPayments.status })
+    .from(vietqrPayments)
+    .where(eq(vietqrPayments.id, pending.id))
+    .limit(1);
+  const existing = existingRows[0] as { status: string } | undefined;
   if (existing?.status === 'succeeded') {
     return new NextResponse(null, { status: 200 });
   }
 
   // Upgrade plan + mark row succeeded + stamp casso_reference for reconciliation.
-  await setUserPlan(pending.user_id, pending.plan);
-  await queryRun(
-    `UPDATE vietqr_payments
-        SET status = 'succeeded',
-            confirmed_at = datetime('now'),
-            casso_reference = ?
-      WHERE id = ?`,
-    [tx.tid, pending.id],
-  );
+  await setUserPlan(pending.userId, pending.plan);
+  await dbClient
+    .update(vietqrPayments)
+    .set({
+      status: 'succeeded' as never,
+      confirmedAt: sql`datetime('now')`,
+      cassoReference: tx.tid,
+    })
+    .where(eq(vietqrPayments.id, pending.id));
 
   // Best-effort VAT invoice — mirrors the manual confirm + PayOS webhook
   // so all successful VietQR payments end up in `invoices` regardless of
   // which path flipped the row. A failure here is logged but does NOT
   // unwind the upgrade; the cron can backfill via amount_vnd later.
   try {
-    const amountVnd = pending.amount_vnd;
+    const amountVnd = pending.amountVnd;
     if (amountVnd > 0) {
       const vatVnd = Math.round(amountVnd * 0.1);
       const invoiceNumber = await generateInvoiceNumber();
-      await queryRun(
-        `INSERT INTO invoices (
-            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
-            status, issued_at, paid_at, payos_order_code
-         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'), ?)`,
-        [
-          pending.user_id,
-          invoiceNumber,
-          pending.plan,
-          amountVnd,
-          vatVnd,
-          pending.order_code,
-        ],
-      );
+      await dbClient.insert(invoices).values({
+        userId: pending.userId,
+        invoiceNumber,
+        plan: pending.plan,
+        amountVnd,
+        vatVnd,
+        currency: 'VND',
+        status: 'paid',
+        issuedAt: sql`datetime('now')`,
+        paidAt: sql`datetime('now')`,
+        payosOrderCode: pending.orderCode,
+      });
     }
   } catch (err) {
     console.error('[casso/webhook] invoice insert failed', err);
@@ -222,14 +246,14 @@ export async function POST(req: NextRequest) {
   await logAudit({
     action: 'casso_auto_confirm',
     targetType: 'order',
-    targetId: pending.order_code,
+    targetId: pending.orderCode,
     metadata: {
       tid: tx.tid,
       amount_vnd: tx.amount,
       received_vnd: tx.amount,
-      add_info: pending.add_info,
+      add_info: pending.addInfo,
       plan: pending.plan,
-      user_id: pending.user_id,
+      user_id: pending.userId,
       pending_id: pending.id,
       casso_when: tx.when,
     },
@@ -240,8 +264,8 @@ export async function POST(req: NextRequest) {
     plan: pending.plan,
     amount_minor: tx.amount,
     currency: 'VND',
-    user_id: pending.user_id,
-    order_code: pending.order_code,
+    user_id: pending.userId,
+    order_code: pending.orderCode,
     casso_tid: tx.tid,
   });
 

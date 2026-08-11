@@ -12,7 +12,6 @@ import {
 } from '@/lib/payment/sepay';
 import { verifySepayAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/repos/audit';
-import { ensureVnpaySchema } from '@/lib/db';
 import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
@@ -34,7 +33,6 @@ export const runtime = 'nodejs';
  *   - "pending" → leave as pending; SePay will retry
  */
 export async function POST(req: NextRequest) {
-  await ensureVnpaySchema();
   if (!isSepayConfigured()) {
     // 200 (not 503) so SePay doesn't retry indefinitely.
     console.error('[sepay/webhook] gateway not configured — dropping webhook');
