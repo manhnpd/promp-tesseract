@@ -22,10 +22,9 @@ import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
 import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
 import {
-  ensureBillingSchema,
   getSubscription,
   setUserPlan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import {
   getPayOSConfig,
   isPayOSConfigured,
@@ -83,7 +82,6 @@ export async function POST(req: NextRequest) {
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   // Look up the payment row. We accept either a PayOS path (status
   // 'succeeded') — there's no dedicated gateway column on

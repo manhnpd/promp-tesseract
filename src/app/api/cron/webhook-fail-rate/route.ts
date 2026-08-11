@@ -35,7 +35,6 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { db, queryAll } from '@/lib/db';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { sendEmail, webhookFailRateAlertEmail } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
@@ -97,7 +96,6 @@ export async function POST(req: NextRequest) {
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   const thresholds = loadThresholds();
   const cutoff = new Date(Date.now() - WINDOW_HOURS * 60 * 60_000).toISOString();

@@ -21,12 +21,11 @@ import {
   type PayOSWebhookPayload,
 } from '@/lib/payment/payos';
 import {
-  ensureBillingSchema,
   isWebhookEventProcessed,
   PLAN_PRICES_VND,
   recordWebhookEvent,
   setUserPlan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { generateInvoiceNumber } from '@/lib/invoice';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
@@ -128,7 +127,6 @@ export async function POST(req: NextRequest) {
   if (status === 'succeeded') {
     try {
       await db.ready();
-      await ensureBillingSchema();
       await db.queryRun(
         `UPDATE vietqr_payments
            SET status = 'succeeded',

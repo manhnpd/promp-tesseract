@@ -31,10 +31,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { db, queryAll, queryOne, queryRun } from '@/lib/db';
 import {
-  ensureBillingSchema,
   PLAN_PRICES_VND,
   type Plan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { generateInvoiceNumber, formatVatInvoice } from '@/lib/invoice';
 import { sendEmail, isResendConfigured } from '@/lib/email';
 import { logAudit } from '@/lib/repos/audit';
@@ -94,7 +93,6 @@ export async function POST(req: NextRequest) {
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   // 2. Pull every active paid subscription. Limit to pro/team — free has
   //    no monthly charge so issuing an invoice for it would always be a

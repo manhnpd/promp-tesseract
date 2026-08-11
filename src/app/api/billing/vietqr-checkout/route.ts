@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { db } from '@/lib/db';
-import { PLAN_PRICES_VND } from '@/lib/subscriptions';
+import { PLAN_PRICES_VND } from '@/lib/repos/subscriptions';
 
 export const runtime = 'nodejs';
 

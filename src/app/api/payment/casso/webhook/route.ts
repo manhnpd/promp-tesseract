@@ -13,7 +13,7 @@ import {
   setUserPlan,
   meetsPlanMinimum,
   PLAN_MINIMUM_VND,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { logAudit } from '@/lib/repos/audit';
 import { captureServer } from '@/lib/observability.server';
 import { getSqliteClient } from '@/lib/drizzle';

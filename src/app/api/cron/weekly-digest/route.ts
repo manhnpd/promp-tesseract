@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { queryAll } from '@/lib/db';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 import { sendEmail, isResendConfigured, weeklyDigestEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
@@ -42,7 +41,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await ensureBillingSchema();
 
   // 2. Compute the cutoff
   const cutoff = new Date(Date.now() - 7 * 86400_000).toISOString();

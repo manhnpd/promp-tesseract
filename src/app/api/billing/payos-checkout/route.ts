@@ -16,7 +16,7 @@ import {
   isPayOSConfigured,
   type PayOSCreateCheckoutResponse,
 } from '@/lib/payment/payos';
-import { PLAN_LABELS, PLAN_PRICES_VND, type Plan } from '@/lib/subscriptions';
+import { PLAN_LABELS, PLAN_PRICES_VND, type Plan } from '@/lib/repos/subscriptions';
 
 export const runtime = 'nodejs';
 

@@ -24,7 +24,6 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { db, queryRun } from '@/lib/db';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,7 +51,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await ensureBillingSchema();
   await db.ready();
 
   const nowIso = new Date().toISOString();

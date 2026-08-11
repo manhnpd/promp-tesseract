@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { setUserPlan, PLAN_PRICES_VND, type Plan } from '@/lib/subscriptions';
+import { setUserPlan, PLAN_PRICES_VND, type Plan } from '@/lib/repos/subscriptions';
 import { db, queryRun } from '@/lib/db';
 import { generateInvoiceNumber } from '@/lib/invoice';
 import { z } from 'zod';

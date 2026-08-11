@@ -23,7 +23,7 @@ vi.mock('@/lib/marketplace/queries', () => ({
 
 const mockIsProcessed = vi.fn();
 const mockRecord = vi.fn();
-vi.mock('@/lib/subscriptions', () => ({
+vi.mock('@/lib/repos/subscriptions', () => ({
   isWebhookEventProcessed: (...args: unknown[]) => mockIsProcessed(...args),
   recordWebhookEvent: (...args: unknown[]) => mockRecord(...args),
 }));

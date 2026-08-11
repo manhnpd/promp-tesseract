@@ -24,10 +24,9 @@ import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
 import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
 import {
-  ensureBillingSchema,
   getSubscription,
   setUserPlan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { logAudit } from '@/lib/repos/audit';
 
@@ -74,7 +73,6 @@ export async function POST(req: NextRequest) {
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   const row = await queryOne<{
     id: number;

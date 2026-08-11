@@ -18,7 +18,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getSqliteClient } from '@/lib/drizzle';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 import { sendEmail, isResendConfigured, quotaWarningEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
@@ -55,7 +54,6 @@ export async function POST(req: NextRequest) {
 
   // 2. Load users in the warning band: >= 85% but < 100% of quota.
   await db.ready();
-  await ensureBillingSchema();
 
   // Phase A (1f): migrated from raw queryAll to Drizzle raw SQL
   // via the shared client. Same query shape; parameterized threshold.

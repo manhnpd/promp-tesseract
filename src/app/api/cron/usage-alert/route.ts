@@ -35,10 +35,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { db, queryAll } from '@/lib/db';
 import {
   DEFAULT_USAGE_ALERT_CONFIG,
-  ensureBillingSchema,
   isUsageAlert,
   type UsageAlertConfig,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { sendEmail, isResendConfigured } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
@@ -195,7 +194,6 @@ export async function POST(req: NextRequest) {
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   const config = loadConfig();
   const cutoff24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();

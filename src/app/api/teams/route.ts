@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { queryAll, queryOne, queryRun } from '@/lib/db';
 import { logAudit } from '@/lib/repos/audit';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -31,7 +30,6 @@ function slugify(name: string): string {
 }
 
 export async function GET() {
-  await ensureBillingSchema();
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
@@ -58,7 +56,6 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  await ensureBillingSchema();
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 

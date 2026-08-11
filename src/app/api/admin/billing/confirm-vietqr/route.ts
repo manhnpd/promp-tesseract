@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
 import { db, queryOne, queryRun } from '@/lib/db';
-import { setUserPlan, PLAN_MINIMUM_VND } from '@/lib/subscriptions';
+import { setUserPlan, PLAN_MINIMUM_VND } from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { logAudit } from '@/lib/repos/audit';
 import { generateInvoiceNumber } from '@/lib/invoice';

@@ -23,9 +23,9 @@ const mockSetUserPlan = vi.fn();
 const mockIsProcessed = vi.fn();
 const mockRecord = vi.fn();
 
-vi.mock('@/lib/subscriptions', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/subscriptions')>(
-    '@/lib/subscriptions',
+vi.mock('@/lib/repos/subscriptions', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/repos/subscriptions')>(
+    '@/lib/repos/subscriptions',
   );
   return {
     ...actual,

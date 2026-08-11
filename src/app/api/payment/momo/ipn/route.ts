@@ -12,7 +12,7 @@ import {
 } from '@/lib/payment/momo';
 import { verifyMomoAmount } from '@/lib/payment/guards';
 import { logAudit } from '@/lib/repos/audit';
-import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/repos/subscriptions';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';

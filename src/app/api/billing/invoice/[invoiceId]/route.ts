@@ -19,7 +19,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { db, queryOne } from '@/lib/db';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,7 +72,6 @@ export async function GET(
   }
 
   await db.ready();
-  await ensureBillingSchema();
 
   const invoice = await queryOne<InvoiceRow>(
     `SELECT invoice_number, user_id, plan, amount_vnd, vat_vnd,
