@@ -118,3 +118,27 @@ remains — it's the largest (25+ consumers across every AI/billing
 route, with a substantial public API: plan lookup, token quota,
 dunning, payments). Migration is multi-batch work.
 
+
+### D.3 update — 2026-08-11 (1f batches 22–24)
+
+**Phase A 1f migration complete.** The last shim
+(`src/lib/subscriptions.ts`) was deleted in batch 24.
+
+| Batch | Subscribers migrated |
+|---|---|
+| 22 | 10 plan/quota consumers (8 AI routes + auth/me + ai-gate) |
+| 23 | 21 billing/cron/payment/team consumers + 12 `ensureBillingSchema()` no-op drops + 5 test mock re-targets |
+| 24 | 10 page/lib/test consumers + shim deletion + 1 dynamic `await import` fix |
+
+Final state:
+- 7 of 7 D.3-listed shims deleted ✅
+- All routes use Drizzle repos or raw Drizzle for cross-table joins
+- No consumers import `@/lib/subscriptions` anymore
+
+What's still on the legacy path:
+- `src/lib/db.ts` — still in use by `data.ts` (auth), `repos/payment.ts`,
+  some billing tables. Migration is out of scope for 1f.
+- `src/lib/admin-queries.ts` — admin aggregate stats, raw SQL. Not a shim;
+  candidate for a future Drizzle port.
+
+Phase A 1f goal achieved: every D.3-listed re-export shim is gone.

@@ -2,7 +2,7 @@ import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser, dataListAllUsers } from '@/lib/data';
 import { listAllUsers } from '@/lib/admin-queries';
-import { getUserAccount } from '@/lib/subscriptions';
+import { getUserAccount } from '@/lib/repos/subscriptions';
 import type { AdminUserRowExt } from '@/components/admin/UsersClient';
 import { UsersClientLazy } from '@/components/admin/UsersClientLazy';
 

@@ -8,7 +8,7 @@ import { SettingsFormLazy } from '@/components/settingsLazy/SettingsFormLazy';
 import { PlanCardLazy } from '@/components/settingsLazy/PlanCardLazy';
 import { UsageStats } from '@/components/settings/UsageStats';
 import { ApiKeyManagerLazy } from '@/components/apiLazy/ApiKeyManagerLazy';
-import { getUserPlan } from '@/lib/subscriptions';
+import { getUserPlan } from '@/lib/repos/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // SettingsTabs is the wrapper that ships the Tabs/TabPanel chrome +

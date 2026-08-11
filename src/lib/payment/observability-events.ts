@@ -9,7 +9,7 @@
  * single source of truth for what's emitted, no scattered magic strings.
  */
 
-import type { Plan } from '@/lib/subscriptions';
+import type { Plan } from '@/lib/repos/subscriptions';
 
 export type PaymentGateway =
   | 'payos'

@@ -3,7 +3,7 @@ import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
 import { queryAll } from '@/lib/db';
-import { ensureBillingSchema } from '@/lib/subscriptions';
+import { ensureBillingSchema } from '@/lib/repos/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { InvoicesClientLazy } from '@/components/admin/InvoicesClientLazy';
 

@@ -7,7 +7,7 @@ import { CurrencyToggle, type Currency } from '@/components/pricing/CurrencyTogg
 import { BillingCycleToggle, type Cycle } from '@/components/pricing/BillingCycleToggle';
 import { PricingVisitBeacon } from '@/components/pricing/PricingVisitBeacon';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/subscriptions';
+import { getUserPlan, PLAN_PRICES_VND, PLAN_PRICES_USD } from '@/lib/repos/subscriptions';
 import { isPayOSConfigured } from '@/lib/payment/payos';
 import { cn } from '@/lib/utils';
 import { getServerLocale, serverT } from '@/lib/i18n-server';

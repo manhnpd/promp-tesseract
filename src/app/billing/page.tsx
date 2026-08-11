@@ -15,7 +15,7 @@ import {
   getSubscription,
   getPlanInfo,
   type Plan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { isPayOSConfigured } from '@/lib/payment/payos';
 import { VietQrPaymentFailedBanner } from '@/components/billing/VietQrPaymentFailedBanner';
 import { cn } from '@/lib/utils';

@@ -2,7 +2,7 @@ import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import nextDynamic from 'next/dynamic';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan, dailyLimit } from '@/lib/subscriptions';
+import { getUserPlan, dailyLimit } from '@/lib/repos/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // BatchClient is 476 lines with file upload (drag/drop), CSV/JSON

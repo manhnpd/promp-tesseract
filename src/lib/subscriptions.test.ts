@@ -18,7 +18,7 @@ import {
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { db, queryOne, queryRun } from '@/lib/db';
 
 describe('tokenQuota', () => {
