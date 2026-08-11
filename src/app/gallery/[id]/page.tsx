@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
 import { users } from '@/lib/drizzle/schema.sqlite';
 import { dataGetPrompt, dataGetUser } from '@/lib/data';
-import { getLikeCount, userLikesSet } from '@/lib/community-queries';
+import { getLikeCount, userLikesSet } from '@/lib/repos/community-queries';
 import { getPromptTags } from '@/lib/repos/taxonomy';
 import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 import { DiffViewLazy } from '@/components/enhance/DiffViewLazy';

@@ -92,7 +92,7 @@ The codebase is mid-migration from hand-written SQL to Drizzle ORM. There are **
 
 **Before adding new schema tables:** write the schema in **both** `schema.sqlite.ts` and `schema.pg.ts`, run `npm run db:gen` (generates migrations for both), commit the generated SQL, then add a repo function and call it from your route.
 
-`src/lib/data.ts` is a separate auth/session façade that wraps `db.ts` directly (legacy SQL path); it has its own `dataSignUp / dataSignIn / dataGetUser / …` exports. Read-side helpers `src/lib/queries.ts`, `src/lib/admin-queries.ts`, `src/lib/community-queries.ts` use raw SQL against the legacy libSQL path.
+`src/lib/data.ts` is a separate auth/session façade that wraps `db.ts` directly (legacy SQL path); it has its own `dataSignUp / dataSignIn / dataGetUser / …` exports. Read-side helper `src/lib/admin-queries.ts` still uses raw SQL against the legacy libSQL path (admin aggregate stats — not yet ported to Drizzle). The earlier Phase A re-export shims (`src/lib/queries.ts`, `src/lib/community-queries.ts`, `src/lib/taxonomy.ts`, `src/lib/audit.ts`) were deleted once their last callers moved to the repos.
 
 The `supabase/schema.sql` Postgres schema (with RLS policies and `on_auth_user_created` trigger) is **not** wired into the active DB — it exists for the hosted auth + gallery feature on a separate deployment.
 

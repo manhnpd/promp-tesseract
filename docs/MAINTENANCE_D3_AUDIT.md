@@ -61,3 +61,40 @@ shim removed, ~6 commits total.
 - `src/lib/api-keys.ts` ✅ (in use)
 - `src/lib/db.ts` ✅ (in use by ~30 consumer files pre-1f migration)
 - `src/lib/supabase/` ✅ (removed in 1g)
+
+---
+
+## D.3 update — 2026-08-11 (1f batches 16–20)
+
+Shims migrated to Drizzle and deleted. As of batch 20:
+
+| Shim | Status | Last consumer removed in |
+|---|---|---|
+| `src/lib/queries.ts` | 🗑️ deleted | batch 18 (gallery pages swapped to repos/taxonomy + repos/queries) |
+| `src/lib/community-queries.ts` | 🗑️ deleted | batch 16 (likes) + batch 20 (gallery pages) |
+| `src/lib/taxonomy.ts` | �️ deleted | batch 18 (5 files) |
+| `src/lib/audit.ts` | 🗑️ deleted | batch 17 (23 files) |
+| `src/lib/templates-analytics.ts` | ⏳ retained | templates/[id], templates pages |
+| `src/lib/subscriptions.ts` | ⏳ retained | 25+ AI/billing routes |
+| `src/lib/api-keys.ts` | ⏳ retained | /api/v1/keys |
+
+Batches 16–20 removed 4 of the 7 in-use shims (counted from D.3).
+The remaining 3 are blocked on migrating their last consumers.
+
+### No-op schema bootstrappers — updated counts
+
+| Function | Status | Notes |
+|---|---|---|
+| `ensureBillingSchema` | still alive | many callers in subscriptions.ts |
+| `ensureTaxonomyTables` | caller-free | Last call (manage/route.ts) removed in batch 18; function still exported from repos/taxonomy for safety |
+| `ensureApiKeysTable` | still alive | /api/v1/keys |
+| `ensureAuditTable` | still alive | cron/webhook-fail-rate and others |
+| `ensureSessionsTable` | still alive | data.ts auth path |
+| `ensureVnpaySchema` | caller-free | Removed in batch 19 from all 4 webhook routes |
+
+### Open 1f cleanup
+
+- Migrate `src/lib/templates-analytics.ts` consumers → delete shim
+- Migrate `src/lib/subscriptions.ts` consumers → delete shim
+- Migrate `src/lib/api-keys.ts` consumer → delete shim
+- Migrate `src/lib/admin-queries.ts` (separate, raw SQL admin stats) — not a shim but a candidate for Drizzle port
