@@ -1,6 +1,10 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/libsql';
+import { createClient } from '@libsql/client';
+import { migrate } from 'drizzle-orm/libsql/migrator';
 import { sql } from 'drizzle-orm';
+import * as schema from '@/lib/drizzle/schema.sqlite';
 import {
   createSession,
   validateSession,
@@ -11,12 +15,24 @@ import {
 } from './session';
 import { getSqliteClient } from '@/lib/drizzle';
 
+// Use an in-memory SQLite for tests so CI doesn't need the
+// `./data/app.db` file. The `var` declaration + `vi.mock` at the
+// top of the file are intentional — vi.mock factories run at
+// module-load time (before `const` declarations execute), so we
+// need a `var` to avoid a TDZ ReferenceError.
+// eslint-disable-next-line no-var
+var testClient = drizzle(createClient({ url: 'file::memory:?cache=shared' }), { schema });
+vi.mock('@/lib/drizzle', () => ({
+  getSqliteClient: () => testClient,
+}));
+
 const TEST_USER_ID = 999_999_999;
 const OTHER_USER_ID = 888_888_888;
 
 beforeAll(async () => {
-  const dbClient = getSqliteClient();
-  await dbClient.run(sql`
+  // Apply migrations to set up the schema in the in-memory DB.
+  await migrate(testClient, { migrationsFolder: './drizzle/migrations.sqlite' });
+  await testClient.run(sql`
     INSERT OR IGNORE INTO users (id, email, password_hash) VALUES
       (${TEST_USER_ID}, ${`test-${TEST_USER_ID}@example.local`}, 'x'),
       (${OTHER_USER_ID}, ${`test-${OTHER_USER_ID}@example.local`}, 'x')

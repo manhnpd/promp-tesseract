@@ -1,4 +1,9 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { drizzle } from 'drizzle-orm/libsql';
+import { createClient } from '@libsql/client';
+import { migrate } from 'drizzle-orm/libsql/migrator';
+import { sql } from 'drizzle-orm';
+import * as schema from '@/lib/drizzle/schema.sqlite';
 import {
   dailyLimit,
   dailyTokenCap,
@@ -19,8 +24,21 @@ import {
   tryConsumeDailyTokens,
   tryConsumeTokens,
 } from '@/lib/repos/subscriptions';
-import { sql } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
+import path from 'node:path';
+
+const MIGRATIONS_FOLDER = path.resolve(process.cwd(), 'drizzle/migrations.sqlite');
+
+// Use an in-memory SQLite for tests so CI doesn't need the
+// `./data/app.db` file. The `var` declaration + `vi.mock` at the
+// top of the file are intentional — vi.mock factories run at
+// module-load time (before `const` declarations execute), so we
+// need a `var` to avoid a TDZ ReferenceError.
+// eslint-disable-next-line no-var
+var testClient = drizzle(createClient({ url: 'file::memory:?cache=shared' }), { schema });
+vi.mock('@/lib/drizzle', () => ({
+  getSqliteClient: () => testClient,
+}));
 
 describe('tokenQuota', () => {
   it('returns plan-specific quotas', () => {
@@ -230,6 +248,7 @@ describe('setUserPlan downgrade', () => {
   const TEST_USER_ID = 777_777_777;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     // ensureBillingSchema's `ALTER TABLE users ADD COLUMN tokens_reset_at
     // DEFAULT (datetime('now', ...))` silently fails on some SQLite
     // versions (the function-in-DEFAULT clause is not always accepted).
@@ -283,6 +302,7 @@ describe('tryConsumeDailyCall', () => {
   const TEST_USER_ID = 666_666_666;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     
     // Seed the user BEFORE setUserPlan — setUserPlan INSERTs a
     // subscriptions row that FKs to users(id).
@@ -341,6 +361,7 @@ describe('tryConsumeDailyTokens', () => {
   const TEST_USER_ID = 555_555_555;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     
     await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'daily-token-test@example.local'}, ${'x'})`);
     await setUserPlan(TEST_USER_ID, 'free');
@@ -407,6 +428,7 @@ describe('tryConsumeTokens (monthly quota)', () => {
   const ZERO_USER = 111_111_114;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     
     for (const u of [REJECT_USER, ACCEPT_USER, TEAM_USER, ZERO_USER]) {
       await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${u}, ${`monthly-${u}@example.local`}, ${'x'})`);
@@ -459,6 +481,7 @@ describe('getUserAccount', () => {
   const TEST_USER_ID = 222_222_222;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     
     await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'account-test@example.local'}, ${'x'})`);
   });
@@ -534,6 +557,7 @@ describe('dunning counter', () => {
   const TEST_USER_ID = 333_333_333;
 
   beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
     
     await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'dunning-test@example.local'}, ${'x'})`);
     await getSqliteClient().run(sql`INSERT OR IGNORE INTO subscriptions (user_id, plan, status) VALUES (${TEST_USER_ID}, 'pro', 'active')`);
