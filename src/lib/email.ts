@@ -95,12 +95,16 @@ function logEmailToConsole(args: EmailArgs) {
  */
 async function isBouncedRecipient(email: string): Promise<boolean> {
   try {
-    const { queryOne } = await import('@/lib/db');
-    const row = await queryOne<{ bounced_at: string | null }>(
-      'SELECT bounced_at FROM users WHERE email = ? LIMIT 1',
-      [email.toLowerCase()],
-    );
-    return !!row?.bounced_at;
+    const { eq } = await import('drizzle-orm');
+    const { getSqliteClient } = await import('@/lib/drizzle');
+    const { users: usersTable } = await import('@/lib/drizzle/schema.sqlite');
+    const dbClient = getSqliteClient();
+    const rows = await dbClient
+      .select({ bouncedAt: usersTable.bouncedAt })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase()))
+      .limit(1);
+    return !!rows[0]?.bouncedAt;
   } catch {
     // If the column doesn't exist (pre-M2 deployment), the query
     // throws. Default to "not bounced" so existing installs keep
