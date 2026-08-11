@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
     }
     // Upgrade the user to the plan.
     try {
-      await setUserPlan(row.userId, row.plan as 'pro' | 'team');
+      console.log("[debug] calling setUserPlan with", row.userId, row.plan); await setUserPlan(row.userId, row.plan as 'pro' | 'team');
     } catch (err) {
       console.error('[payos/webhook] setUserPlan failed', err);
       // The row is marked succeeded; admin can re-trigger from
