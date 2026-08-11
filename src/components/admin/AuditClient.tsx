@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Copy,
 } from 'lucide-react';
-import type { AuditEntry } from '@/lib/audit';
+import type { AuditEntry } from '@/lib/repos/audit';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 import { Card } from '@/components/enhance/Select';
 import { useToast } from '@/components/ui/Toast';

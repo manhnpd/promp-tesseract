@@ -4,7 +4,7 @@ import { dataGetUser } from '@/lib/data';
 import { getSqliteClient } from '@/lib/drizzle';
 import { teamInvites } from '@/lib/drizzle/schema.sqlite';
 import { canManageTeam } from '@/lib/teams/acl';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 

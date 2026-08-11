@@ -6,7 +6,7 @@ import { db, queryOne, queryRun } from '@/lib/db';
 import { getSqliteClient } from '@/lib/drizzle';
 import { teams, teamMembers, teamInvites, users } from '@/lib/drizzle/schema.sqlite';
 import { canManageTeam, getTeamMembership, isTeamOwner, type TeamRole } from '@/lib/teams/acl';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 

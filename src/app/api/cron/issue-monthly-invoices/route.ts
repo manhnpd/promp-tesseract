@@ -37,7 +37,7 @@ import {
 } from '@/lib/subscriptions';
 import { generateInvoiceNumber, formatVatInvoice } from '@/lib/invoice';
 import { sendEmail, isResendConfigured } from '@/lib/email';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

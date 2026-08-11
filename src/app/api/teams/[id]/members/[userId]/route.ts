@@ -9,7 +9,7 @@ import {
   getTeamMembership,
   isTeamOwner,
 } from '@/lib/teams/acl';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 

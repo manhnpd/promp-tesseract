@@ -11,7 +11,7 @@ import {
   isSepayConfigured,
 } from '@/lib/payment/sepay';
 import { verifySepayAmount } from '@/lib/payment/guards';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { ensureVnpaySchema } from '@/lib/db';
 import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';

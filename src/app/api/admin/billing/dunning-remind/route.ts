@@ -5,7 +5,7 @@ import { requireAdmin } from '@/lib/admin';
 import { getSqliteClient } from '@/lib/drizzle';
 import { users, subscriptions } from '@/lib/drizzle/schema.sqlite';
 import { sendEmail, paymentFailedEmail } from '@/lib/email';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { captureServer } from '@/lib/observability.server';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 

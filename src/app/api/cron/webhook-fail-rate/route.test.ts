@@ -64,7 +64,7 @@ vi.mock('@/lib/admin', () => ({
 // ─── Audit mock ─────────────────────────────────────────────────────
 const mockLogAudit = vi.fn().mockResolvedValue(undefined);
 const mockListAuditPaginated = vi.fn().mockResolvedValue({ entries: [], total: 0 });
-vi.mock('@/lib/audit', () => ({
+vi.mock('@/lib/repos/audit', () => ({
   logAudit: (...args: unknown[]) => mockLogAudit(...args),
   listAuditPaginated: (...args: unknown[]) => mockListAuditPaginated(...args),
 }));

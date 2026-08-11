@@ -32,7 +32,7 @@ import {
   refundPayOS,
 } from '@/lib/payment/payos';
 import { captureServer } from '@/lib/observability.server';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

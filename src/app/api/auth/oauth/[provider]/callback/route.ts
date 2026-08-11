@@ -7,7 +7,7 @@ import { getSqliteClient } from '@/lib/drizzle';
 import { users } from '@/lib/drizzle/schema.sqlite';
 import { exchangeCodeForUser, stateCookieName, type OAuthProvider } from '@/lib/oauth';
 import { ensureLocalSession } from '@/lib/auth';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { sendEmail, welcomeEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';

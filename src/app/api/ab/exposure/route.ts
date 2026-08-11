@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { logAudit, ensureAuditTable } from '@/lib/audit';
+import { logAudit, ensureAuditTable } from '@/lib/repos/audit';
 import { AB_COOKIE, isAbVariant } from '@/lib/ab';
 
 export const runtime = 'nodejs';

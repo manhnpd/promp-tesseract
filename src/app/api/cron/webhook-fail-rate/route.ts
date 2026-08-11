@@ -39,7 +39,7 @@ import { ensureBillingSchema } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { sendEmail, webhookFailRateAlertEmail } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
-import { logAudit, listAuditPaginated } from '@/lib/audit';
+import { logAudit, listAuditPaginated } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

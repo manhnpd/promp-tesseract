@@ -13,7 +13,7 @@ import {
   meetsPlanMinimum,
   PLAN_MINIMUM_VND,
 } from '@/lib/subscriptions';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { captureServer } from '@/lib/observability.server';
 import { db, queryOne, queryRun } from '@/lib/db';
 import { generateInvoiceNumber } from '@/lib/invoice';

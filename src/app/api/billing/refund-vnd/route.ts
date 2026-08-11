@@ -29,7 +29,7 @@ import {
   setUserPlan,
 } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

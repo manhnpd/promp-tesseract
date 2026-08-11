@@ -5,7 +5,7 @@ import { isAdminUser } from '@/lib/admin';
 import { db, queryOne, queryRun } from '@/lib/db';
 import { setUserPlan, PLAN_MINIMUM_VND } from '@/lib/subscriptions';
 import { captureServer } from '@/lib/observability.server';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { generateInvoiceNumber } from '@/lib/invoice';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 

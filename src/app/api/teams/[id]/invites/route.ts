@@ -4,7 +4,7 @@ import { dataGetUser } from '@/lib/data';
 import { queryRun, queryOne } from '@/lib/db';
 import { canManageTeam } from '@/lib/teams/acl';
 import { sendEmail, teamInviteEmail } from '@/lib/email';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 
