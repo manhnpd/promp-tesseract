@@ -42,6 +42,13 @@ async function waitForReady(url: string, timeoutMs = 30_000) {
 }
 
 describe('pg migration apply', () => {
+  // Skip when no Postgres is available (CI without the db-ci service).
+  // Local dev needs `npm run db:up` (docker compose) + POSTGRES_URL
+  // env var to actually run this test.
+  if (!process.env.POSTGRES_URL) {
+    it.skip('skipped — POSTGRES_URL not set (run db-ci service or docker compose)', () => {});
+    return;
+  }
   beforeAll(async () => {
     await ensureDockerUp();
     await waitForReady(PG_URL_BASE);
