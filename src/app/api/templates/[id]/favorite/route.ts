@@ -4,7 +4,7 @@ import {
   addFavorite,
   isFavorited,
   removeFavorite,
-} from '@/lib/templates-analytics';
+} from '@/lib/repos/templates-analytics';
 
 export const runtime = 'nodejs';
 
