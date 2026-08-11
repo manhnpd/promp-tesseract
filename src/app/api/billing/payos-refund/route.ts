@@ -18,9 +18,15 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  subscriptions as subscriptionsTable,
+  vietqrPayments,
+  invoices as invoicesTable,
+} from '@/lib/drizzle/schema.sqlite';
 import {
   getSubscription,
   setUserPlan,
@@ -81,26 +87,35 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await db.ready();
+  const dbClient = getSqliteClient();
 
   // Look up the payment row. We accept either a PayOS path (status
   // 'succeeded') — there's no dedicated gateway column on
   // vietqr_payments, so the discriminator is "came from PayOS" which
   // we treat as `status='succeeded'` here; admin-confirmed VietQR goes
   // through `refund-vnd` instead.
-  const row = await queryOne<{
-    id: number;
-    user_id: number;
-    plan: string;
-    amount_vnd: number;
-    order_code: string;
-    status: string;
-  }>(
-    `SELECT id, user_id, plan, amount_vnd, order_code, status
-       FROM vietqr_payments
-      WHERE order_code = ?`,
-    [parsed.data.orderCode],
-  );
+  const rowRows = await dbClient
+    .select({
+      id: vietqrPayments.id,
+      userId: vietqrPayments.userId,
+      plan: vietqrPayments.plan,
+      amountVnd: vietqrPayments.amountVnd,
+      orderCode: vietqrPayments.orderCode,
+      status: vietqrPayments.status,
+    })
+    .from(vietqrPayments)
+    .where(eq(vietqrPayments.orderCode, parsed.data.orderCode))
+    .limit(1);
+  const row = rowRows[0] as
+    | {
+        id: number;
+        userId: number;
+        plan: string;
+        amountVnd: number;
+        orderCode: string;
+        status: string;
+      }
+    | undefined;
   if (!row) {
     return NextResponse.json(
       { error: 'order_not_found' },
@@ -127,14 +142,14 @@ export async function POST(req: NextRequest) {
 
   // amountVnd sent to PayOS:
   //  - admin-supplied `amount` (partial refund)
-  //  - else full charge (row.amount_vnd)
-  const amountVnd = parsed.data.amount ?? row.amount_vnd;
+  //  - else full charge (row.amountVnd)
+  const amountVnd = parsed.data.amount ?? row.amountVnd;
 
   let refundId: string;
   try {
     const res = await refundPayOS(
       {
-        orderCode: row.order_code,
+        orderCode: row.orderCode,
         amount: amountVnd,
         description: `Admin refund by ${actor.email}`,
       },
@@ -146,7 +161,7 @@ export async function POST(req: NextRequest) {
         { status: 502 },
       );
     }
-    refundId = res.data?.refundId ?? `payos-refund-${row.order_code}-${Date.now()}`;
+    refundId = res.data?.refundId ?? `payos-refund-${row.orderCode}-${Date.now()}`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'unknown';
     console.error('[payos-refund] refund failed', msg);
@@ -160,41 +175,40 @@ export async function POST(req: NextRequest) {
   // The invoice row may not exist (e.g. legacy orders predating the
   // invoice table), so the UPDATE is best-effort and we read `changes`
   // back only for logging.
-  await withTransaction(async (tx) => {
-    await tx.execute({
-      sql: `UPDATE vietqr_payments
-              SET status = 'refunded'
-            WHERE id = ?`,
-      args: [row.id],
-    });
+  await dbClient.transaction(async (tx) => {
+    await tx
+      .update(vietqrPayments)
+      .set({ status: 'refunded' as never })
+      .where(eq(vietqrPayments.id, row.id));
 
     // Only flip the original invoice row when this was a full refund.
     // For a partial refund we leave the original invoice alone — the
     // admin can issue a credit-note later (out of scope for Phase 3).
     if (parsed.data.amount === undefined) {
-      await tx.execute({
-        sql: `UPDATE invoices
-                SET status = 'refunded',
-                    refunded_at = datetime('now')
-              WHERE payos_order_code = ?
-                AND status = 'paid'`,
-        args: [row.order_code],
-      });
+      await tx
+        .update(invoicesTable)
+        .set({
+          status: 'refunded',
+          refundedAt: sql`datetime('now')`,
+        })
+        .where(
+          and(
+            eq(invoicesTable.payosOrderCode, row.orderCode),
+            eq(invoicesTable.status, 'paid'),
+          ),
+        );
     }
   });
 
   // Plan downgrade — only if no other active paid sub.
-  const sub = await getSubscription(row.user_id);
+  const sub = await getSubscription(row.userId);
   const hasOtherPaid = sub ? hasOtherActivePaidSub(sub) : false;
   if (!hasOtherPaid) {
-    await setUserPlan(row.user_id, 'free', { resetUsage: true });
-    await queryRun(
-      `UPDATE subscriptions
-          SET status = 'canceled',
-              updated_at = datetime('now')
-        WHERE user_id = ?`,
-      [row.user_id],
-    );
+    await setUserPlan(row.userId, 'free', { resetUsage: true });
+    await dbClient
+      .update(subscriptionsTable)
+      .set({ status: 'canceled', updatedAt: sql`datetime('now')` })
+      .where(eq(subscriptionsTable.userId, row.userId));
   }
 
   await logAudit({
@@ -202,12 +216,12 @@ export async function POST(req: NextRequest) {
     actorEmail: actor.email,
     action: 'payos_refund',
     targetType: 'order',
-    targetId: row.order_code,
+    targetId: row.orderCode,
     metadata: {
       refund_id: refundId,
       amount_vnd: amountVnd,
       partial: parsed.data.amount !== undefined,
-      user_id: row.user_id,
+      user_id: row.userId,
       admin_email: actor.email,
       downgraded_to_free: !hasOtherPaid,
     },
@@ -217,7 +231,7 @@ export async function POST(req: NextRequest) {
     gateway: 'payos',
     amount_minor: amountVnd,
     currency: 'VND',
-    user_id: row.user_id,
+    user_id: row.userId,
     refund_id: refundId,
   });
 

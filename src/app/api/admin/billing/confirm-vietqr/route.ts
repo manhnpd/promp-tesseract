@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { db, queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, vietqrPayments, invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import { setUserPlan, PLAN_MINIMUM_VND } from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { logAudit } from '@/lib/repos/audit';
@@ -59,11 +61,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Look up user by email
-  const user = await queryOne<{ id: number; email: string }>(
-    'SELECT id, email FROM users WHERE email = ?',
-    [parsed.data.userEmail.trim().toLowerCase()],
-  );
+  const dbClient = getSqliteClient();
+  const userEmailNormalized = parsed.data.userEmail.trim().toLowerCase();
+  const userRows = await dbClient
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(eq(users.email, userEmailNormalized))
+    .limit(1);
+  const user = userRows[0] as { id: number; email: string } | undefined;
   if (!user) {
     return NextResponse.json(
       { error: 'user_not_found', message: `Email ${parsed.data.userEmail} chưa đăng ký.` },
@@ -72,32 +77,39 @@ export async function POST(req: NextRequest) {
   }
 
   // Try to find the matching pending payment by addInfo code (most precise match)
-  await db.ready();
-  const pending = await queryOne<{
-    id: number;
-    order_code: string;
-    amount_vnd: number;
-  }>(
-    `SELECT id, order_code, amount_vnd
-       FROM vietqr_payments
-      WHERE user_id = ? AND status = 'pending' AND add_info = ?
-      ORDER BY created_at DESC LIMIT 1`,
-    [Number(user.id), parsed.data.addInfo],
-  );
+  const pendingRows = await dbClient
+    .select({
+      id: vietqrPayments.id,
+      orderCode: vietqrPayments.orderCode,
+      amountVnd: vietqrPayments.amountVnd,
+    })
+    .from(vietqrPayments)
+    .where(
+      and(
+        eq(vietqrPayments.userId, Number(user.id)),
+        eq(vietqrPayments.status, 'pending'),
+        eq(vietqrPayments.addInfo, parsed.data.addInfo),
+      ),
+    )
+    .orderBy(desc(vietqrPayments.createdAt))
+    .limit(1);
+  const pending = pendingRows[0] as
+    | { id: number; orderCode: string; amountVnd: number }
+    | undefined;
 
   // High #17: cross-check the pending payment amount against an expected
   // minimum for the plan. Without this, a compromised admin session (or
   // honest mistake) could mark a 10k VND pending row as confirmed for the
   // team plan (~10M VND) and the user gets a free upgrade. Source of
-  // truth: PLAN_MINIMUM_VND in src/lib/subscriptions.ts (central registry).
+  // truth: PLAN_MINIMUM_VND in src/lib/repos/subscriptions.ts (central registry).
   const minVnd = PLAN_MINIMUM_VND[parsed.data.plan];
-  if (pending && minVnd && pending.amount_vnd < minVnd) {
+  if (pending && minVnd && pending.amountVnd < minVnd) {
     return NextResponse.json(
       {
         error: 'amount_below_plan',
         expected_min_vnd: minVnd,
-        received_vnd: pending.amount_vnd,
-        message: `Payment ${pending.amount_vnd} VND below the minimum ${minVnd} VND for the ${parsed.data.plan} plan.`,
+        received_vnd: pending.amountVnd,
+        message: `Payment ${pending.amountVnd} VND below the minimum ${minVnd} VND for the ${parsed.data.plan} plan.`,
       },
       { status: 400 },
     );
@@ -108,51 +120,54 @@ export async function POST(req: NextRequest) {
 
   // Mark payment(s) confirmed
   if (pending) {
-    await queryRun(
-      `UPDATE vietqr_payments
-          SET status = 'confirmed',
-              confirmed_by = ?,
-              confirmed_at = datetime('now')
-        WHERE id = ?`,
-      [Number(actor.id), pending.id],
-    );
+    await dbClient
+      .update(vietqrPayments)
+      .set({
+        status: 'confirmed',
+        confirmedBy: Number(actor.id),
+        confirmedAt: sql`datetime('now')`,
+      })
+      .where(eq(vietqrPayments.id, pending.id));
   } else {
     // No matching pending — still mark any pending payments for this user as confirmed
-    await queryRun(
-      `UPDATE vietqr_payments
-          SET status = 'confirmed',
-              confirmed_by = ?,
-              confirmed_at = datetime('now')
-        WHERE user_id = ? AND status = 'pending'`,
-      [Number(actor.id), Number(user.id)],
-    );
+    await dbClient
+      .update(vietqrPayments)
+      .set({
+        status: 'confirmed',
+        confirmedBy: Number(actor.id),
+        confirmedAt: sql`datetime('now')`,
+      })
+      .where(
+        and(
+          eq(vietqrPayments.userId, Number(user.id)),
+          eq(vietqrPayments.status, 'pending'),
+        ),
+      );
   }
 
   // Phase 3 Agent 2 — record a VAT invoice row for the admin-confirmed
-  // payment. Same convention as the PayOS webhook: amount_vnd = price,
-  // vat_vnd = 10% of that, total = price + vat. Mirrors the monthly
+  // payment. Same convention as the PayOS webhook: amountVnd = price,
+  // vatVnd = 10% of that, total = price + vat. Mirrors the monthly
   // cron so all invoice rows read the same way downstream.
   // Best-effort — a failure here doesn't unwind the admin confirm,
   // since the user is already upgraded and the cron can backfill.
   try {
-    const amountVnd = pending?.amount_vnd ?? 0;
+    const amountVnd = pending?.amountVnd ?? 0;
     if (amountVnd > 0) {
       const vatVnd = Math.round(amountVnd * 0.1);
       const invoiceNumber = await generateInvoiceNumber();
-      await queryRun(
-        `INSERT INTO invoices (
-            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
-            status, issued_at, paid_at, payos_order_code
-         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'), ?)`,
-        [
-          Number(user.id),
-          invoiceNumber,
-          parsed.data.plan,
-          amountVnd,
-          vatVnd,
-          pending?.order_code ?? null,
-        ],
-      );
+      await dbClient.insert(invoicesTable).values({
+        userId: Number(user.id),
+        invoiceNumber,
+        plan: parsed.data.plan,
+        amountVnd,
+        vatVnd,
+        currency: 'VND',
+        status: 'paid',
+        issuedAt: sql`datetime('now')`,
+        paidAt: sql`datetime('now')`,
+        payosOrderCode: pending?.orderCode ?? null,
+      });
     }
   } catch (err) {
     console.error('[confirm-vietqr] invoice insert failed', err);
@@ -181,7 +196,7 @@ export async function POST(req: NextRequest) {
     metadata: {
       plan: parsed.data.plan,
       add_info: parsed.data.addInfo,
-      amount_vnd: pending?.amount_vnd ?? null,
+      amount_vnd: pending?.amountVnd ?? null,
       admin_email: actor.email,
       pending_id: pending?.id ?? null,
     },
@@ -190,10 +205,10 @@ export async function POST(req: NextRequest) {
   captureServer('payment_completed', {
     gateway: 'admin',
     plan: parsed.data.plan,
-    amount_minor: pending?.amount_vnd ?? 0,
+    amount_minor: pending?.amountVnd ?? 0,
     currency: 'VND',
     user_id: Number(user.id),
-    order_code: pending?.order_code,
+    order_code: pending?.orderCode,
   });
 
   return NextResponse.json({
@@ -217,32 +232,39 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
-  await db.ready();
   const status = req.nextUrl.searchParams.get('status') ?? 'pending';
-  const { queryAll } = await import('@/lib/db');
 
-  const rows = await queryAll<{
-    id: number;
-    user_email: string;
-    plan: string;
-    amount_vnd: number;
-    add_info: string;
-    order_code: string;
-    status: string;
-    expires_at: string;
-    created_at: string;
-    confirmed_at: string | null;
-  }>(
-    `SELECT vp.id, u.email as user_email, vp.plan, vp.amount_vnd,
-            vp.add_info, vp.order_code, vp.status, vp.expires_at,
-            vp.created_at, vp.confirmed_at
-       FROM vietqr_payments vp
-       JOIN users u ON u.id = vp.user_id
-      WHERE vp.status = ?
-      ORDER BY vp.created_at DESC
-      LIMIT 50`,
-    [status],
-  );
+  const dbClient = getSqliteClient();
+  const rowsRaw = await dbClient
+    .select({
+      id: vietqrPayments.id,
+      userEmail: users.email,
+      plan: vietqrPayments.plan,
+      amountVnd: vietqrPayments.amountVnd,
+      addInfo: vietqrPayments.addInfo,
+      orderCode: vietqrPayments.orderCode,
+      status: vietqrPayments.status,
+      expiresAt: vietqrPayments.expiresAt,
+      createdAt: vietqrPayments.createdAt,
+      confirmedAt: vietqrPayments.confirmedAt,
+    })
+    .from(vietqrPayments)
+    .innerJoin(users, eq(users.id, vietqrPayments.userId))
+    .where(eq(vietqrPayments.status, status as 'pending' | 'confirmed' | 'expired' | 'failed' | 'cancelled'))
+    .orderBy(desc(vietqrPayments.createdAt))
+    .limit(50);
+  const rows = rowsRaw.map((r) => ({
+    id: r.id,
+    user_email: r.userEmail,
+    plan: r.plan,
+    amount_vnd: r.amountVnd,
+    add_info: r.addInfo,
+    order_code: r.orderCode,
+    status: r.status,
+    expires_at: r.expiresAt,
+    created_at: r.createdAt ?? '',
+    confirmed_at: r.confirmedAt,
+  }));
 
   return NextResponse.json({ payments: rows });
 }
