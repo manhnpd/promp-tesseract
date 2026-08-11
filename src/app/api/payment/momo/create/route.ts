@@ -4,7 +4,6 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetListing, dataCreateSale } from '@/lib/marketplace/queries';
 import { splitAmount } from '@/lib/marketplace/fee';
 import { createMomoPayment, isMomoConfigured } from '@/lib/payment/momo';
-import { ensureVnpaySchema } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -25,7 +24,6 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
  * redirects.
  */
 export async function POST(req: NextRequest) {
-  await ensureVnpaySchema();
   if (!isMomoConfigured()) {
     return NextResponse.json(
       {

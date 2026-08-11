@@ -4,7 +4,6 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetListing, dataCreateSale } from '@/lib/marketplace/queries';
 import { splitAmount } from '@/lib/marketplace/fee';
 import { buildVnpayPaymentUrl, isVnpayConfigured } from '@/lib/payment/vnpay';
-import { ensureVnpaySchema } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -29,7 +28,6 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
  */
 export async function POST(req: NextRequest) {
   // Migrate existing DBs to add payment_method + vnpay_txn_ref columns
-  await ensureVnpaySchema();
 
   if (!isVnpayConfigured()) {
     return NextResponse.json(
