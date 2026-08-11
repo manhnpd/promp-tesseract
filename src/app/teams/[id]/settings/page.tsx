@@ -1,9 +1,10 @@
 import { redirect, notFound } from 'next/navigation';
-import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
+import { asc, eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, teams as teamsTable, teamMembers } from '@/lib/drizzle/schema.sqlite';
 import { dataGetUser } from '@/lib/data';
-import { queryAll, queryOne } from '@/lib/db';
 import { isTeamOwner, canManageTeam, getTeamMembership } from '@/lib/teams/acl';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
@@ -45,22 +46,39 @@ export default async function TeamSettingsPage({
   const canEdit = await canManageTeam(Number(user.id), teamId);
   const isOwner = await isTeamOwner(Number(user.id), teamId);
 
-  const team = await queryOne<{
-    id: number;
-    name: string;
-    slug: string;
-    owner_id: number;
-  }>(`SELECT id, name, slug, owner_id FROM teams WHERE id = ?`, [teamId]);
+  const dbClient = getSqliteClient();
+  const teamRows = await dbClient
+    .select({
+      id: teamsTable.id,
+      name: teamsTable.name,
+      slug: teamsTable.slug,
+      ownerId: teamsTable.ownerId,
+    })
+    .from(teamsTable)
+    .where(eq(teamsTable.id, teamId))
+    .limit(1);
+  const team = teamRows[0] as
+    | { id: number; name: string; slug: string; ownerId: number }
+    | undefined;
   if (!team) notFound();
 
-  const members = await queryAll<{ user_id: number; email: string; name: string | null; role: string }>(
-    `SELECT m.user_id, u.email, u.name, m.role
-       FROM team_members m
-       JOIN users u ON u.id = m.user_id
-      WHERE m.team_id = ?
-      ORDER BY m.role ASC, u.email ASC`,
-    [teamId],
-  );
+  const memberRows = await dbClient
+    .select({
+      userId: teamMembers.userId,
+      email: users.email,
+      name: users.name,
+      role: teamMembers.role,
+    })
+    .from(teamMembers)
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(eq(teamMembers.teamId, teamId))
+    .orderBy(asc(teamMembers.role), asc(users.email));
+  const members = memberRows.map((m) => ({
+    user_id: m.userId,
+    email: m.email,
+    name: m.name,
+    role: m.role,
+  }));
 
   return (
     <>
@@ -84,7 +102,7 @@ export default async function TeamSettingsPage({
             teamId={teamId}
             currentName={team.name}
             currentSlug={team.slug}
-            ownerId={team.owner_id}
+            ownerId={team.ownerId}
             members={members.map((m) => ({
               userId: m.user_id,
               email: m.email,
@@ -93,7 +111,7 @@ export default async function TeamSettingsPage({
             }))}
             canEdit={canEdit}
             isOwner={isOwner}
-            isCurrentUserOwner={team.owner_id === Number(user.id)}
+            isCurrentUserOwner={team.ownerId === Number(user.id)}
           />
         </div>
       </main>
