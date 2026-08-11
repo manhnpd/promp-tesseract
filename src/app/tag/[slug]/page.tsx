@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { getServerLocale, serverT } from '@/lib/i18n-server';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { getSqliteClient } from '@/lib/drizzle';
+import { prompts as promptsTable, promptTags, tags } from '@/lib/drizzle/schema.sqlite';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
-import { db, queryAll, queryOne } from '@/lib/db';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +17,9 @@ interface PromptCard {
   id: number;
   original: string;
   enhanced: string;
-  quality: Record<string, number>;
-  view_count: number;
-  created_at: string;
+  quality: string;
+  viewCount: number;
+  createdAt: string | null;
 }
 
 export async function generateMetadata({ params }: PageProps) {
@@ -33,41 +34,58 @@ export default async function TagPage({ params }: PageProps) {
   const { slug } = await params;
   const normalized = slug.toLowerCase();
 
-  await db.ready();
+  const dbClient = getSqliteClient();
 
-  const tagRow = await queryOne<{ id: number; name: string; color: string }>(
-    'SELECT id, name, color FROM tags WHERE slug = ?',
-    [normalized],
-  );
+  const tagRows = await dbClient
+    .select({ id: tags.id, name: tags.name, color: tags.color, slug: tags.slug })
+    .from(tags)
+    .where(eq(tags.slug, normalized))
+    .limit(1);
+  let tagRow = tagRows[0] as
+    | { id: number; name: string; color: string | null; slug: string }
+    | undefined;
 
   if (!tagRow) {
-    // Try to find any prompt with a public prompt that has this tag via join
-    const anyRow = await queryOne<{ id: number; name: string; color: string }>(
-      `SELECT t.id, t.name, t.color
-       FROM tags t
-       WHERE LOWER(t.slug) = ?
-       LIMIT 1`,
-      [normalized],
-    );
-    if (!anyRow) notFound();
-    // Use that row
-    return renderTagPage(anyRow.id, anyRow.name, anyRow.color);
+    // Fallback: case-insensitive slug match
+    const anyRows = await dbClient
+      .select({ id: tags.id, name: tags.name, color: tags.color, slug: tags.slug })
+      .from(tags)
+      .where(sql`LOWER(${tags.slug}) = ${normalized}`)
+      .limit(1);
+    tagRow = anyRows[0] as unknown as typeof tagRow;
+    if (!tagRow) notFound();
   }
 
-  return renderTagPage(tagRow.id, tagRow.name, tagRow.color);
+  return renderTagPage(dbClient, tagRow.id, tagRow.name, tagRow.color ?? 'gray');
 }
 
-async function renderTagPage(tagId: number, tagName: string, tagColor: string) {
-  await db.ready();
-  const prompts = await queryAll<PromptCard>(
-    `SELECT p.id, p.original, p.enhanced, p.quality, p.view_count, p.created_at
-     FROM prompts p
-     JOIN prompt_tags pt ON pt.prompt_id = p.id
-     WHERE pt.tag_id = ? AND p.is_public = 1 AND p.deleted_at IS NULL
-     ORDER BY p.view_count DESC, p.created_at DESC
-     LIMIT 60`,
-    [tagId],
-  );
+async function renderTagPage(
+  dbClient: ReturnType<typeof getSqliteClient>,
+  tagId: number,
+  tagName: string,
+  tagColor: string,
+) {
+  const rows = await dbClient
+    .select({
+      id: promptsTable.id,
+      original: promptsTable.original,
+      enhanced: promptsTable.enhanced,
+      quality: promptsTable.quality,
+      viewCount: promptsTable.viewCount,
+      createdAt: promptsTable.createdAt,
+    })
+    .from(promptsTable)
+    .innerJoin(promptTags, eq(promptTags.promptId, promptsTable.id))
+    .where(
+      and(
+        eq(promptTags.tagId, tagId),
+        eq(promptsTable.isPublic, true),
+        isNull(promptsTable.deletedAt),
+      ),
+    )
+    .orderBy(desc(promptsTable.viewCount), desc(promptsTable.createdAt))
+    .limit(60);
+  const prompts: PromptCard[] = rows;
 
   return (
     <>
@@ -127,7 +145,7 @@ async function renderTagPage(tagId: number, tagName: string, tagColor: string) {
                 >
                   <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      <RelativeTime from={r.created_at} />
+                      <RelativeTime from={r.createdAt ?? ''} />
                     </span>
                     <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">
                       {avg}/100
@@ -138,7 +156,7 @@ async function renderTagPage(tagId: number, tagName: string, tagColor: string) {
                   </div>
                   <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                     <span className="line-clamp-1">{r.original}</span>
-                    <span>👁 {r.view_count}</span>
+                    <span>👁 {r.viewCount}</span>
                   </div>
                 </Link>
               );
