@@ -19,7 +19,9 @@ import {
 import { isPayOSConfigured } from '@/lib/payment/payos';
 import { VietQrPaymentFailedBanner } from '@/components/billing/VietQrPaymentFailedBanner';
 import { cn } from '@/lib/utils';
-import { queryAll } from '@/lib/db';
+import { desc, eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 
 import { getServerLocale, serverT, type Locale } from '@/lib/i18n-server';
 
@@ -68,29 +70,28 @@ async function loadRecentInvoices(userId: number): Promise<InvoiceSummary[]> {
   // the table directly. Agent 3 owns the JSON API + the PDF download
   // route referenced by `pdfUrl` below.
   try {
-    const rows = await queryAll<{
-      invoice_number: string;
-      plan: string;
-      amount_vnd: number;
-      vat_vnd: number;
-      status: string;
-      issued_at: string;
-    }>(
-      `SELECT invoice_number, plan, amount_vnd, vat_vnd, status, issued_at
-         FROM invoices
-        WHERE user_id = ?
-        ORDER BY issued_at DESC
-        LIMIT 5`,
-      [userId],
-    );
+    const dbClient = getSqliteClient();
+    const rows = await dbClient
+      .select({
+        invoiceNumber: invoicesTable.invoiceNumber,
+        plan: invoicesTable.plan,
+        amountVnd: invoicesTable.amountVnd,
+        vatVnd: invoicesTable.vatVnd,
+        status: invoicesTable.status,
+        issuedAt: invoicesTable.issuedAt,
+      })
+      .from(invoicesTable)
+      .where(eq(invoicesTable.userId, userId))
+      .orderBy(desc(invoicesTable.issuedAt))
+      .limit(5);
     return rows.map((r) => ({
-      invoiceNumber: String(r.invoice_number),
+      invoiceNumber: String(r.invoiceNumber),
       plan: String(r.plan),
-      amountVnd: Number(r.amount_vnd ?? 0),
-      vatVnd: Number(r.vat_vnd ?? 0),
+      amountVnd: Number(r.amountVnd ?? 0),
+      vatVnd: Number(r.vatVnd ?? 0),
       status: String(r.status),
-      issuedAt: String(r.issued_at),
-      pdfUrl: `/api/billing/invoice/${encodeURIComponent(String(r.invoice_number))}`,
+      issuedAt: String(r.issuedAt ?? ''),
+      pdfUrl: `/api/billing/invoice/${encodeURIComponent(String(r.invoiceNumber))}`,
     }));
   } catch {
     return [];

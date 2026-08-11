@@ -13,7 +13,9 @@
  */
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { db, queryOne } from '@/lib/db';
+import { and, eq, isNull } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, prompts as promptsTable } from '@/lib/drizzle/schema.sqlite';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
@@ -30,26 +32,62 @@ interface PublicPromptRow {
   language: string;
   view_count: number;
   created_at: string;
+  // published_at lives on the live DB (added by a legacy ALTER) but
+  // isn't in the Drizzle prompts schema. TODO: add the column + new
+  // migration in a follow-up so OG `publishedTime` can be restored.
   published_at: string | null;
   author_email: string;
   author_name: string | null;
 }
 
 async function getPublicPrompt(slug: string): Promise<PublicPromptRow | null> {
-  const row = await queryOne<PublicPromptRow>(
-    `SELECT p.id, p.user_id, p.slug, p.enhanced, p.changes, p.quality,
-            p.model, p.framework, p.language, p.view_count,
-            p.created_at, p.published_at,
-            u.email AS author_email, u.name AS author_name
-       FROM prompts p
-       JOIN users u ON u.id = p.user_id
-      WHERE p.slug = ?
-        AND p.is_public = 1
-        AND p.deleted_at IS NULL
-      LIMIT 1`,
-    [slug],
-  );
-  return row;
+  const dbClient = getSqliteClient();
+  const rows = await dbClient
+    .select({
+      id: promptsTable.id,
+      userId: promptsTable.userId,
+      slug: promptsTable.slug,
+      enhanced: promptsTable.enhanced,
+      changes: promptsTable.changes,
+      quality: promptsTable.quality,
+      model: promptsTable.model,
+      framework: promptsTable.framework,
+      language: promptsTable.language,
+      viewCount: promptsTable.viewCount,
+      createdAt: promptsTable.createdAt,
+      authorEmail: users.email,
+      authorName: users.name,
+    })
+    .from(promptsTable)
+    .innerJoin(users, eq(users.id, promptsTable.userId))
+    .where(
+      and(
+        eq(promptsTable.slug, slug),
+        eq(promptsTable.isPublic, true),
+        isNull(promptsTable.deletedAt),
+      ),
+    )
+    .limit(1);
+  const r = rows[0];
+  if (!r) return null;
+  // published_at intentionally not yet projected (schema gap — see TODO).
+  // Return null so the OG card simply omits `publishedTime`.
+  return {
+    id: r.id,
+    user_id: r.userId,
+    slug: r.slug,
+    enhanced: r.enhanced,
+    changes: r.changes,
+    quality: r.quality,
+    model: r.model,
+    framework: r.framework,
+    language: r.language,
+    view_count: r.viewCount,
+    created_at: r.createdAt ?? '',
+    published_at: null,
+    author_email: r.authorEmail,
+    author_name: r.authorName,
+  };
 }
 
 export async function generateMetadata(
