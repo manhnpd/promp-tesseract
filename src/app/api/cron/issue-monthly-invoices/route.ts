@@ -29,7 +29,13 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryAll, queryOne, queryRun } from '@/lib/db';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  users as usersTable,
+  subscriptions as subscriptionsTable,
+  invoices as invoicesTable,
+} from '@/lib/drizzle/schema.sqlite';
 import {
   PLAN_PRICES_VND,
   type Plan,
@@ -92,17 +98,28 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await db.ready();
-
   // 2. Pull every active paid subscription. Limit to pro/team — free has
   //    no monthly charge so issuing an invoice for it would always be a
   //    zero-subtotal row.
-  const subs = await queryAll<SubscriptionRow>(
-    `SELECT user_id, plan, status
-       FROM subscriptions
-       WHERE status = 'active'
-         AND plan IN ('pro', 'team')`,
-  );
+  const dbClient = getSqliteClient();
+  const subsRaw = await dbClient
+    .select({
+      userId: subscriptionsTable.userId,
+      plan: subscriptionsTable.plan,
+      status: subscriptionsTable.status,
+    })
+    .from(subscriptionsTable)
+    .where(
+      and(
+        eq(subscriptionsTable.status, 'active'),
+        inArray(subscriptionsTable.plan, ['pro', 'team']),
+      ),
+    );
+  const subs: SubscriptionRow[] = subsRaw.map((s) => ({
+    user_id: s.userId,
+    plan: s.plan,
+    status: s.status,
+  }));
 
   const dryRun = !isResendConfigured();
 
@@ -120,10 +137,12 @@ export async function POST(req: NextRequest) {
 
   for (const sub of subs) {
     try {
-      const user = await queryOne<UserRow>(
-        `SELECT id, email, name FROM users WHERE id = ?`,
-        [sub.user_id],
-      );
+      const userRows = await dbClient
+        .select({ id: usersTable.id, email: usersTable.email, name: usersTable.name })
+        .from(usersTable)
+        .where(eq(usersTable.id, sub.user_id))
+        .limit(1);
+      const user = userRows[0] as UserRow | undefined;
       if (!user) {
         errors.push({
           userId: sub.user_id,
@@ -136,15 +155,14 @@ export async function POST(req: NextRequest) {
       // Pick the gateway from the most recent invoice, falling back to
       // VietQR when there's no history (cold-start case for first-ever
       // bank-transfer confirms).
-      const latest = await queryOne<LatestInvoiceRow>(
-        `SELECT payos_order_code
-           FROM invoices
-           WHERE user_id = ?
-           ORDER BY issued_at DESC
-           LIMIT 1`,
-        [sub.user_id],
-      );
-      const gateway: IssuedRecord['gateway'] = latest?.payos_order_code
+      const latestRows = await dbClient
+        .select({ payosOrderCode: invoicesTable.payosOrderCode })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.userId, sub.user_id))
+        .orderBy(desc(invoicesTable.issuedAt))
+        .limit(1);
+      const latest = latestRows[0] as { payosOrderCode: string | null } | undefined;
+      const gateway: IssuedRecord['gateway'] = latest?.payosOrderCode
         ? 'payos'
         : 'vietqr';
 
@@ -187,21 +205,17 @@ export async function POST(req: NextRequest) {
       // 3. Insert the invoice row. `status='paid'` because the underlying
       //    subscription was already paid for the current month — this
       //    cron is just emitting the statement.
-      await queryRun(
-        `INSERT INTO invoices (
-            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
-            status, issued_at, paid_at
-         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', ?, ?)`,
-        [
-          sub.user_id,
-          invoiceNumber,
-          sub.plan,
-          amountVnd,
-          vatVnd,
-          nowIso,
-          nowIso,
-        ],
-      );
+      await dbClient.insert(invoicesTable).values({
+        userId: sub.user_id,
+        invoiceNumber,
+        plan: sub.plan,
+        amountVnd,
+        vatVnd,
+        currency: 'VND',
+        status: 'paid',
+        issuedAt: nowIso,
+        paidAt: nowIso,
+      });
 
       // 4. Email the invoice. formatVatInvoice gives us the HTML + text
       //    copy; the PDF download link is appended inside the email body
@@ -231,10 +245,10 @@ export async function POST(req: NextRequest) {
         // the cron are unlikely on Vercel's single-instance cron, and a
         // duplicate invoice_number would also be caught by the UNIQUE
         // constraint at the DB layer.
-        await queryRun(
-          `DELETE FROM invoices WHERE invoice_number = ?`,
-          [invoiceNumber],
-        ).catch(() => undefined);
+        await dbClient
+          .delete(invoicesTable)
+          .where(eq(invoicesTable.invoiceNumber, invoiceNumber))
+          .catch(() => undefined);
         continue;
       }
 
