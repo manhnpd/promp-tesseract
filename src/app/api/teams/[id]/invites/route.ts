@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, eq, isNull } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryRun, queryOne } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { teams as teamsTable, teamInvites } from '@/lib/drizzle/schema.sqlite';
 import { canManageTeam } from '@/lib/teams/acl';
 import { sendEmail, teamInviteEmail } from '@/lib/email';
 import { logAudit } from '@/lib/repos/audit';
@@ -56,11 +58,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const normalizedEmail = email.trim().toLowerCase();
 
   // Prevent duplicate pending invites
-  const existing = await queryOne<{ id: string }>(
-    `SELECT id FROM team_invites WHERE team_id = ? AND email = ? AND accepted_at IS NULL`,
-    [teamId, normalizedEmail],
-  );
-  if (existing) {
+  const dbClient = getSqliteClient();
+  const existingRows = await dbClient
+    .select({ id: teamInvites.id })
+    .from(teamInvites)
+    .where(
+      and(
+        eq(teamInvites.teamId, teamId),
+        eq(teamInvites.email, normalizedEmail),
+        isNull(teamInvites.acceptedAt),
+      ),
+    )
+    .limit(1);
+  if (existingRows[0]) {
     return NextResponse.json({ error: 'already_invited' }, { status: 409 });
   }
 
@@ -71,16 +81,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-  await queryRun(
-    `INSERT INTO team_invites (id, team_id, email, role, token, invited_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [id, teamId, normalizedEmail, role, token, Number(user.id), expiresAt],
-  );
+  await dbClient.insert(teamInvites).values({
+    id,
+    teamId,
+    email: normalizedEmail,
+    role,
+    token,
+    invitedBy: Number(user.id),
+    expiresAt,
+  });
 
   // Send invite email (best-effort: log success/failure to audit, don't fail the request)
-  const team = await queryOne<{ name: string; slug: string }>(
-    `SELECT name, slug FROM teams WHERE id = ?`,
-    [teamId],
-  );
+  const teamRows = await dbClient
+    .select({ name: teamsTable.name, slug: teamsTable.slug })
+    .from(teamsTable)
+    .where(eq(teamsTable.id, teamId))
+    .limit(1);
+  const team = teamRows[0] as { name: string; slug: string } | undefined;
   if (team) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
     const inviteUrl = `${appUrl}/invite/${token}`;

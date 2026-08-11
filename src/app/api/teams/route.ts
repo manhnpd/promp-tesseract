@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { desc, eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryAll, queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  users,
+  teams as teamsTable,
+  teamMembers,
+} from '@/lib/drizzle/schema.sqlite';
 import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
@@ -33,26 +39,37 @@ export async function GET() {
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const rows = await queryAll<{
-    id: number;
-    name: string;
-    slug: string;
-    plan: string;
-    role: string;
-    member_count: number;
-    created_at: string;
-  }>(
-    `SELECT t.id, t.name, t.slug, t.plan, m.role,
-            (SELECT COUNT(*) FROM team_members WHERE team_id = t.id) AS member_count,
-            t.created_at
-     FROM teams t
-     JOIN team_members m ON m.team_id = t.id
-     WHERE m.user_id = ?
-     ORDER BY m.joined_at DESC`,
-    [Number(user.id)],
-  ).catch(() => []);
+  const dbClient = getSqliteClient();
+  try {
+    // Subquery: per-team member count.
+    const memberCountSubquery = dbClient
+      .select({
+        teamId: teamMembers.teamId,
+        cnt: sql<number>`COUNT(*)`.as('cnt'),
+      })
+      .from(teamMembers)
+      .groupBy(teamMembers.teamId)
+      .as('mc');
 
-  return NextResponse.json({ teams: rows });
+    const rows = await dbClient
+      .select({
+        id: teamsTable.id,
+        name: teamsTable.name,
+        slug: teamsTable.slug,
+        plan: teamsTable.plan,
+        role: teamMembers.role,
+        member_count: sql<number>`COALESCE(${memberCountSubquery.cnt}, 0)`.as('member_count'),
+        created_at: teamsTable.createdAt,
+      })
+      .from(teamsTable)
+      .innerJoin(teamMembers, eq(teamMembers.teamId, teamsTable.id))
+      .leftJoin(memberCountSubquery, eq(memberCountSubquery.teamId, teamsTable.id))
+      .where(eq(teamMembers.userId, Number(user.id)))
+      .orderBy(desc(teamMembers.joinedAt));
+    return NextResponse.json({ teams: rows });
+  } catch {
+    return NextResponse.json({ teams: [] });
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -78,7 +95,14 @@ export async function POST(req: NextRequest) {
   const baseSlug = parsed.data.slug || slugify(name);
   let slug = baseSlug;
   let suffix = 2;
-  while (await queryOne<{ id: number }>(`SELECT id FROM teams WHERE slug = ?`, [slug])) {
+  const dbClient = getSqliteClient();
+  while (true) {
+    const existsRows = await dbClient
+      .select({ id: teamsTable.id })
+      .from(teamsTable)
+      .where(eq(teamsTable.slug, slug))
+      .limit(1);
+    if (existsRows.length === 0) break;
     slug = `${baseSlug}-${suffix}`;
     suffix += 1;
     if (suffix > 100) {
@@ -89,15 +113,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const result = await queryRun(
-    `INSERT INTO teams (name, slug, owner_id, plan) VALUES (?, ?, ?, 'team')`,
-    [name, slug, Number(user.id)],
-  );
-  const teamId = Number(result.lastInsertRowid);
-  await queryRun(
-    `INSERT INTO team_members (team_id, user_id, role) VALUES (?, ?, 'owner')`,
-    [teamId, Number(user.id)],
-  );
+  const inserted = await dbClient
+    .insert(teamsTable)
+    .values({ name, slug, ownerId: Number(user.id), plan: 'team' })
+    .returning({ id: teamsTable.id });
+  const teamId = inserted[0]?.id;
+  if (!teamId) {
+    return NextResponse.json({ error: 'insert_failed' }, { status: 500 });
+  }
+  await dbClient
+    .insert(teamMembers)
+    .values({ teamId, userId: Number(user.id), role: 'owner' });
 
   await logAudit({
     actorId: Number(user.id),

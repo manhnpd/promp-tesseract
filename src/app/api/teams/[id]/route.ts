@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { and, asc, desc, eq, isNull, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, gt, ne, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { db, queryOne, queryRun } from '@/lib/db';
 import { getSqliteClient } from '@/lib/drizzle';
 import { teams, teamMembers, teamInvites, users } from '@/lib/drizzle/schema.sqlite';
 import { canManageTeam, getTeamMembership, isTeamOwner, type TeamRole } from '@/lib/teams/acl';
@@ -130,47 +129,61 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   try {
+    const dbClient = getSqliteClient();
+    const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
     if (parsed.data.name) {
-      await queryRun(`UPDATE teams SET name = ?, updated_at = datetime('now') WHERE id = ?`, [
-        parsed.data.name,
-        teamId,
-      ]);
+      await dbClient
+        .update(teams)
+        .set({ name: parsed.data.name, updatedAt: now })
+        .where(eq(teams.id, teamId));
     }
     if (parsed.data.slug) {
-      const dup = await queryOne<{ id: number }>(`SELECT id FROM teams WHERE slug = ? AND id != ?`, [
-        parsed.data.slug,
-        teamId,
-      ]);
-      if (dup) {
+      const dupRows = await dbClient
+        .select({ id: teams.id })
+        .from(teams)
+        .where(and(eq(teams.slug, parsed.data.slug), ne(teams.id, teamId)))
+        .limit(1);
+      if (dupRows[0]) {
         return NextResponse.json({ error: 'slug_taken' }, { status: 409 });
       }
-      await queryRun(`UPDATE teams SET slug = ?, updated_at = datetime('now') WHERE id = ?`, [
-        parsed.data.slug,
-        teamId,
-      ]);
+      await dbClient
+        .update(teams)
+        .set({ slug: parsed.data.slug, updatedAt: now })
+        .where(eq(teams.id, teamId));
     }
     if (parsed.data.newOwnerId !== undefined) {
       // Confirm new owner is a current member
-      const member = await queryOne<{ role: TeamRole }>(
-        `SELECT role FROM team_members WHERE team_id = ? AND user_id = ?`,
-        [teamId, parsed.data.newOwnerId],
-      );
+      const memberRows = await dbClient
+        .select({ role: teamMembers.role })
+        .from(teamMembers)
+        .where(
+          and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, parsed.data.newOwnerId)),
+        )
+        .limit(1);
+      const member = memberRows[0] as { role: TeamRole } | undefined;
       if (!member) {
         return NextResponse.json({ error: 'target_not_member' }, { status: 400 });
       }
       // Demote current owner to admin, promote new owner
-      await queryRun(`UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?`, [
-        teamId,
-        Number(user.id),
-      ]);
-      await queryRun(`UPDATE team_members SET role = 'owner' WHERE team_id = ? AND user_id = ?`, [
-        teamId,
-        parsed.data.newOwnerId,
-      ]);
-      await queryRun(`UPDATE teams SET owner_id = ?, updated_at = datetime('now') WHERE id = ?`, [
-        parsed.data.newOwnerId,
-        teamId,
-      ]);
+      await dbClient
+        .update(teamMembers)
+        .set({ role: 'admin' })
+        .where(
+          and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, Number(user.id))),
+        );
+      await dbClient
+        .update(teamMembers)
+        .set({ role: 'owner' })
+        .where(
+          and(
+            eq(teamMembers.teamId, teamId),
+            eq(teamMembers.userId, parsed.data.newOwnerId),
+          ),
+        );
+      await dbClient
+        .update(teams)
+        .set({ ownerId: parsed.data.newOwnerId, updatedAt: now })
+        .where(eq(teams.id, teamId));
     }
     await logAudit({
       actorId: Number(user.id),
