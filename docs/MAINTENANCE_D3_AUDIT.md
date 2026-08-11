@@ -98,3 +98,23 @@ The remaining 3 are blocked on migrating their last consumers.
 - Migrate `src/lib/subscriptions.ts` consumers → delete shim
 - Migrate `src/lib/api-keys.ts` consumer → delete shim
 - Migrate `src/lib/admin-queries.ts` (separate, raw SQL admin stats) — not a shim but a candidate for Drizzle port
+
+### D.3 update — 2026-08-11 (1f batch 21)
+
+Two more shims deleted:
+
+| Shim | Status |
+|---|---|
+| `src/lib/api-keys.ts` | 🗑️ deleted |
+| `src/lib/templates-analytics.ts` | 🗑️ deleted |
+
+Last consumers migrated:
+- src/app/api/v1/enhance/route.ts (validateApiKey)
+- src/app/api/v1/keys/route.ts (createApiKey/listApiKeys/revokeApiKey)
+- src/app/templates/page.tsx (getFavoritedByUser)
+
+6 of 7 D.3-listed shims are now gone. Only `subscriptions.ts`
+remains — it's the largest (25+ consumers across every AI/billing
+route, with a substantial public API: plan lookup, token quota,
+dunning, payments). Migration is multi-batch work.
+

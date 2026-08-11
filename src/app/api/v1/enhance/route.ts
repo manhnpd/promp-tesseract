@@ -7,7 +7,7 @@ import {
   buildEnhanceUserPrompt,
   parseEnhanceResponse,
 } from '@/lib/prompts/enhance-system';
-import { validateApiKey } from '@/lib/api-keys';
+import { validateApiKey } from '@/lib/repos/api-keys';
 import type { AIModel, EnhanceResponse } from '@/lib/types';
 import {
   getTokenUsage,
