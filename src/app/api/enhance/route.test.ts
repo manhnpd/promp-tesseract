@@ -126,16 +126,18 @@ vi.mock('@/lib/observability', () => ({
   capture: mockCapture,
 }));
 
-vi.mock('@/lib/db', () => ({
-  db: {
-    ready: () => mockReady(),
-    queryRun: mockQueryRun,
-    queryOne: mockQueryOne,
-    queryAll: mockQueryAll,
-  },
-  queryRun: mockQueryRun,
-  queryOne: mockQueryOne,
-  queryAll: mockQueryAll,
+vi.mock('@/lib/drizzle', () => ({
+  // Phase A 1g: enhance route no longer uses the legacy @/lib/db
+  // helpers — it dynamically imports `@/lib/drizzle` to write the
+  // enhance_events ledger. Stub that as a no-op so the fire-and-forget
+  // chain doesn't hit a real SQLite connection in CI.
+  getSqliteClient: () => ({
+    insert: () => ({
+      values: () => ({
+        catch: () => Promise.resolve(),
+      }),
+    }),
+  }),
 }));
 
 // Must come after the mocks.
