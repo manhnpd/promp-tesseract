@@ -34,7 +34,10 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryAll } from '@/lib/db';
+import { sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { processedEvents } from '@/lib/drizzle/schema.sqlite';
+import { ensureBillingSchema } from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { sendEmail, webhookFailRateAlertEmail } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
@@ -95,8 +98,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await db.ready();
-
   const thresholds = loadThresholds();
   const cutoff = new Date(Date.now() - WINDOW_HOURS * 60 * 60_000).toISOString();
 
@@ -105,20 +106,21 @@ export async function POST(req: NextRequest) {
   //    LIKE patterns cover: '.failed', '.amount_mismatch', '.expired'.
   let rows: GatewayStatRow[] = [];
   try {
-    rows = await queryAll<GatewayStatRow>(
-      `SELECT gateway,
-              COUNT(*) AS total,
-              SUM(CASE
-                    WHEN type LIKE '%failed%'
-                      OR type LIKE '%amount_mismatch%'
-                      OR type LIKE '%expired%'
-                    THEN 1 ELSE 0
-                  END) AS failed
-         FROM processed_events
-        WHERE processed_at >= ?
-        GROUP BY gateway`,
-      [cutoff],
-    );
+    const dbClient = getSqliteClient();
+    const grouped = await dbClient
+      .select({
+        gateway: processedEvents.gateway,
+        total: sql<number>`COUNT(*)`.as('total'),
+        failed: sql<number>`SUM(CASE WHEN ${processedEvents.type} LIKE '%failed%' OR ${processedEvents.type} LIKE '%amount_mismatch%' OR ${processedEvents.type} LIKE '%expired%' THEN 1 ELSE 0 END)`.as('failed'),
+      })
+      .from(processedEvents)
+      .where(sql`${processedEvents.processedAt} >= ${cutoff}`)
+      .groupBy(processedEvents.gateway);
+    rows = grouped.map((g) => ({
+      gateway: g.gateway ?? '',
+      total: Number(g.total),
+      failed: Number(g.failed ?? 0),
+    }));
   } catch (err) {
     console.error('[cron/webhook-fail-rate] processed_events query failed', err);
     return NextResponse.json(
