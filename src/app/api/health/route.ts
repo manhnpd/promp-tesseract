@@ -32,7 +32,8 @@
  */
 
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
 import { isRateLimitDegradedInProd, isUpstashConfigured } from '@/lib/ratelimit';
 import type { AIModel } from '@/lib/types';
 
@@ -159,8 +160,8 @@ async function withTimeout<T>(
 async function checkDb(): Promise<DbCheck> {
   const start = Date.now();
   const probe = (async () => {
-    await db.ready();
-    await db.queryOne('SELECT 1 as ok');
+    const dbClient = getSqliteClient();
+    await dbClient.run(sql`SELECT 1`);
   })();
   const result = await withTimeout(probe, DB_PROBE_TIMEOUT_MS, 'db');
   const latency = Date.now() - start;

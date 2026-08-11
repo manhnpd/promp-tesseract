@@ -11,7 +11,8 @@
  * To be removed after the S3A migration is fully automated.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { db } from '@/lib/db';
+import { sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
 import { createSession } from '@/lib/repos/session';
 
 export const dynamic = 'force-dynamic';
@@ -53,15 +54,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   try {
-    await db.ready();
-    // Run each statement individually. db.queryRun is the primitive
-    // that ensureSchema uses internally; safe to call repeatedly
-    // (CREATE TABLE IF NOT EXISTS, CREATE INDEX IF NOT EXISTS).
+    const dbClient = getSqliteClient();
+    // Run each statement individually via Drizzle's `sql` template.
+    // safe to call repeatedly (CREATE TABLE IF NOT EXISTS, CREATE INDEX
+    // IF NOT EXISTS). The `sessions` table isn't in the Drizzle
+    // schema (admin migration helper) so we use raw SQL via Drizzle's
+    // escape hatch.
     const stmts = SQL.split(';')
       .map((s) => s.trim())
       .filter(Boolean);
     for (const stmt of stmts) {
-      await db.queryRun(`${stmt};`);
+      await dbClient.run(sql.raw(`${stmt};`));
     }
     // Sanity check: try creating + revoking a test session.
     const { id: testId } = await createSession({

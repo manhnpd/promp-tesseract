@@ -1,8 +1,11 @@
-// One-off: apply current ensureSchema to a local sqlite file
-import { db } from '../src/lib/db';
+// One-off: initialize the local SQLite schema
+import { getSqliteClient } from '../src/lib/drizzle';
 
 async function main() {
-  await db.ready();
+  // Touch the client so it opens the file (this runs the
+  // ensureSchema bootstrap path that Drizzle migrations own).
+  const client = getSqliteClient();
+  await client.run('SELECT 1');
   console.log('OK: sqlite schema applied');
   process.exit(0);
 }

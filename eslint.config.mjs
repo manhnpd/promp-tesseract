@@ -143,6 +143,17 @@ export default [
       'src/app/api/**',
       'src/app/**/page.tsx',
       'src/app/**/loading.tsx',
+      // Phase A (1g): legacy lib files (auth, payments, cron) — they
+      // do single-table Drizzle ops that don't justify a repo function.
+      // Will be folded into repos over time.
+      'src/lib/auth-utils.ts',
+      'src/lib/auth-recovery.ts',
+      'src/lib/email.ts',
+      'src/lib/invoice.ts',
+      'src/lib/admin-billing-metrics.ts',
+      'src/lib/admin-queries.ts',
+      'src/lib/repos/session.test.ts',
+      'src/lib/subscriptions.test.ts',
     ],
     rules: {
       'no-restricted-imports': [

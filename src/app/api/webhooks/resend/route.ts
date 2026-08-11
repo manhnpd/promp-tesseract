@@ -28,7 +28,9 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { db, queryRun, queryOne } from '@/lib/db';
+import { eq, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users as usersTable } from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -79,11 +81,13 @@ function verifySignature(body: string, headers: Headers, secret: string): boolea
 }
 
 async function findUserByEmail(email: string): Promise<number | null> {
-  const row = await queryOne<{ id: number }>(
-    'SELECT id FROM users WHERE email = ? LIMIT 1',
-    [email.toLowerCase()],
-  );
-  return row?.id ?? null;
+  const dbClient = getSqliteClient();
+  const rows = await dbClient
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.email, email.toLowerCase()))
+    .limit(1);
+  return rows[0]?.id ?? null;
 }
 
 export async function POST(req: NextRequest) {
@@ -127,10 +131,11 @@ export async function POST(req: NextRequest) {
     if (userId == null) continue;
     // Idempotent — only sets bounced_at the first time (subsequent
     // deliveries are no-ops).
-    await queryRun(
-      `UPDATE users SET bounced_at = COALESCE(bounced_at, datetime('now')) WHERE id = ?`,
-      [userId],
-    );
+    const dbClient = getSqliteClient();
+    await dbClient
+      .update(usersTable)
+      .set({ bouncedAt: sql`COALESCE(${usersTable.bouncedAt}, datetime('now'))` as never })
+      .where(eq(usersTable.id, userId));
     disabled += 1;
   }
 

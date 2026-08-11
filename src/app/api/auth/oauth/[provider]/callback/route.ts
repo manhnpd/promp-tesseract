@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { hashPassword } from '@/lib/auth-utils';
-import { db } from '@/lib/db';
 import { getSqliteClient } from '@/lib/drizzle';
 import { users } from '@/lib/drizzle/schema.sqlite';
 import { exchangeCodeForUser, stateCookieName, type OAuthProvider } from '@/lib/oauth';
@@ -83,7 +82,6 @@ export async function GET(
   }
 
   // Find or create user
-  await db.ready();
   const dbClient = getSqliteClient();
   const existing = await dbClient
     .select({ id: users.id, email: users.email, name: users.name })

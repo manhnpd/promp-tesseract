@@ -19,7 +19,8 @@ import {
   tryConsumeDailyTokens,
   tryConsumeTokens,
 } from '@/lib/repos/subscriptions';
-import { db, queryOne, queryRun } from '@/lib/db';
+import { sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
 
 describe('tokenQuota', () => {
   it('returns plan-specific quotas', () => {
@@ -234,59 +235,45 @@ describe('setUserPlan downgrade', () => {
     // versions (the function-in-DEFAULT clause is not always accepted).
     // Make sure the column exists with a NULL default before we seed or
     // exercise the downgrade path.
-    await db.ready();
-    await queryRun(`ALTER TABLE users ADD COLUMN tokens_reset_at TEXT`).catch(
+    
+    await getSqliteClient().run(sql`ALTER TABLE users ADD COLUMN tokens_reset_at TEXT`).catch(
       () => {
         /* already exists */
       },
     );
-    await queryRun(
-      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-      [TEST_USER_ID, 'downgrade-test@example.local', 'x'],
-    );
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'downgrade-test@example.local'}, ${'x'})`);
     // Seed a "Pro user mid-month who burned 800k tokens" scenario.
-    await queryRun(
-      `UPDATE users SET tokens_used = 800000, tokens_quota = 1000000, tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 15 * 86400000).toISOString(), TEST_USER_ID],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 800000, tokens_quota = 1000000, tokens_reset_at = ${new Date(Date.now() + 15 * 86400000).toISOString()} WHERE id = ${TEST_USER_ID}`);
   });
 
   it('downgrading to free resets tokens_used and re-anchors the reset window', async () => {
     await setUserPlan(TEST_USER_ID, 'free');
-    const row = await queryOne<{
+    const rowRows = await getSqliteClient().all<{
       tokens_used: number;
       tokens_quota: number;
       tokens_reset_at: string;
-    }>('SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?', [
-      TEST_USER_ID,
-    ]);
-    expect(row?.tokens_used).toBe(0);
-    expect(row?.tokens_quota).toBe(50_000);
+    }>(sql`SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ${TEST_USER_ID}`);
+    expect(rowRows[0]?.tokens_used).toBe(0);
+    expect(rowRows[0]?.tokens_quota).toBe(50_000);
     // Reset window must be in the future (re-anchored to next month).
-    expect(new Date(row!.tokens_reset_at).getTime()).toBeGreaterThan(Date.now());
+    expect(new Date(rowRows[0]!.tokens_reset_at).getTime()).toBeGreaterThan(Date.now());
   });
 
   it('upgrading to pro raises quota but keeps tokens_used and the reset window', async () => {
     // Seed a fresh "free user" state.
-    await queryRun(
-      `UPDATE users SET tokens_used = 40000, tokens_quota = 50000, tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 10 * 86400000).toISOString(), TEST_USER_ID],
-    );
-    const before = await queryOne<{ tokens_reset_at: string }>(
-      'SELECT tokens_reset_at FROM users WHERE id = ?',
-      [TEST_USER_ID],
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 40000, tokens_quota = 50000, tokens_reset_at = ${new Date(Date.now() + 10 * 86400000).toISOString()} WHERE id = ${TEST_USER_ID}`);
+    const beforeRows = await getSqliteClient().all<{ tokens_reset_at: string }>(
+      sql`SELECT tokens_reset_at FROM users WHERE id = ${TEST_USER_ID}`,
     );
     await setUserPlan(TEST_USER_ID, 'pro');
-    const after = await queryOne<{
+    const afterRows = await getSqliteClient().all<{
       tokens_used: number;
       tokens_quota: number;
       tokens_reset_at: string;
-    }>('SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ?', [
-      TEST_USER_ID,
-    ]);
-    expect(after?.tokens_used).toBe(40_000);
-    expect(after?.tokens_quota).toBe(1_000_000);
-    expect(after?.tokens_reset_at).toBe(before?.tokens_reset_at);
+    }>(sql`SELECT tokens_used, tokens_quota, tokens_reset_at FROM users WHERE id = ${TEST_USER_ID}`);
+    expect(afterRows[0]?.tokens_used).toBe(40_000);
+    expect(afterRows[0]?.tokens_quota).toBe(1_000_000);
+    expect(afterRows[0]?.tokens_reset_at).toBe(beforeRows[0]?.tokens_reset_at);
   });
 });
 
@@ -296,13 +283,10 @@ describe('tryConsumeDailyCall', () => {
   const TEST_USER_ID = 666_666_666;
 
   beforeAll(async () => {
-    await db.ready();
+    
     // Seed the user BEFORE setUserPlan — setUserPlan INSERTs a
     // subscriptions row that FKs to users(id).
-    await queryRun(
-      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-      [TEST_USER_ID, 'daily-test@example.local', 'x'],
-    );
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'daily-test@example.local'}, ${'x'})`);
     // Triggers ensureBillingSchema() which creates daily_call_counter.
     await setUserPlan(TEST_USER_ID, 'free');
   });
@@ -310,9 +294,8 @@ describe('tryConsumeDailyCall', () => {
   beforeEach(async () => {
     // Clear any leftover counter for today so each case starts at 0.
     const day = new Date().toISOString().slice(0, 10);
-    await queryRun(
-      'DELETE FROM daily_call_counter WHERE user_id = ? AND day = ?',
-      [TEST_USER_ID, day],
+    await getSqliteClient().run(
+      sql`DELETE FROM daily_call_counter WHERE user_id = ${TEST_USER_ID} AND day = ${day}`,
     );
   });
 
@@ -358,22 +341,16 @@ describe('tryConsumeDailyTokens', () => {
   const TEST_USER_ID = 555_555_555;
 
   beforeAll(async () => {
-    await db.ready();
-    await queryRun(
-      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-      [TEST_USER_ID, 'daily-token-test@example.local', 'x'],
-    );
+    
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'daily-token-test@example.local'}, ${'x'})`);
     await setUserPlan(TEST_USER_ID, 'free');
   });
 
   beforeEach(async () => {
-    await queryRun(
-      `UPDATE users
+    await getSqliteClient().run(sql`UPDATE users
           SET daily_tokens_used = 0,
-              daily_tokens_reset_at = ?
-        WHERE id = ?`,
-      [new Date(Date.now() + 86_400_000).toISOString(), TEST_USER_ID],
-    );
+              daily_tokens_reset_at = ${new Date(Date.now() + 86_400_000).toISOString()}
+        WHERE id = ${TEST_USER_ID}`);
   });
 
   it('increments usage up to the cap and atomically rejects an overage', async () => {
@@ -392,13 +369,10 @@ describe('tryConsumeDailyTokens', () => {
   });
 
   it('rolls an expired daily window over before consuming', async () => {
-    await queryRun(
-      `UPDATE users
+    await getSqliteClient().run(sql`UPDATE users
           SET daily_tokens_used = 50000,
-              daily_tokens_reset_at = ?
-        WHERE id = ?`,
-      [new Date(Date.now() - 1_000).toISOString(), TEST_USER_ID],
-    );
+              daily_tokens_reset_at = ${new Date(Date.now() - 1_000).toISOString()}
+        WHERE id = ${TEST_USER_ID}`);
 
     const consumed = await tryConsumeDailyTokens(TEST_USER_ID, 25, 'free');
     expect(consumed.ok).toBe(true);
@@ -433,21 +407,15 @@ describe('tryConsumeTokens (monthly quota)', () => {
   const ZERO_USER = 111_111_114;
 
   beforeAll(async () => {
-    await db.ready();
+    
     for (const u of [REJECT_USER, ACCEPT_USER, TEAM_USER, ZERO_USER]) {
-      await queryRun(
-        `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-        [u, `monthly-${u}@example.local`, 'x'],
-      );
+      await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${u}, ${`monthly-${u}@example.local`}, ${'x'})`);
     }
   });
 
   it('rejects when tokens_used + n would exceed quota', async () => {
-    await queryRun(
-      `UPDATE users SET tokens_used = 49900, tokens_quota = 50000,
-                          tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 10 * 86400000).toISOString(), REJECT_USER],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 49900, tokens_quota = 50000,
+                          tokens_reset_at = ${new Date(Date.now() + 10 * 86400000).toISOString()} WHERE id = ${REJECT_USER}`);
     const result = await tryConsumeTokens(REJECT_USER, 200);
     expect(result.ok).toBe(false);
     // The function correctly rejects the increment; `exceeded` is
@@ -460,32 +428,23 @@ describe('tryConsumeTokens (monthly quota)', () => {
   });
 
   it('accepts when within quota', async () => {
-    await queryRun(
-      `UPDATE users SET tokens_used = 100, tokens_quota = 50000,
-                          tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 10 * 86400000).toISOString(), ACCEPT_USER],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 100, tokens_quota = 50000,
+                          tokens_reset_at = ${new Date(Date.now() + 10 * 86400000).toISOString()} WHERE id = ${ACCEPT_USER}`);
     const result = await tryConsumeTokens(ACCEPT_USER, 50);
     expect(result.ok).toBe(true);
     expect(result.usage.used).toBe(150);
   });
 
   it('team plan (10M quota) always accepts', async () => {
-    await queryRun(
-      `UPDATE users SET tokens_used = 9999999, tokens_quota = 10000000,
-                          tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 10 * 86400000).toISOString(), TEAM_USER],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 9999999, tokens_quota = 10000000,
+                          tokens_reset_at = ${new Date(Date.now() + 10 * 86400000).toISOString()} WHERE id = ${TEAM_USER}`);
     const result = await tryConsumeTokens(TEAM_USER, 1);
     expect(result.ok).toBe(true);
   });
 
   it('returns ok=true without writing when tokens <= 0', async () => {
-    await queryRun(
-      `UPDATE users SET tokens_used = 100, tokens_quota = 50000,
-                          tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() + 10 * 86400000).toISOString(), ZERO_USER],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 100, tokens_quota = 50000,
+                          tokens_reset_at = ${new Date(Date.now() + 10 * 86400000).toISOString()} WHERE id = ${ZERO_USER}`);
     const result = await tryConsumeTokens(ZERO_USER, 0);
     expect(result.ok).toBe(true);
     expect(result.usage.used).toBe(100);
@@ -500,11 +459,8 @@ describe('getUserAccount', () => {
   const TEST_USER_ID = 222_222_222;
 
   beforeAll(async () => {
-    await db.ready();
-    await queryRun(
-      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-      [TEST_USER_ID, 'account-test@example.local', 'x'],
-    );
+    
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'account-test@example.local'}, ${'x'})`);
   });
 
   it('returns null for a non-existent user', async () => {
@@ -513,11 +469,8 @@ describe('getUserAccount', () => {
   });
 
   it('M8: resets tokens_used when tokens_reset_at has expired', async () => {
-    await queryRun(
-      `UPDATE users SET tokens_used = 800, tokens_quota = 50000,
-                          tokens_reset_at = ? WHERE id = ?`,
-      [new Date(Date.now() - 86_400_000).toISOString(), TEST_USER_ID],
-    );
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 800, tokens_quota = 50000,
+                          tokens_reset_at = ${new Date(Date.now() - 86_400_000).toISOString()} WHERE id = ${TEST_USER_ID}`);
     const account = await getUserAccount(TEST_USER_ID);
     expect(account).not.toBeNull();
     expect(account!.tokens_used).toBe(0);
@@ -528,7 +481,7 @@ describe('getUserAccount', () => {
     const saved = process.env.ADMIN_EMAILS;
     process.env.ADMIN_EMAILS = 'account-test@example.local';
     try {
-      await queryRun(`UPDATE users SET role = 'user' WHERE id = ?`, [TEST_USER_ID]);
+      await getSqliteClient().run(sql`UPDATE users SET role = 'user' WHERE id = ${TEST_USER_ID}`);
       const account = await getUserAccount(TEST_USER_ID);
       expect(account).not.toBeNull();
       expect(account!.role).toBe('admin');
@@ -538,18 +491,8 @@ describe('getUserAccount', () => {
   });
 
   it('returns vietqr_last_failed_* when a failed vietqr row exists', async () => {
-    await queryRun(
-      `INSERT INTO vietqr_payments
-         (user_id, plan, amount_vnd, add_info, order_code, expires_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
-      [
-        TEST_USER_ID,
-        'pro',
-        199_000,
-        'test addinfo',
-        `test-vietqr-${Date.now()}`,
-        new Date(Date.now() + 86_400_000).toISOString(),
-      ],
+    await getSqliteClient().run(
+      sql`INSERT INTO vietqr_payments (user_id, plan, amount_vnd, add_info, order_code, expires_at, status) VALUES (${TEST_USER_ID}, ${'pro'}, ${199_000}, ${'test addinfo'}, ${`test-vietqr-${Date.now()}`}, ${new Date(Date.now() + 86_400_000).toISOString()}, 'pending')`,
     );
     const account = await getUserAccount(TEST_USER_ID);
     expect(account).not.toBeNull();
@@ -591,55 +534,34 @@ describe('dunning counter', () => {
   const TEST_USER_ID = 333_333_333;
 
   beforeAll(async () => {
-    await db.ready();
-    await queryRun(
-      `INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)`,
-      [TEST_USER_ID, 'dunning-test@example.local', 'x'],
-    );
-    await queryRun(
-      `INSERT OR IGNORE INTO subscriptions (user_id, plan, status) VALUES (?, 'pro', 'active')`,
-      [TEST_USER_ID],
-    );
+    
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'dunning-test@example.local'}, ${'x'})`);
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO subscriptions (user_id, plan, status) VALUES (${TEST_USER_ID}, 'pro', 'active')`);
   });
 
   it('incrementPaymentFailed bumps the counter and sets last_payment_failed_at', async () => {
-    await queryRun(
-      `UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ?`,
-      [TEST_USER_ID],
-    );
+    await getSqliteClient().run(sql`UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ${TEST_USER_ID}`);
     await incrementPaymentFailed(TEST_USER_ID);
-    const row = await queryOne<{ payment_failed_count: number; last_payment_failed_at: string | null }>(
-      `SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ?`,
-      [TEST_USER_ID],
-    );
-    expect(row?.payment_failed_count).toBe(1);
-    expect(row?.last_payment_failed_at).toBeTruthy();
+    const rowRows = await getSqliteClient().all<{ payment_failed_count: number; last_payment_failed_at: string | null }>(sql`SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ${TEST_USER_ID}`);
+    expect(rowRows[0]?.payment_failed_count).toBe(1);
+    expect(rowRows[0]?.last_payment_failed_at).toBeTruthy();
   });
 
   it('incrementPaymentFailed accumulates across multiple calls', async () => {
-    await queryRun(
-      `UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ?`,
-      [TEST_USER_ID],
-    );
+    await getSqliteClient().run(sql`UPDATE subscriptions SET payment_failed_count = 0, last_payment_failed_at = NULL WHERE user_id = ${TEST_USER_ID}`);
     await incrementPaymentFailed(TEST_USER_ID);
     await incrementPaymentFailed(TEST_USER_ID);
     await incrementPaymentFailed(TEST_USER_ID);
-    const row = await queryOne<{ payment_failed_count: number }>(
-      `SELECT payment_failed_count FROM subscriptions WHERE user_id = ?`,
-      [TEST_USER_ID],
-    );
-    expect(row?.payment_failed_count).toBe(3);
+    const rowRows = await getSqliteClient().all<{ payment_failed_count: number }>(sql`SELECT payment_failed_count FROM subscriptions WHERE user_id = ${TEST_USER_ID}`);
+    expect(rowRows[0]?.payment_failed_count).toBe(3);
   });
 
   it('resetPaymentFailed zeros the counter and clears the timestamp', async () => {
     await incrementPaymentFailed(TEST_USER_ID);
     await incrementPaymentFailed(TEST_USER_ID);
     await resetPaymentFailed(TEST_USER_ID);
-    const row = await queryOne<{ payment_failed_count: number; last_payment_failed_at: string | null }>(
-      `SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ?`,
-      [TEST_USER_ID],
-    );
-    expect(row?.payment_failed_count).toBe(0);
-    expect(row?.last_payment_failed_at).toBeNull();
+    const rowRows = await getSqliteClient().all<{ payment_failed_count: number; last_payment_failed_at: string | null }>(sql`SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ${TEST_USER_ID}`);
+    expect(rowRows[0]?.payment_failed_count).toBe(0);
+    expect(rowRows[0]?.last_payment_failed_at).toBeNull();
   });
 });

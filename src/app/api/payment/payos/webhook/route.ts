@@ -13,7 +13,9 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
-import { db, queryOne, queryRun } from '@/lib/db';
+import { eq, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { vietqrPayments, invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import {
   getPayOSConfig,
   payOSStatusFromCode,
@@ -110,10 +112,13 @@ export async function POST(req: NextRequest) {
 
   // Find the pending row. PayOS is async; we may receive duplicate
   // deliveries, so the UPDATE is idempotent.
-  const row = await queryOne<{ user_id: number; plan: string }>(
-    'SELECT user_id, plan FROM vietqr_payments WHERE order_code = ?',
-    [orderCode],
-  );
+  const dbClient = getSqliteClient();
+  const rowRows = await dbClient
+    .select({ userId: vietqrPayments.userId, plan: vietqrPayments.plan })
+    .from(vietqrPayments)
+    .where(eq(vietqrPayments.orderCode, orderCode))
+    .limit(1);
+  const row = rowRows[0] as { userId: number; plan: string } | undefined;
   if (!row) {
     // Unknown orderCode — log and 200 (don't make PayOS retry forever).
     console.warn('[payos/webhook] no matching payment row for', orderCode);
@@ -126,21 +131,20 @@ export async function POST(req: NextRequest) {
   // 'failed','expired','refunded') per the centralized billing schema.
   if (status === 'succeeded') {
     try {
-      await db.ready();
-      await db.queryRun(
-        `UPDATE vietqr_payments
-           SET status = 'succeeded',
-               confirmed_at = datetime('now')
-         WHERE order_code = ?`,
-        [orderCode],
-      );
+      await dbClient
+        .update(vietqrPayments)
+        .set({
+          status: 'succeeded' as never,
+          confirmedAt: sql`datetime('now')`,
+        })
+        .where(eq(vietqrPayments.orderCode, orderCode));
     } catch (err) {
       console.error('[payos/webhook] failed to mark succeeded', err);
       return new NextResponse(null, { status: 500 });
     }
     // Upgrade the user to the plan.
     try {
-      await setUserPlan(row.user_id, row.plan as 'pro' | 'team');
+      await setUserPlan(row.userId, row.plan as 'pro' | 'team');
     } catch (err) {
       console.error('[payos/webhook] setUserPlan failed', err);
       // The row is marked succeeded; admin can re-trigger from
@@ -172,13 +176,18 @@ export async function POST(req: NextRequest) {
           : PLAN_PRICES_VND[plan].monthly;
       const vatVnd = Math.round(amountVnd * 0.1);
       const invoiceNumber = await generateInvoiceNumber();
-      await queryRun(
-        `INSERT INTO invoices (
-            user_id, invoice_number, plan, amount_vnd, vat_vnd, currency,
-            status, issued_at, paid_at, payos_order_code
-         ) VALUES (?, ?, ?, ?, ?, 'VND', 'paid', datetime('now'), datetime('now'), ?)`,
-        [row.user_id, invoiceNumber, plan, amountVnd, vatVnd, orderCode],
-      );
+      await dbClient.insert(invoicesTable).values({
+        userId: row.userId,
+        invoiceNumber,
+        plan,
+        amountVnd,
+        vatVnd,
+        currency: 'VND',
+        status: 'paid',
+        issuedAt: sql`datetime('now')`,
+        paidAt: sql`datetime('now')`,
+        payosOrderCode: orderCode,
+      });
     } catch (err) {
       // Invoice insert failure is non-fatal — the user is upgraded and
       // the vietqr_payments row is succeeded. Admin can re-trigger the
@@ -193,7 +202,7 @@ export async function POST(req: NextRequest) {
       plan: row.plan,
       amount_minor: data.amount ?? 0,
       currency: 'VND',
-      user_id: row.user_id,
+      user_id: row.userId,
       order_code: orderCode,
     });
   } else {
@@ -201,14 +210,14 @@ export async function POST(req: NextRequest) {
       gateway: 'payos',
       plan: row.plan as 'pro' | 'team' | undefined,
       reason: payload.code,
-      user_id: row.user_id,
+      user_id: row.userId,
       order_code: orderCode,
     });
     try {
-      await db.queryRun(
-        `UPDATE vietqr_payments SET status = 'failed' WHERE order_code = ?`,
-        [orderCode],
-      );
+      await dbClient
+        .update(vietqrPayments)
+        .set({ status: 'failed' as never })
+        .where(eq(vietqrPayments.orderCode, orderCode));
     } catch (err) {
       console.error('[payos/webhook] failed to mark failed', err);
     }
