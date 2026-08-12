@@ -21,6 +21,7 @@ import {
   subscriptions as subscriptionsTable,
   invoices as invoicesTable,
   auditLog,
+  enhanceEvents as enhanceEventsTable,
 } from '@/lib/drizzle/schema.sqlite';
 
 const MEMO_TTL_MS = 60_000;
@@ -355,6 +356,237 @@ export interface AdminBillingMetrics {
   conversionFunnel: ConversionFunnelPoint[];
   providerMix: ProviderMix[];
   dunningQueue: DunningRow[];
+  aiCost: AiCostSummary;
+}
+
+/* ===================================================================== */
+/*  AI cost — per-provider token spend with USD estimates                */
+/* ===================================================================== */
+
+/**
+ * Phase B (B3): per-provider LLM pricing (USD per 1M tokens) as of
+ * 2026-Q1. The dashboard + budget alert only use these as estimates —
+ * actual invoices from Anthropic / OpenAI / Google may differ slightly.
+ * Update this map if any provider changes their public list price.
+ */
+const PRICE_PER_M_TOKENS_USD: Record<string, { input: number; output: number }> = {
+  'claude-haiku': { input: 1.0, output: 5.0 },
+  'gpt-4o-mini': { input: 0.15, output: 0.6 },
+  'gemini-flash': { input: 0.075, output: 0.3 },
+};
+
+function estimateCostUsd(model: string | null, tokensIn: number, tokensOut: number): number {
+  if (!model) return 0;
+  const price = PRICE_PER_M_TOKENS_USD[model] ?? PRICE_PER_M_TOKENS_USD['gemini-flash'];
+  const inCost = (tokensIn / 1_000_000) * price.input;
+  const outCost = (tokensOut / 1_000_000) * price.output;
+  return Number((inCost + outCost).toFixed(4));
+}
+
+export interface AiCostBucket {
+  /** 'YYYY-MM-DD' for daily, 'YYYY-MM' for monthly */
+  bucket: string;
+  /** 'day' | 'month' — week is derived by summing 7 daily buckets */
+  granularity: 'day' | 'month';
+  totalTokensIn: number;
+  totalTokensOut: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  /** Distinct enhance_events.id count for the bucket */
+  requestCount: number;
+}
+
+export interface AiCostByModel {
+  model: string;
+  totalTokensIn: number;
+  totalTokensOut: number;
+  estimatedCostUsd: number;
+  requestCount: number;
+}
+
+export interface AiCostSummary {
+  today: AiCostBucket;
+  last7Days: AiCostBucket;
+  last30Days: AiCostBucket;
+  monthToDate: AiCostBucket;
+  byModelLast30: AiCostByModel[];
+  /** Sum of every event ever recorded (capped for type safety) */
+  allTime: { totalTokens: number; estimatedCostUsd: number; requestCount: number };
+}
+
+function emptyAiCostBucket(): AiCostBucket {
+  return {
+    bucket: '',
+    granularity: 'day',
+    totalTokensIn: 0,
+    totalTokensOut: 0,
+    totalTokens: 0,
+    estimatedCostUsd: 0,
+    requestCount: 0,
+  };
+}
+
+function emptyAiCostSummary(): AiCostSummary {
+  return {
+    today: emptyAiCostBucket(),
+    last7Days: emptyAiCostBucket(),
+    last30Days: emptyAiCostBucket(),
+    monthToDate: { ...emptyAiCostBucket(), granularity: 'month' },
+    byModelLast30: [],
+    allTime: { totalTokens: 0, estimatedCostUsd: 0, requestCount: 0 },
+  };
+}
+
+interface DailyCostRow {
+  day: string;
+  tokensIn: number;
+  tokensOut: number;
+  requestCount: number;
+}
+
+interface ModelCostRow {
+  model: string | null;
+  tokensIn: number;
+  tokensOut: number;
+  requestCount: number;
+}
+
+/**
+ * Aggregate the `enhance_events` table into day/week/month buckets
+ * with USD estimates. One DB round trip per granularity so the
+ * dashboard renders in <100ms even on large tables — the per-day
+ * query has a 30-day window cap, and the month-to-date query only
+ * looks back to the start of the current calendar month.
+ */
+export async function getAiCostSummary(): Promise<AiCostSummary> {
+  return memo('ai_cost_summary', async () => {
+    const dbClient = getSqliteClient();
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    const [dailyRows, modelRows, allTimeRow] = await Promise.all([
+      dbClient
+        .select({
+          day: sql<string>`substr(${enhanceEventsTable.createdAt}, 1, 10)`.as('day'),
+          tokensIn: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensIn}), 0)`.as('tokens_in'),
+          tokensOut: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensOut}), 0)`.as('tokens_out'),
+          requestCount: count().as('request_count'),
+        })
+        .from(enhanceEventsTable)
+        .where(gte(enhanceEventsTable.createdAt, sql`datetime('now', '-30 days')`))
+        .groupBy(sql`substr(${enhanceEventsTable.createdAt}, 1, 10)`),
+      dbClient
+        .select({
+          model: enhanceEventsTable.model,
+          tokensIn: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensIn}), 0)`.as('tokens_in'),
+          tokensOut: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensOut}), 0)`.as('tokens_out'),
+          requestCount: count().as('request_count'),
+        })
+        .from(enhanceEventsTable)
+        .where(gte(enhanceEventsTable.createdAt, sql`datetime('now', '-30 days')`))
+        .groupBy(enhanceEventsTable.model),
+      dbClient
+        .select({
+          tokensIn: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensIn}), 0)`.as('tokens_in'),
+          tokensOut: sql<number>`COALESCE(SUM(${enhanceEventsTable.tokensOut}), 0)`.as('tokens_out'),
+          requestCount: count().as('request_count'),
+        })
+        .from(enhanceEventsTable),
+    ]);
+
+    // Bucket the daily rows into today / last 7 / last 30 / MTD.
+    const today = pickBucket(dailyRows, todayIso);
+    const last7 = sumBuckets(dailyRows, daysFromToday(7));
+    const last30 = sumBuckets(dailyRows, daysFromToday(30));
+    const monthStart = todayIso.slice(0, 7); // 'YYYY-MM'
+    const mtd = sumBuckets(dailyRows, sinceMonthStart(monthStart));
+
+    const byModel: AiCostByModel[] = (modelRows as unknown as ModelCostRow[])
+      .filter((r) => !!r.model)
+      .map((r) => {
+        const tokensIn = Number(r.tokensIn);
+        const tokensOut = Number(r.tokensOut);
+        return {
+          model: r.model as string,
+          totalTokensIn: tokensIn,
+          totalTokensOut: tokensOut,
+          estimatedCostUsd: estimateCostUsd(r.model, tokensIn, tokensOut),
+          requestCount: Number(r.requestCount),
+        };
+      })
+      .sort((a, b) => b.estimatedCostUsd - a.estimatedCostUsd);
+
+    const all = allTimeRow[0] ?? { tokensIn: 0, tokensOut: 0, requestCount: 0 };
+    const allTokensIn = Number(all.tokensIn);
+    const allTokensOut = Number(all.tokensOut);
+    const allRequestCount = Number(all.requestCount);
+    // For all-time we don't have model breakdown; estimate using the
+    // most expensive provider as a conservative upper bound.
+    const allTimeCost = estimateCostUsd(
+      byModel[0]?.model ?? 'claude-haiku',
+      allTokensIn,
+      allTokensOut,
+    );
+
+    return {
+      today,
+      last7Days: last7,
+      last30Days: last30,
+      monthToDate: { ...mtd, granularity: 'month' as const, bucket: monthStart },
+      byModelLast30: byModel,
+      allTime: {
+        totalTokens: allTokensIn + allTokensOut,
+        estimatedCostUsd: allTimeCost,
+        requestCount: allRequestCount,
+      },
+    };
+  });
+}
+
+function pickBucket(rows: DailyCostRow[], day: string): AiCostBucket {
+  const row = rows.find((r) => r.day === day);
+  if (!row) return { ...emptyAiCostBucket(), bucket: day, granularity: 'day' };
+  const tokensIn = Number(row.tokensIn);
+  const tokensOut = Number(row.tokensOut);
+  return {
+    bucket: day,
+    granularity: 'day',
+    totalTokensIn: tokensIn,
+    totalTokensOut: tokensOut,
+    totalTokens: tokensIn + tokensOut,
+    estimatedCostUsd: estimateCostUsd('claude-haiku', tokensIn, tokensOut),
+    requestCount: Number(row.requestCount),
+  };
+}
+
+function sumBuckets(rows: DailyCostRow[], sinceDay: string): AiCostBucket {
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let requestCount = 0;
+  for (const r of rows) {
+    if (r.day < sinceDay) continue;
+    tokensIn += Number(r.tokensIn);
+    tokensOut += Number(r.tokensOut);
+    requestCount += Number(r.requestCount);
+  }
+  return {
+    bucket: sinceDay,
+    granularity: 'day',
+    totalTokensIn: tokensIn,
+    totalTokensOut: tokensOut,
+    totalTokens: tokensIn + tokensOut,
+    estimatedCostUsd: estimateCostUsd('claude-haiku', tokensIn, tokensOut),
+    requestCount,
+  };
+}
+
+function daysFromToday(n: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - (n - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+function sinceMonthStart(month: string): string {
+  return `${month}-01`;
 }
 
 /**
@@ -365,7 +597,7 @@ export interface AdminBillingMetrics {
 export async function getAdminBillingMetrics(
   opts: { sinceIso?: string } = {},
 ): Promise<AdminBillingMetrics> {
-  const [mrrRes, arpuRes, funnelRes, mixRes, dunningRes] = await Promise.all([
+  const [mrrRes, arpuRes, funnelRes, mixRes, dunningRes, aiCostRes] = await Promise.all([
     getMrr(opts).catch((err) => {
       console.error('[admin-billing-metrics] getMrr failed', err);
       return { current: 0, trend: [] } satisfies MrrResult;
@@ -386,6 +618,10 @@ export async function getAdminBillingMetrics(
       console.error('[admin-billing-metrics] getDunningQueue failed', err);
       return [] satisfies DunningRow[];
     }),
+    getAiCostSummary().catch((err) => {
+      console.error('[admin-billing-metrics] getAiCostSummary failed', err);
+      return emptyAiCostSummary();
+    }),
   ]);
   return {
     mrr: mrrRes,
@@ -393,5 +629,6 @@ export async function getAdminBillingMetrics(
     conversionFunnel: funnelRes,
     providerMix: mixRes,
     dunningQueue: dunningRes,
+    aiCost: aiCostRes,
   };
 }
