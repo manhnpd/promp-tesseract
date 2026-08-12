@@ -19,6 +19,7 @@ import {
   recordWebhookEvent,
   resetPaymentFailed,
   setUserPlan,
+  setUserRole,
   tokenQuota,
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
@@ -587,5 +588,61 @@ describe('dunning counter', () => {
     const rowRows = await getSqliteClient().all<{ payment_failed_count: number; last_payment_failed_at: string | null }>(sql`SELECT payment_failed_count, last_payment_failed_at FROM subscriptions WHERE user_id = ${TEST_USER_ID}`);
     expect(rowRows[0]?.payment_failed_count).toBe(0);
     expect(rowRows[0]?.last_payment_failed_at).toBeNull();
+  });
+});
+
+/* ====================================================================== */
+/*  setUserRole — admin role promotion                                    */
+/* ====================================================================== */
+
+describe('setUserRole', () => {
+  const TEST_USER_ID = 444_444_444;
+
+  beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'role-test@example.local'}, ${'x'})`);
+  });
+
+  it('promotes a user from user to admin', async () => {
+    await getSqliteClient().run(sql`UPDATE users SET role = 'user' WHERE id = ${TEST_USER_ID}`);
+    await setUserRole(TEST_USER_ID, 'admin');
+    const rows = await getSqliteClient().all<{ role: string }>(sql`SELECT role FROM users WHERE id = ${TEST_USER_ID}`);
+    expect(rows[0]?.role).toBe('admin');
+  });
+
+  it('demotes an admin back to user', async () => {
+    await getSqliteClient().run(sql`UPDATE users SET role = 'admin' WHERE id = ${TEST_USER_ID}`);
+    await setUserRole(TEST_USER_ID, 'user');
+    const rows = await getSqliteClient().all<{ role: string }>(sql`SELECT role FROM users WHERE id = ${TEST_USER_ID}`);
+    expect(rows[0]?.role).toBe('user');
+  });
+});
+
+/* ====================================================================== */
+/*  getUserAccount — error paths                                          */
+/* ====================================================================== */
+
+describe('getUserAccount error handling', () => {
+  const TEST_USER_ID = 555_555_555;
+
+  beforeAll(async () => {
+    await migrate(testClient, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    await getSqliteClient().run(sql`INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (${TEST_USER_ID}, ${'err-test@example.local'}, ${'x'})`);
+  });
+
+  it('returns a valid account for a user with no subscription row', async () => {
+    const account = await getUserAccount(TEST_USER_ID);
+    expect(account).not.toBeNull();
+    expect(typeof account!.plan).toBe('string');
+    expect(typeof account!.tokens_quota).toBe('number');
+  });
+
+  it('handles a user whose tokens_reset_at just expired (resets to 0)', async () => {
+    await getSqliteClient().run(sql`UPDATE users SET tokens_used = 1234, tokens_quota = 50000,
+                          tokens_reset_at = ${new Date(Date.now() - 1).toISOString()} WHERE id = ${TEST_USER_ID}`);
+    const account = await getUserAccount(TEST_USER_ID);
+    expect(account!.tokens_used).toBe(0);
   });
 });
