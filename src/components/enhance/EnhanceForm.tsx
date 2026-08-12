@@ -120,8 +120,10 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
 
     setLoading(true);
     onResult(null);
+    // Streaming placeholder — UI shows partial output as it arrives.
+    let streamingResult: EnhanceResponse | null = null;
     try {
-      const res = await fetch('/api/enhance', {
+      const res = await fetch('/api/enhance/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, ...opts } satisfies EnhanceRequest),
@@ -159,8 +161,75 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
         }
         throw new Error(errMsg);
       }
-      const data = (await res.json()) as EnhanceResponse;
-      onResult(data);
+      // Parse SSE — the server emits `event: <name>\ndata: <json>` blocks.
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error('No response stream.');
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalResponse: EnhanceResponse | null = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx: number;
+        while ((idx = buffer.indexOf('\n\n')) !== -1) {
+          const raw = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          const event = parseSseEvent(raw);
+          if (!event) continue;
+          if (event.event === 'chunk') {
+            const data = event.data as { text?: string } | null;
+            const text = data?.text ?? '';
+            if (text) {
+              if (!streamingResult) {
+                streamingResult = {
+                  original: prompt,
+                  enhanced: text,
+                  changes: [],
+                  quality: {
+                    clarity: 0, specificity: 0, completeness: 0, structure: 0, effectiveness: 0,
+                  },
+                  model: opts.model ?? 'gemini-flash',
+                  tokensUsed: 0,
+                  framework: opts.framework ?? 'auto',
+                  createdAt: new Date().toISOString(),
+                };
+              } else {
+                streamingResult.enhanced += text;
+              }
+              onResult({ ...streamingResult });
+            }
+          } else if (event.event === 'done') {
+            const data = event.data as
+              | { full?: EnhanceResponse; model?: string; tokens?: number }
+              | null;
+            if (data?.full) {
+              finalResponse = data.full;
+            } else if (streamingResult && data) {
+              finalResponse = {
+                ...streamingResult,
+                model: (data.model ?? streamingResult.model) as EnhanceResponse['model'],
+                tokensUsed: data.tokens ?? 0,
+              };
+            }
+          } else if (event.event === 'error') {
+            const data = event.data as { message?: string } | null;
+            const message = data?.message ?? 'ai_failed';
+            if (message.includes('daily_token_limit_exceeded')) {
+              setUpgradeModal({ open: true, reason: 'quota' });
+              return;
+            }
+            throw new Error(message);
+          }
+        }
+      }
+      if (finalResponse) {
+        onResult(finalResponse);
+      } else if (streamingResult) {
+        onResult(streamingResult);
+      } else {
+        throw new Error('No response received from stream.');
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra.';
       setError(msg);
@@ -256,4 +325,35 @@ export function EnhanceForm({ onResult, defaultPrompt }: Props) {
       </div>
     </Card>
   );
+}
+
+/**
+ * Parse one SSE event block (text between two blank lines).
+ * Returns null for comment lines (starting with `:`) or malformed
+ * blocks — keeps the parser tolerant of partial reads.
+ */
+interface ParsedSseEvent {
+  event: string;
+  data: unknown;
+}
+
+function parseSseEvent(block: string): ParsedSseEvent | null {
+  let eventName = 'message';
+  const dataLines: string[] = [];
+  for (const line of block.split('\n')) {
+    if (!line || line.startsWith(':')) continue;
+    const colon = line.indexOf(':');
+    if (colon === -1) continue;
+    const field = line.slice(0, colon);
+    const value = line.slice(colon + 1).trimStart();
+    if (field === 'event') eventName = value;
+    else if (field === 'data') dataLines.push(value);
+  }
+  if (dataLines.length === 0) return null;
+  const dataStr = dataLines.join('\n');
+  try {
+    return { event: eventName, data: JSON.parse(dataStr) };
+  } catch {
+    return null;
+  }
 }

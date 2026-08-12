@@ -90,6 +90,137 @@ export async function callGemini(
   throw lastError ?? new Error('gemini_all_models_exhausted');
 }
 
+/**
+ * Streaming variant of callGemini — yields text chunks as the model
+ * produces them. Walks the same FLASH_MODEL_CHAIN so quota exhaustion
+ * on the heavy model falls through to lighter variants.
+ */
+export interface GeminiStreamResult {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+  model: string;
+}
+
+export async function streamGemini(
+  msg: GeminiMessage,
+  _model: AIModel = 'gemini-flash',
+  maxOutputTokens = 8_192,
+): Promise<GeminiStreamResult & { stream: AsyncIterable<string> }> {
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    throw new Error('gemini_unavailable');
+  }
+  const genai = getClient();
+  let lastError: unknown = null;
+
+  for (const modelId of FLASH_MODEL_CHAIN) {
+    try {
+      const genModel = genai.getGenerativeModel({
+        model: modelId,
+        systemInstruction: msg.system,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          maxOutputTokens,
+        },
+      });
+
+      const queue: string[] = [];
+      let resolveNext: (() => void) | null = null;
+      let finished = false;
+      let error: unknown = null;
+      let usage = { promptTokenCount: 0, candidatesTokenCount: 0 };
+
+      const streamResult = await genModel.generateContentStream(msg.user);
+
+      const wakeNext = () => {
+        const r = resolveNext;
+        resolveNext = null;
+        if (r) r();
+      };
+
+      const done = (async () => {
+        try {
+          for await (const chunk of streamResult.stream) {
+            const text = chunk.text();
+            if (text) {
+              queue.push(text);
+              wakeNext();
+            }
+            const u = chunk.usageMetadata;
+            if (u) {
+              usage = {
+                promptTokenCount: u.promptTokenCount ?? 0,
+                candidatesTokenCount: u.candidatesTokenCount ?? 0,
+              };
+            }
+          }
+          const finalResponse = await streamResult.response;
+          const finishReason = finalResponse.candidates?.[0]?.finishReason;
+          if (finishReason === 'MAX_TOKENS') {
+            error = new Error('gemini_response_truncated_max_tokens');
+          }
+        } catch (err) {
+          error = err;
+        } finally {
+          finished = true;
+          wakeNext();
+        }
+      })();
+
+      async function* iterator(): AsyncIterable<string> {
+        while (true) {
+          if (queue.length > 0) {
+            yield queue.shift() as string;
+            continue;
+          }
+          if (error) throw error;
+          if (finished) return;
+          await new Promise<void>((resolve) => {
+            resolveNext = resolve;
+          });
+        }
+      }
+
+      async function finish(): Promise<void> {
+        await done;
+        if (error) throw error;
+      }
+
+      return {
+        text: '',
+        inputTokens: usage.promptTokenCount,
+        outputTokens: usage.candidatesTokenCount,
+        model: modelId,
+        stream: wrapGeminiIterator(iterator(), finish),
+      };
+    } catch (err) {
+      lastError = err;
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      if (!isRetryableGeminiError(errorMsg)) {
+        throw err;
+      }
+      // Continue to next model in chain
+    }
+  }
+
+  throw lastError ?? new Error('gemini_all_models_exhausted');
+}
+
+async function* wrapGeminiIterator(
+  src: AsyncIterable<string>,
+  finish: () => Promise<void>,
+): AsyncIterable<string> {
+  try {
+    for await (const chunk of src) {
+      yield chunk;
+    }
+    await finish();
+  } catch (err) {
+    await finish().catch(() => undefined);
+    throw err;
+  }
+}
+
 export function isRetryableGeminiError(message: string): boolean {
   if (!message) return false;
   const lower = message.toLowerCase();
