@@ -76,23 +76,22 @@ A `GET /api/enhance` returns a cheap health check `{ status, endpoint, timestamp
 
 When adding a new provider: implement `call*`, add an entry to `FALLBACK_ORDER`, add an `AIModel` union member in `src/lib/types.ts`, and add an `envAvailable` case. Then add the new provider's API host to the CSP `connect-src` list in `src/middleware.ts`.
 
-## Persistence — three layers, keep them straight
+## Persistence — one Drizzle layer, one repo boundary
 
-The codebase is mid-migration from hand-written SQL to Drizzle ORM. There are **two parallel backends** and **one enforced import boundary**:
+Phase A of the foundation-hardening branch finished the migration from hand-written SQL to Drizzle ORM. The legacy `src/lib/db.ts` and its `queryOne/queryAll/queryRun` exports are gone; every application path goes through `src/lib/repos/`. There are still **two parallel backends** (sqlite + pg) and **one enforced import boundary**:
 
-1. **Legacy libSQL/Turso layer** — `src/lib/db.ts`. If `TURSO_DATABASE_URL` is set, uses libSQL over HTTP; otherwise creates `./data/app.db` (gitignored) and runs `ensureSchema` / `ensureBillingSchema` on first call. Exports `queryOne / queryAll / queryRun`. Still in active use for auth (`data.ts`), billing (`repos/payment.ts`), audit (`repos/audit.ts`), and session tables — these wrote SQL long before Drizzle arrived and have not been ported.
-2. **Drizzle ORM layer** — `src/lib/db/` directory:
-   - `index.ts` exports `getDialect()` (reads `DATABASE_DIALECT`, defaults to `sqlite`) and `getDb()` (returns either `client.sqlite` or `client.pg`).
+1. **Drizzle ORM layer** — `src/lib/drizzle/` directory:
+   - `index.ts` exports `getDialect()` (reads `DATABASE_DIALECT`, defaults to `sqlite`), `getDb()` (returns either the sqlite or pg client), and re-exports `getSqliteClient` / `getPgClient` for repos that need the typed query builder.
    - `schema.sqlite.ts` + `relations.sqlite.ts` define the SQLite schema.
    - `schema.pg.ts` + `relations.pg.ts` define the Postgres schema.
    - `schema.types.ts` holds the shared TS types.
    - `errors.ts` defines `RepoError` + `asRepoError()` — every repo throws these so callers can distinguish infra vs domain failures.
    - Migrations live in `drizzle/migrations.sqlite/` and `drizzle/migrations.pg/` (gitignored generation target — but currently committed for reproducibility). Note `drizzle/` is **excluded** from `tsconfig.json`, so `npm run typecheck` does not validate SQL / generated `schema.ts`. Run `npm run test:db` to check schema consistency instead.
-3. **Repo boundary** — `src/lib/repos/`. **This is the only place outside `src/lib/db/` allowed to import the Drizzle schema directly.** ESLint (`eslint.config.mjs`) enforces a `no-restricted-imports` rule that bans `@/lib/db/schema.sqlite`, `@/lib/db/schema.pg`, `@/lib/db/relations.*` from anywhere else (API routes, server components, scripts). Application code must call a repo function. Existing repos: `audit.ts`, `auth.ts`, `email.ts`, `like.ts`, `payment.ts`, `prompt.ts`, `session.ts`, `subscription.ts`, `team.ts`, `template.ts`, `user.ts`. They bridge the legacy `queryAll/queryOne/queryRun` API and the new Drizzle path.
+2. **Repo boundary** — `src/lib/repos/`. **This is the only place outside `src/lib/drizzle/` allowed to import the Drizzle schema directly.** ESLint (`eslint.config.mjs`) enforces a `no-restricted-imports` rule that bans `@/lib/drizzle/schema.sqlite`, `@/lib/drizzle/schema.pg`, `@/lib/drizzle/relations.*`, and the per-dialect client modules from anywhere else (API routes, server components, scripts). Application code must call a repo function. Existing repos: `api-keys.ts`, `audit.ts`, `community-queries.ts`, `data.ts` (auth + prompts), `marketplace-queries.ts`, `queries.ts`, `session.ts`, `subscriptions.ts`, `taxonomy.ts`, `teams-acl.ts`, `teams-activity.ts`, `templates-analytics.ts`.
 
 **Before adding new schema tables:** write the schema in **both** `schema.sqlite.ts` and `schema.pg.ts`, run `npm run db:gen` (generates migrations for both), commit the generated SQL, then add a repo function and call it from your route.
 
-`src/lib/data.ts` is a separate auth/session façade that wraps `db.ts` directly (legacy SQL path); it has its own `dataSignUp / dataSignIn / dataGetUser / …` exports. Read-side helper `src/lib/admin-queries.ts` still uses raw SQL against the legacy libSQL path (admin aggregate stats — not yet ported to Drizzle). All Phase A re-export shims (`queries.ts`, `community-queries.ts`, `taxonomy.ts`, `audit.ts`, `templates-analytics.ts`, `api-keys.ts`, `subscriptions.ts`) were deleted in batches 16–24 once their last callers moved to the repos.
+`src/lib/data.ts` is now a thin re-export shim from `./repos/data` (kept so the dozens of `import { dataGetUser } from '@/lib/data'` callers don't need touching). `src/lib/admin-queries.ts` and the per-domain read helpers (`community-queries`, `marketplace-queries`, `templates-analytics`, `taxonomy`, `queries`) live under `src/lib/repos/` and are fully on Drizzle.
 
 The `supabase/schema.sql` Postgres schema (with RLS policies and `on_auth_user_created` trigger) is **not** wired into the active DB — it exists for the hosted auth + gallery feature on a separate deployment.
 

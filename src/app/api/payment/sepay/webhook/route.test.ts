@@ -1,16 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockQueryOne = vi.fn();
-const mockQueryRun = vi.fn();
-
-vi.mock('@/lib/db', () => ({
-  db: { ready: vi.fn().mockResolvedValue(undefined) },
-  queryRun: (sql: string, args: unknown[]) => mockQueryRun(sql, args),
-  queryOne: (sql: string, args: unknown[]) => mockQueryOne(sql, args),
-  queryAll: vi.fn().mockResolvedValue([]),
-  ensureVnpaySchema: vi.fn().mockResolvedValue(undefined),
-}));
-
 const mockMarkSucceeded = vi.fn();
 const mockMarkFailed = vi.fn();
 const mockGetSale = vi.fn();
