@@ -7,6 +7,7 @@ import {
   enhanceEvents,
 } from '@/lib/drizzle/schema.sqlite';
 import { sendEmail, isResendConfigured, weeklyDigestEmail } from '@/lib/email';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -37,15 +38,9 @@ export async function GET(_req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. Bearer auth
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  // 1. Bearer auth (fails-closed in production via requireCronAuth).
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
 
   // 2. Compute the cutoff

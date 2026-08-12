@@ -43,6 +43,7 @@ import {
 import { generateInvoiceNumber, formatVatInvoice } from '@/lib/invoice';
 import { sendEmail, isResendConfigured } from '@/lib/email';
 import { logAudit } from '@/lib/repos/audit';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -88,15 +89,9 @@ export async function GET(_req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. CRON_SECRET bearer auth.
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  // 1. CRON_SECRET bearer auth (fails-closed in production).
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
   // 2. Pull every active paid subscription. Limit to pro/team — free has
   //    no monthly charge so issuing an invoice for it would always be a

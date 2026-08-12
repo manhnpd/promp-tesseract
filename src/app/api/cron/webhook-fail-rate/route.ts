@@ -42,6 +42,7 @@ import { captureServer } from '@/lib/observability.server';
 import { sendEmail, webhookFailRateAlertEmail } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
 import { logAudit, listAuditPaginated } from '@/lib/repos/audit';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -88,15 +89,9 @@ export async function GET(_req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. Bearer auth (same pattern as usage-alert).
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : auth;
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  // 1. Bearer auth (fails-closed in production via requireCronAuth).
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
   const thresholds = loadThresholds();
   const cutoff = new Date(Date.now() - WINDOW_HOURS * 60 * 60_000).toISOString();

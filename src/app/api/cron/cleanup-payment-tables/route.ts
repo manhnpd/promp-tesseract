@@ -25,6 +25,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { and, eq, lt } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 import {
   vietqrPayments,
   processedEvents,
@@ -39,15 +40,8 @@ const NINETY_DAYS_MS = 90 * 24 * 60 * 60_000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60_000;
 
 export async function POST(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied =
-      auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : auth;
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
   const dbClient = getSqliteClient();
 

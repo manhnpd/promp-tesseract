@@ -18,6 +18,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
 import { sendEmail, isResendConfigured, quotaWarningEmail } from '@/lib/email';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,16 +41,9 @@ function daysUntil(resetAtIso: string): number {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. Auth: require Bearer <CRON_SECRET> when secret is configured.
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied =
-      auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : auth;
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  // 1. Auth: require Bearer <CRON_SECRET> (fails-closed in production).
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
   // 2. Load users in the warning band: >= 85% but < 100% of quota.
   // (Drizzle handles its own init; the legacy `db.ready()` call is
