@@ -6,14 +6,20 @@
  * instance setups fall back to the in-memory Map so the app stays
  * self-contained and prevents accidental double-billing on refreshes.
  *
+ * Phase E4: the underlying backend is now abstracted behind `@/lib/kv`. The
+ * default behaviour is unchanged (Upstash when configured, in-memory
+ * otherwise), but operators can flip `KV_BACKEND=vercel|cloudflare|memory`
+ * to migrate without touching code.
+ *
  * The in-memory layer remains the source of truth for the "fast path"
- * even when Upstash is configured — Upstash is consulted for a read first
- * (cross-instance hits), then the local Map, then we write-through to both
- * on a miss. This avoids hammering Upstash on the hot path while still
- * sharing cache state across instances.
+ * even when a remote backend is configured — the remote is consulted for a
+ * read first (cross-instance hits), then the local Map, then we write-
+ * through to both on a miss. This avoids hammering the backend on the hot
+ * path while still sharing cache state across instances.
  */
 
 import { hashString } from './utils';
+import { getKv, type KvClient } from './kv';
 
 interface CacheEntry {
   value: unknown;
@@ -24,71 +30,59 @@ const store = new Map<string, CacheEntry>();
 const TTL_MS = 1000 * 60 * 60 * 24; // 24h
 const MAX_ENTRIES = 5000;
 
-/** True iff both UPSTASH_REDIS_REST_URL and _TOKEN are set. */
+/**
+ * Back-compat helper: returns true iff the active KV backend is Upstash
+ * AND its env vars are set. Other backends (Vercel, Cloudflare) are
+ * surfaced through `@/lib/kv` directly.
+ *
+ * @deprecated Prefer reading the active backend from `@/lib/kv`'s
+ * `resolveKvBackendName()`. Kept for the existing `/api/health` payload
+ * shape so monitoring doesn't break on a Vercel-KV migration.
+ */
 export function isUpstashConfigured(): boolean {
-  return !!process.env.UPSTASH_REDIS_REST_URL && !!process.env.UPSTASH_REDIS_REST_TOKEN;
+  return getKv().backend === 'upstash';
 }
 
 /**
- * True iff we're in production but Upstash is not configured — i.e. the
- * cache is silently falling back to per-instance in-memory storage.
- * Multi-instance deploys will then have inconsistent caches until the
- * env vars are set.
+ * True iff we're in production but no remote KV backend is configured —
+ * the cache is silently falling back to per-instance in-memory storage.
+ * Multi-instance deploys will then have inconsistent caches.
  */
 let _prodDegradedWarned = false;
 export function isCacheDegradedInProd(): boolean {
-  return process.env.NODE_ENV === 'production' && !isUpstashConfigured();
+  if (process.env.NODE_ENV !== 'production') return false;
+  const backend = getKv().backend;
+  return backend === 'memory';
 }
 
 function warnProdDegradedOnce(): void {
   if (_prodDegradedWarned) return;
   _prodDegradedWarned = true;
+  const backend = getKv().backend;
   console.warn(
-    '[cache] UPSTASH_REDIS_REST_URL/TOKEN not set in production. ' +
+    `[cache] KV_BACKEND=${backend} but no remote KV configured in production. ` +
       'Falling back to per-instance in-memory cache — repeated requests ' +
       'across regions/instances will miss the cache. Set the env vars in ' +
       'the Vercel dashboard to fix.',
   );
 }
 
-async function upstashGet<T>(key: string): Promise<T | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-
+async function kvGet<T>(kv: KvClient, key: string): Promise<T | null> {
+  // In-memory backend doesn't need a network round-trip — skip it.
+  if (kv.backend === 'memory') return null;
   try {
-    const res = await fetch(`${url}/get/${encodeURIComponent(key)}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { result?: string | null };
-    if (!json.result) return null;
-    return JSON.parse(json.result) as T;
+    return await kv.get<T>(key);
   } catch {
     // Silent: in-memory layer still serves as the source of truth.
     return null;
   }
 }
 
-async function upstashSet(key: string, value: unknown): Promise<void> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return;
-
-  try {
-    const ttlSec = Math.floor(TTL_MS / 1000);
-    const payload = encodeURIComponent(JSON.stringify(value));
-    await fetch(
-      `${url}/set/${encodeURIComponent(key)}/${payload}?EX=${ttlSec}`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    );
-  } catch {
-    // Silent: write-through failures don't break the local layer.
-  }
+async function kvSet(kv: KvClient, key: string, value: unknown): Promise<void> {
+  if (kv.backend === 'memory') return;
+  // Fire-and-forget — never await the remote write so the caller stays
+  // fast even if the backend is slow.
+  void kv.set(key, value, Math.floor(TTL_MS / 1000)).catch(() => undefined);
 }
 
 /** Cache key = sha256(normalized-prompt + model + framework + granularity + language) */
@@ -127,15 +121,16 @@ function memorySet(key: string, value: unknown): void {
 }
 
 /**
- * Read-through cache: Upstash first (cross-instance), then in-memory.
- * In production without Upstash, logs a one-time warning and serves from
- * memory only.
+ * Read-through cache: remote KV first (cross-instance), then in-memory.
+ * In production without a remote backend, logs a one-time warning and
+ * serves from memory only.
  */
 export async function getCached<T = unknown>(key: string): Promise<T | null> {
   if (isCacheDegradedInProd()) warnProdDegradedOnce();
 
-  if (isUpstashConfigured()) {
-    const remote = await upstashGet<T>(key);
+  const kv = getKv();
+  if (kv.backend !== 'memory') {
+    const remote = await kvGet<T>(kv, key);
     if (remote !== null) {
       // Warm the local layer so subsequent reads in this instance skip
       // the network round-trip.
@@ -148,17 +143,17 @@ export async function getCached<T = unknown>(key: string): Promise<T | null> {
 }
 
 /**
- * Write-through cache: persists to both Upstash (when configured) and the
- * in-memory Map so the next read in any instance sees the fresh value.
+ * Write-through cache: persists to both the KV backend (when configured)
+ * and the in-memory Map so the next read in any instance sees the fresh
+ * value.
  */
 export async function setCached(key: string, value: unknown): Promise<void> {
   if (isCacheDegradedInProd()) warnProdDegradedOnce();
 
   memorySet(key, value);
 
-  if (isUpstashConfigured()) {
-    // Fire-and-forget — never await the remote write so the caller stays
-    // fast even if Upstash is slow.
-    void upstashSet(key, value);
+  const kv = getKv();
+  if (kv.backend !== 'memory') {
+    void kvSet(kv, key, value);
   }
 }

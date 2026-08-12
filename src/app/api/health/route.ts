@@ -36,6 +36,7 @@ import { sql } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
 import { isCacheDegradedInProd } from '@/lib/cache';
 import { isRateLimitDegradedInProd, isUpstashConfigured } from '@/lib/ratelimit';
+import { getKv, type KvBackendName } from '@/lib/kv';
 import type { AIModel } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -91,12 +92,31 @@ interface CronCheck extends CheckResult {
  * Upstash is a misconfiguration we want to be loud about — `ok: false,
  * degraded_in_prod: true` so monitoring surfaces it and the route still
  * serves from the in-memory fallback.
+ *
+ * Phase E4: kept for backwards compatibility with existing monitoring
+ * alerts. The new generic `kv` check (below) supersedes this for fresh
+ * deployments that pick a non-Upstash backend.
  */
 interface RedisCheck extends CheckResult {
   ok: boolean;
   configured: boolean;
   degraded_in_prod: boolean;
   latency_ms?: number;
+  error?: string;
+}
+
+/**
+ * Phase E4: KV backend abstraction. `backend` is the resolved name
+ * (`upstash` / `vercel` / `cloudflare` / `memory`), `healthy` is the
+ * result of a cheap self-check against the active backend. Operators
+ * alerting on Redis health can keep their existing alerts; `kv` is the
+ * new generic view that survives a Vercel KV migration.
+ */
+interface KvCheck extends CheckResult {
+  ok: boolean;
+  backend: KvBackendName;
+  healthy: boolean;
+  label: string;
   error?: string;
 }
 
@@ -139,6 +159,36 @@ async function checkRedis(): Promise<RedisCheck> {
     degraded_in_prod: false,
     latency_ms,
     error: result.error,
+  };
+}
+
+/**
+ * Phase E4: cheap health probe against the active KV backend. The probe
+ * is bounded by `REDIS_PROBE_TIMEOUT_MS` so a slow backend can't block
+ * the whole health response. In-memory is always healthy.
+ */
+async function checkKv(): Promise<KvCheck> {
+  const kv = getKv();
+  const start = Date.now();
+  const probe = kv.healthy();
+  const result = await withTimeout(probe, REDIS_PROBE_TIMEOUT_MS, 'kv');
+  const latency_ms = Date.now() - start;
+  const healthy = result.ok && Boolean(result.value);
+  if (healthy) {
+    return {
+      ok: true,
+      backend: kv.backend,
+      healthy: true,
+      label: kv.label,
+    };
+  }
+  return {
+    ok: false,
+    backend: kv.backend,
+    healthy: false,
+    label: kv.label,
+    latency_ms,
+    error: result.ok ? 'kv_healthy_returned_false' : result.error,
   };
 }
 
@@ -335,21 +385,30 @@ export async function GET() {
     ? await checkAiLiveProbes()
     : checkAiProviders();
 
-  const [dbCheck, edgeCheck, cronCheck, redisCheck, cacheCheck] = await Promise.all([
+  const [dbCheck, edgeCheck, cronCheck, redisCheck, cacheCheck, kvCheck] = await Promise.all([
     checkDb(),
     Promise.resolve(checkEdgeRuntime()),
     Promise.resolve(checkCron()),
     checkRedis(),
     Promise.resolve(checkCache()),
+    checkKv(),
   ]);
 
+  // Phase E4: when the active KV backend is remote (not memory), the kv
+  // check is the source of truth for shared-state health. Memory is
+  // always healthy and is excluded from the overall `ok` aggregate so a
+  // dev / single-instance deployment doesn't get penalised for picking
+  // the in-memory fallback. The legacy `redis` check is still respected
+  // so existing monitoring keeps working during the transition.
+  const kvIsRemote = kvCheck.backend !== 'memory';
   const allOk =
     dbCheck.ok &&
     edgeCheck.ok &&
     aiCheck.ok &&
     cronCheck.ok &&
     redisCheck.ok &&
-    cacheCheck.ok;
+    cacheCheck.ok &&
+    (!kvIsRemote || kvCheck.ok);
   const body = {
     ok: allOk,
     version: APP_VERSION,
@@ -362,6 +421,7 @@ export async function GET() {
       cron: cronCheck,
       redis: redisCheck,
       cache: cacheCheck,
+      kv: kvCheck,
     },
   };
 
