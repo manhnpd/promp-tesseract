@@ -150,4 +150,15 @@ These live alongside the enhance pipeline and are easy to miss:
 - `next.config.mjs` sets `experimental.serverActions.bodySizeLimit: '2mb'` for batch uploads.
 - Cache key includes `persona` and `outputFormat` — changing those parameters in the UI misses cache as expected, but do not remove fields from the key without considering stale hits.
 - Vietnamese is the default language for the enhance response unless `language: 'en'` is passed.
+- UI primary locale is `getPrimaryLocale()` from `@/lib/i18n-dict` — env-driven via `I18N_PRIMARY` (`vi` | `en`), defaulting to `vi`. Flip without code change.
 - Repo functions must throw `RepoError` (from `@/lib/db/errors`) for any DB-side failure — wrap raw errors via `asRepoError()` so callers can distinguish infra failures from domain errors.
+
+## Phase status (per `PhanTich_DuAn_PrompTesseract.pdf`)
+
+The PDF roadmap lays out 5 phases. Status as of this branch:
+
+- **Phase A — Foundation hardening**: ✅ DONE. DB migrated to Drizzle (db.ts deleted, all consumers ported), `continue-on-error` gone from CI, Upstash Redis required in prod for cache + rate-limit, `repos/subscriptions.ts` coverage ≥80%, Google API key rotated out of `.env.example`, gitleaks CI active, webhook fail-rate cron at `7 * * * *`.
+- **Phase B — Reliability & monitoring**: ✅ DONE. Sentry source maps + release tagging, `/api/health` deep-check with opt-in live AI probes (`HEALTH_AI_LIVE_PROBE=true`), AI cost dashboard aggregation, daily budget alert cron at `13 */4 * * *`.
+- **Phase C — Growth features**: ✅ DONE (3/5 items). `/api/chain` productized with 17 tests + i18n fix, `/for/[topic]` SEO gained JSON-LD + Twitter Card, gallery template metadata already complete (155/155 backfilled). Chrome extension deferred (cross-codebase new project), Batch UX already had progress feedback.
+- **Phase D — Monetization expansion**: ✅ DONE. Team ACL UI gained role badges + "Bạn" indicator on `/teams/[id]`, `/api/v1/keys` docs already at `/docs/api`, automated dunning cron at `23 */12 * * *` (was admin-only manual).
+- **Phase E — Scale & international**: ⚠️ PARTIAL. `I18N_PRIMARY` env flip enables English-first rollout. Stripe Tax / multi-currency **deferred** — Stripe is not integrated (only VN gateways). HLS streaming **deferred** — enhance responses are short JSON. Edge KV migration **deferred** — current Upstash path works; switch to Vercel KV when monthly volume crosses 1M requests.
