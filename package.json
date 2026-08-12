@@ -51,6 +51,7 @@
     "recharts": "^2.15.0",
     "resend": "^6.17.1",
     "server-only": "^0.0.1",
+    "stripe": "^22.5.0",
     "swagger-ui-react": "^5.32.9",
     "tailwind-merge": "^2.6.0",
     "zod": "^3.25.76"

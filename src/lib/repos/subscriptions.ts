@@ -336,7 +336,7 @@ export async function resetPaymentFailed(userId: number): Promise<void> {
 /* ====================================================================== */
 
 export async function isWebhookEventProcessed(
-  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
+  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso' | 'stripe',
   eventId: string,
 ): Promise<boolean> {
   const db = getSqliteClient();
@@ -354,7 +354,7 @@ export async function isWebhookEventProcessed(
 }
 
 export async function recordWebhookEvent(
-  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso',
+  gateway: 'payos' | 'momo' | 'vnpay' | 'sepay' | 'casso' | 'stripe',
   eventId: string,
   type: string,
 ): Promise<void> {
