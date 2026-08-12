@@ -187,6 +187,9 @@ const VI: Dict = {
   'enhance.test': 'Test prompt này',
   'enhance.framework': 'Framework',
   'enhance.model': 'Model AI',
+  // Phase C (chain): prompt chaining title + description for metadata
+  'chain.title': 'Tách prompt phức tạp thành sub-tasks',
+  'chain.description': 'AI tự động decompose prompt phức tạp thành chuỗi 2-5 sub-tasks có thứ tự, mỗi sub-task là 1 prompt độc lập có thể chạy riêng.',
   'enhance.granularity': 'Granularity',
   'enhance.language': 'Output language',
   'enhance.outputFormat': 'Output format',
@@ -498,6 +501,9 @@ const EN: Dict = {
   'enhance.test': 'Test this prompt',
   'enhance.framework': 'Framework',
   'enhance.model': 'AI model',
+  // Phase C (chain): prompt chaining title + description for metadata
+  'chain.title': 'Decompose complex prompts into sub-tasks',
+  'chain.description': 'AI automatically decomposes a complex prompt into a chain of 2-5 ordered sub-tasks, each runnable as an independent prompt.',
   'enhance.granularity': 'Granularity',
   'enhance.language': 'Output language',
   'enhance.outputFormat': 'Output format',
