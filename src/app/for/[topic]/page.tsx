@@ -150,6 +150,11 @@ export async function generateMetadata({
       type: 'website',
       url: `${APP_URL}/for/${topic}`,
     },
+    twitter: {
+      card: 'summary_large_image',
+      title: t.title,
+      description: t.subtitle,
+    },
     alternates: { canonical: `${APP_URL}/for/${topic}` },
   };
 }
@@ -177,6 +182,38 @@ export default async function ForTopicPage({
 
   return (
     <>
+      {/* Phase C (SEO): JSON-LD structured data — WebPage + FAQPage so
+          Google rich snippets can render the example prompts directly in
+          search results. Article schema helps long-form content rank for
+          niche queries (marketers / developers / teachers). */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([
+            {
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: t.title,
+              description: t.subtitle,
+              url: `${APP_URL}/for/${topic}`,
+              inLanguage: 'vi',
+              isPartOf: { '@type': 'WebSite', name: 'PrompTesseract', url: APP_URL },
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: t.examples.map((ex) => ({
+                '@type': 'Question',
+                name: ex,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: `Paste prompt "${ex}" vào PrompTesseract để nhận bản tối ưu theo framework ${t.title.replace('Tối ưu prompt cho ', '')}.`,
+                },
+              })),
+            },
+          ]),
+        }}
+      />
       <Header />
       <main>
         <section className="border-b border-border/40 bg-gradient-to-b from-primary/5 to-transparent">
