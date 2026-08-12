@@ -1,8 +1,32 @@
 import bundleAnalyzer from '@next/bundle-analyzer';
+import { withSentryConfig } from '@sentry/nextjs';
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: globalThis.process?.env.ANALYZE === 'true',
 });
+
+// Phase B (B1): wire Sentry source-map upload + release tracking.
+// `withSentryConfig` injects the Sentry webpack plugin so production
+// stack traces are deobfuscated. The plugin is a no-op when
+// SENTRY_AUTH_TOKEN is missing — local builds skip upload silently.
+const sentryBuildTimeOptions = {
+  // Suppress tree-shaking warnings for known browser globals — Sentry
+  // pulls in some node-ish helpers that Next warns about.
+  silent: !globalThis.process?.env.CI,
+  // Don't hide source maps from the client bundle. We need them in
+  // production for Sentry to symbolicate crashes; the maps are only
+  // uploaded to Sentry (not served to visitors) by default.
+  hideSourceMaps: true,
+  // Tag every event with the deploy commit so Sentry can group crashes
+  // by release. Vercel exposes VERCEL_GIT_COMMIT_SHA; fallback to
+  // "local" so dev builds still produce a valid release string.
+  release: {
+    name: globalThis.process?.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
+  },
+  // Strip the Sentry SDK logs from the production server bundle unless
+  // SENTRY_DEBUG is explicitly enabled — they can leak DSNs otherwise.
+  disableLogger: globalThis.process?.env.NODE_ENV === 'production' && !globalThis.process?.env.SENTRY_DEBUG,
+};
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -78,4 +102,4 @@ const nextConfig = {
   },
 };
 
-export default withBundleAnalyzer(nextConfig);
+export default withSentryConfig(withBundleAnalyzer(nextConfig), sentryBuildTimeOptions);

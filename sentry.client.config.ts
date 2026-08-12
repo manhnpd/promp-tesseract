@@ -15,5 +15,8 @@ if (dsn) {
     environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV,
     // Don't send events in development — noise.
     enabled: process.env.NODE_ENV === 'production',
+    // Phase B (B1): same release tagging as server/edge so client
+    // crashes group with their deploy commit in the Sentry UI.
+    release: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? process.env.NEXT_PUBLIC_SENTRY_RELEASE ?? 'local',
   });
 }

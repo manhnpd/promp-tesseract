@@ -12,6 +12,10 @@ if (dsn) {
     tracesSampleRate: 0.1,
     environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
     enabled: process.env.NODE_ENV === 'production',
+    // Phase B (B1): tag every event with the deploy commit so Sentry
+    // can group crashes by release. VERCEL_GIT_COMMIT_SHA is set by
+    // Vercel on every deployment; local builds use "local".
+    release: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.SENTRY_RELEASE ?? 'local',
     // Server-side breadcrumbs for our funnel events (enhance_started,
     // payment_completed) so the Sentry timeline shows them.
     beforeBreadcrumb(breadcrumb) {

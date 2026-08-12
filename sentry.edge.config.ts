@@ -9,5 +9,8 @@ if (dsn) {
     tracesSampleRate: 0.1,
     environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
     enabled: process.env.NODE_ENV === 'production',
+    // Phase B (B1): mirror the server release tagging so middleware
+    // errors line up with the same deploy in the Sentry UI.
+    release: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.SENTRY_RELEASE ?? 'local',
   });
 }
