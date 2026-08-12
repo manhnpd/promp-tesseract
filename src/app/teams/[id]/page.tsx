@@ -1,7 +1,7 @@
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
 import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
-import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon } from 'lucide-react';
+import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon, Crown, Shield } from 'lucide-react';
 import { MemberActionsMenuLazy } from '@/components/teamsLazy/MemberActionsMenuLazy';
 import { CancelInviteButtonLazy } from '@/components/teamsLazy/CancelInviteButtonLazy';
 import { ActivityFeedLazy } from '@/components/teamsLazy/ActivityFeedLazy';
@@ -157,7 +157,18 @@ export default async function TeamDetailPage({ params }: Params) {
             {members.map((m) => (
               <li key={m.user_id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">{m.name ?? m.email}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{m.name ?? m.email}</span>
+                    {/* Phase D (D1): role badge — surfaces ACL state at a
+                        glance so the current user can see who has what
+                        authority without opening the action menu. */}
+                    <RoleBadge role={m.role} />
+                    {Number(m.user_id) === Number(user.id) ? (
+                      <span className="rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                        Bạn
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="truncate text-xs text-muted-foreground">{m.email}</div>
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -241,4 +252,67 @@ export default async function TeamDetailPage({ params }: Params) {
       <LandingFooter />
     </>
   );
+}
+
+/**
+ * Phase D (D1): role badge — small visual indicator of a team member's
+ * authority level so users can see at a glance who has what power
+ * without opening the per-row action menu.
+ *
+ *   owner  → amber, crown icon (full control, can transfer + delete)
+ *   admin  → violet, shield icon (can manage members + invites)
+ *   member → neutral (can read + write)
+ *   viewer → muted (read-only)
+ */
+function RoleBadge({ role }: { role: string }) {
+  switch (role) {
+    case 'owner':
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300"
+          title="Owner — toàn quyền quản lý team"
+          aria-label="Owner"
+        >
+          <Crown className="h-3 w-3" />
+          Owner
+        </span>
+      );
+    case 'admin':
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300"
+          title="Admin — quản lý thành viên, lời mời, prompts"
+          aria-label="Admin"
+        >
+          <Shield className="h-3 w-3" />
+          Admin
+        </span>
+      );
+    case 'member':
+      return (
+        <span
+          className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+          title="Member — đọc + viết"
+          aria-label="Member"
+        >
+          Member
+        </span>
+      );
+    case 'viewer':
+      return (
+        <span
+          className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+          title="Viewer — chỉ đọc"
+          aria-label="Viewer"
+        >
+          Viewer
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {role}
+        </span>
+      );
+  }
 }
