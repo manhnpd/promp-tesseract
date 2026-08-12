@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     outputFormat: 'metadata',
     persona: 'metadata',
   });
-  const cached = getCached(cacheK);
+  const cached = await getCached(cacheK);
   if (cached) {
     return NextResponse.json({ ...cached, cached: true }, {
       headers: {
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
     tokensUsed: totalTokens,
     createdAt: new Date().toISOString(),
   };
-  setCached(cacheK, response);
+  await setCached(cacheK, response);
 
   return NextResponse.json(response, {
     headers: {

@@ -190,7 +190,7 @@ describe('POST /api/enhance', () => {
       resetInSec: 86400,
     });
     mockDetectSensitive.mockReturnValue([]);
-    mockGetCached.mockReturnValue(null);
+    mockGetCached.mockResolvedValue(null);
     mockCallWithFallback.mockResolvedValue(defaultSuccessResponse());
     mockParseResponse.mockReturnValue({
       enhanced: 'You are a helpful assistant.',
@@ -298,7 +298,7 @@ describe('POST /api/enhance', () => {
   });
 
   it('6. cache: HIT short-circuits — LLM NOT called, X-Cache: HIT', async () => {
-    mockGetCached.mockReturnValue({
+    mockGetCached.mockResolvedValue({
       enhanced: 'cached answer',
       changes: [],
       quality: { clarity: 80 },

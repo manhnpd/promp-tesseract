@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
     outputFormat: body.outputFormat ?? 'markdown',
     persona: body.persona ?? 'general',
   });
-  const cached = getCached<EnhanceResponse>(cacheK);
+  const cached = await getCached<EnhanceResponse>(cacheK);
   if (cached) {
     return NextResponse.json(cached, {
       headers: {
@@ -351,7 +351,7 @@ export async function POST(req: NextRequest) {
     };
   }
 
-  setCached(cacheK, response);
+  await setCached(cacheK, response);
 
   // S5 (analytics): enhance_completed for anonymous users. The
   // authenticated path already emitted this from inside the

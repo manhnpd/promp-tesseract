@@ -34,6 +34,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { getSqliteClient } from '@/lib/drizzle';
+import { isCacheDegradedInProd } from '@/lib/cache';
 import { isRateLimitDegradedInProd, isUpstashConfigured } from '@/lib/ratelimit';
 import type { AIModel } from '@/lib/types';
 
@@ -208,6 +209,24 @@ function checkCron(): CronCheck {
   return { ok: true, last_run: null, ...(hasSchedule ? {} : { ok: true, dev: true }) };
 }
 
+/**
+ * Phase A (sub-task #2): the cache layer falls back to per-instance
+ * in-memory storage when Upstash isn't configured. In production that
+ * means repeated requests across regions/instances miss the cache.
+ * Surface this with `degraded_in_prod: true` so monitoring can alert;
+ * overall `ok` mirrors the rate-limit redis check (false in prod when
+ * not configured).
+ */
+function checkCache(): RedisCheck {
+  const configured = isUpstashConfigured();
+  const degraded = isCacheDegradedInProd();
+  return {
+    ok: !degraded,
+    configured,
+    degraded_in_prod: degraded,
+  };
+}
+
 // Touched so the TS compiler keeps the AIModel import alive — providers
 // (claude / openai / gemini) are referenced by env var name above, but
 // the AIModel union is the contract we want to keep in sync if someone
@@ -216,15 +235,22 @@ const _providerModelIds: AIModel[] = ['claude-haiku', 'gpt-4o-mini', 'gemini-fla
 void _providerModelIds;
 
 export async function GET() {
-  const [dbCheck, edgeCheck, aiCheck, cronCheck, redisCheck] = await Promise.all([
+  const [dbCheck, edgeCheck, aiCheck, cronCheck, redisCheck, cacheCheck] = await Promise.all([
     checkDb(),
     Promise.resolve(checkEdgeRuntime()),
     Promise.resolve(checkAiProviders()),
     Promise.resolve(checkCron()),
     checkRedis(),
+    Promise.resolve(checkCache()),
   ]);
 
-  const allOk = dbCheck.ok && edgeCheck.ok && aiCheck.ok && cronCheck.ok && redisCheck.ok;
+  const allOk =
+    dbCheck.ok &&
+    edgeCheck.ok &&
+    aiCheck.ok &&
+    cronCheck.ok &&
+    redisCheck.ok &&
+    cacheCheck.ok;
   const body = {
     ok: allOk,
     version: APP_VERSION,
@@ -236,6 +262,7 @@ export async function GET() {
       ai_providers: aiCheck,
       cron: cronCheck,
       redis: redisCheck,
+      cache: cacheCheck,
     },
   };
 
