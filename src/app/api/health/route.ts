@@ -66,6 +66,17 @@ interface AiProvidersCheck extends CheckResult {
   ok: boolean;
   configured: string[];
   missing: string[];
+  /**
+   * Phase B (B2): when `HEALTH_AI_LIVE_PROBE=true`, this object contains
+   * per-provider latency + error from a minimal real call. Otherwise
+   * the value is `"disabled"` and we only report env-key presence.
+   */
+  live_probes?: 'disabled' | 'disabled_no_keys' | Array<{
+    name: string;
+    ok: boolean;
+    latency_ms?: number;
+    error?: string;
+  }>;
 }
 
 interface CronCheck extends CheckResult {
@@ -196,8 +207,9 @@ function checkAiProviders(): AiProvidersCheck {
   else missing.push('gemini');
   // The app refuses to serve /api/enhance when no provider is configured
   // (see provider.ts). Treat zero-configured as a real failure so the
-  // probe surfaces it before a user hits 502.
-  return { ok: configured.length > 0, configured, missing };
+  // probe surfaces it before a user hits 502. Phase B (B2) opt-in live
+  // probes via HEALTH_AI_LIVE_PROBE=true — see checkAiLiveProbes.
+  return { ok: configured.length > 0, configured, missing, live_probes: 'disabled' };
 }
 
 function checkCron(): CronCheck {
@@ -227,6 +239,86 @@ function checkCache(): RedisCheck {
   };
 }
 
+/**
+ * Phase B (B2): when HEALTH_AI_LIVE_PROBE=true, actually call each
+ * configured provider with a 5-token "ok" prompt to verify the key
+ * works end-to-end. Off by default because each probe costs a fraction
+ * of a cent — flip it on for deep checks (scheduled monitors) and
+ * leave it off for high-frequency probes (CDN edge).
+ *
+ * Each provider runs in parallel with its own 5s timeout so a slow
+ * upstream can't block the whole health response.
+ */
+const AI_PROBE_TIMEOUT_MS = 5000;
+
+async function checkAiLiveProbes(): Promise<AiProvidersCheck> {
+  // Mirror the envAvailable() switch from src/lib/ai/provider.ts.
+  const configured: string[] = [];
+  if (process.env.ANTHROPIC_API_KEY) configured.push('claude');
+  if (process.env.OPENAI_API_KEY) configured.push('openai');
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) configured.push('gemini');
+
+  if (configured.length === 0) {
+    return {
+      ok: false,
+      configured: [],
+      missing: ['claude', 'openai', 'gemini'],
+      live_probes: 'disabled_no_keys',
+    };
+  }
+
+  // Lazy-import to keep this off the cold-start path when the flag is
+  // unset. The SDKs are heavy (especially @anthropic-ai/sdk) and we
+  // don't want them loaded just because a probe checks env keys.
+  const results = await Promise.all(
+    configured.map(async (name) => {
+      const start = Date.now();
+      try {
+        const probe = (async () => {
+          const { callWithFallback } = await import('@/lib/ai/provider');
+          // Force the specific provider by setting DEFAULT_MODEL just
+          // for this call — envAvailable() in provider.ts reads the
+          // env at call time, so we override per-provider via the
+          // preferredModel arg. Send a minimal prompt with a tight
+          // maxOutputTokens cap to keep probe cost under 1¢ per call.
+          const r = await callWithFallback({
+            system: 'You are a health check.',
+            user: 'ok',
+            preferredModel:
+              name === 'claude'
+                ? 'claude-haiku'
+                : name === 'openai'
+                  ? 'gpt-4o-mini'
+                  : 'gemini-flash',
+            maxOutputTokens: 5,
+          });
+          if (!r.text) throw new Error('empty_response');
+        })();
+        const result = await withTimeout(probe, AI_PROBE_TIMEOUT_MS, `ai_${name}`);
+        if (result.ok) {
+          return { name, ok: true, latency_ms: Date.now() - start };
+        }
+        return { name, ok: false, error: result.error, latency_ms: Date.now() - start };
+      } catch (err) {
+        return {
+          name,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+          latency_ms: Date.now() - start,
+        };
+      }
+    }),
+  );
+
+  const allOk = results.every((r) => r.ok);
+  return {
+    ok: allOk,
+    configured,
+    missing: ['claude', 'openai', 'gemini'].filter((p) => !configured.includes(p)),
+    live_probes: results,
+  };
+}
+
 // Touched so the TS compiler keeps the AIModel import alive — providers
 // (claude / openai / gemini) are referenced by env var name above, but
 // the AIModel union is the contract we want to keep in sync if someone
@@ -235,10 +327,17 @@ const _providerModelIds: AIModel[] = ['claude-haiku', 'gpt-4o-mini', 'gemini-fla
 void _providerModelIds;
 
 export async function GET() {
-  const [dbCheck, edgeCheck, aiCheck, cronCheck, redisCheck, cacheCheck] = await Promise.all([
+  // Phase B (B2): when HEALTH_AI_LIVE_PROBE=true, actually call each
+  // configured provider with a 5-token "ok" prompt to verify the key
+  // works end-to-end. Off by default — flag is for scheduled deep
+  // monitors, not high-frequency CDN-edge probes.
+  const aiCheck = process.env.HEALTH_AI_LIVE_PROBE === 'true'
+    ? await checkAiLiveProbes()
+    : checkAiProviders();
+
+  const [dbCheck, edgeCheck, cronCheck, redisCheck, cacheCheck] = await Promise.all([
     checkDb(),
     Promise.resolve(checkEdgeRuntime()),
-    Promise.resolve(checkAiProviders()),
     Promise.resolve(checkCron()),
     checkRedis(),
     Promise.resolve(checkCache()),
