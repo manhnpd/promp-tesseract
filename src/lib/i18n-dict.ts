@@ -5,6 +5,26 @@
 
 export type Locale = 'vi' | 'en';
 
+/**
+ * Phase E (E1): the primary locale is the one the server falls back
+ * to when neither the `pt_lang` cookie nor the `Accept-Language`
+ * header names a supported language. The default is `'vi'` because
+ * PrompTesseract ships primarily to the Vietnamese market.
+ *
+ * To go global without a code change, set `I18N_PRIMARY=en` in the
+ * deployment env (Vercel project settings). The client-side
+ * `useT()` hook also reads this on first paint via localStorage so
+ * the same flip propagates without a hard refresh.
+ *
+ * We read this lazily via a getter so unit tests can override
+ * `process.env.I18N_PRIMARY` between cases without resetting the
+ * module loader.
+ */
+export function getPrimaryLocale(): Locale {
+  const v = process.env.I18N_PRIMARY;
+  return v === 'en' ? 'en' : 'vi';
+}
+
 export function isLocale(v: unknown): v is Locale {
   return v === 'vi' || v === 'en';
 }
