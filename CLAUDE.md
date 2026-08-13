@@ -76,23 +76,22 @@ A `GET /api/enhance` returns a cheap health check `{ status, endpoint, timestamp
 
 When adding a new provider: implement `call*`, add an entry to `FALLBACK_ORDER`, add an `AIModel` union member in `src/lib/types.ts`, and add an `envAvailable` case. Then add the new provider's API host to the CSP `connect-src` list in `src/middleware.ts`.
 
-## Persistence — three layers, keep them straight
+## Persistence — one Drizzle layer, one repo boundary
 
-The codebase is mid-migration from hand-written SQL to Drizzle ORM. There are **two parallel backends** and **one enforced import boundary**:
+Phase A of the foundation-hardening branch finished the migration from hand-written SQL to Drizzle ORM. The legacy `src/lib/db.ts` and its `queryOne/queryAll/queryRun` exports are gone; every application path goes through `src/lib/repos/`. There are still **two parallel backends** (sqlite + pg) and **one enforced import boundary**:
 
-1. **Legacy libSQL/Turso layer** — `src/lib/db.ts`. If `TURSO_DATABASE_URL` is set, uses libSQL over HTTP; otherwise creates `./data/app.db` (gitignored) and runs `ensureSchema` / `ensureBillingSchema` on first call. Exports `queryOne / queryAll / queryRun`. Still in active use for auth (`data.ts`), billing (`repos/payment.ts`), audit (`repos/audit.ts`), and session tables — these wrote SQL long before Drizzle arrived and have not been ported.
-2. **Drizzle ORM layer** — `src/lib/db/` directory:
-   - `index.ts` exports `getDialect()` (reads `DATABASE_DIALECT`, defaults to `sqlite`) and `getDb()` (returns either `client.sqlite` or `client.pg`).
+1. **Drizzle ORM layer** — `src/lib/drizzle/` directory:
+   - `index.ts` exports `getDialect()` (reads `DATABASE_DIALECT`, defaults to `sqlite`), `getDb()` (returns either the sqlite or pg client), and re-exports `getSqliteClient` / `getPgClient` for repos that need the typed query builder.
    - `schema.sqlite.ts` + `relations.sqlite.ts` define the SQLite schema.
    - `schema.pg.ts` + `relations.pg.ts` define the Postgres schema.
    - `schema.types.ts` holds the shared TS types.
    - `errors.ts` defines `RepoError` + `asRepoError()` — every repo throws these so callers can distinguish infra vs domain failures.
    - Migrations live in `drizzle/migrations.sqlite/` and `drizzle/migrations.pg/` (gitignored generation target — but currently committed for reproducibility). Note `drizzle/` is **excluded** from `tsconfig.json`, so `npm run typecheck` does not validate SQL / generated `schema.ts`. Run `npm run test:db` to check schema consistency instead.
-3. **Repo boundary** — `src/lib/repos/`. **This is the only place outside `src/lib/db/` allowed to import the Drizzle schema directly.** ESLint (`eslint.config.mjs`) enforces a `no-restricted-imports` rule that bans `@/lib/db/schema.sqlite`, `@/lib/db/schema.pg`, `@/lib/db/relations.*` from anywhere else (API routes, server components, scripts). Application code must call a repo function. Existing repos: `audit.ts`, `auth.ts`, `email.ts`, `like.ts`, `payment.ts`, `prompt.ts`, `session.ts`, `subscription.ts`, `team.ts`, `template.ts`, `user.ts`. They bridge the legacy `queryAll/queryOne/queryRun` API and the new Drizzle path.
+2. **Repo boundary** — `src/lib/repos/`. **This is the only place outside `src/lib/drizzle/` allowed to import the Drizzle schema directly.** ESLint (`eslint.config.mjs`) enforces a `no-restricted-imports` rule that bans `@/lib/drizzle/schema.sqlite`, `@/lib/drizzle/schema.pg`, `@/lib/drizzle/relations.*`, and the per-dialect client modules from anywhere else (API routes, server components, scripts). Application code must call a repo function. Existing repos: `api-keys.ts`, `audit.ts`, `community-queries.ts`, `data.ts` (auth + prompts), `marketplace-queries.ts`, `queries.ts`, `session.ts`, `subscriptions.ts`, `taxonomy.ts`, `teams-acl.ts`, `teams-activity.ts`, `templates-analytics.ts`.
 
 **Before adding new schema tables:** write the schema in **both** `schema.sqlite.ts` and `schema.pg.ts`, run `npm run db:gen` (generates migrations for both), commit the generated SQL, then add a repo function and call it from your route.
 
-`src/lib/data.ts` is a separate auth/session façade that wraps `db.ts` directly (legacy SQL path); it has its own `dataSignUp / dataSignIn / dataGetUser / …` exports. Read-side helpers `src/lib/queries.ts`, `src/lib/admin-queries.ts`, `src/lib/community-queries.ts` use raw SQL against the legacy libSQL path.
+`src/lib/data.ts` is now a thin re-export shim from `./repos/data` (kept so the dozens of `import { dataGetUser } from '@/lib/data'` callers don't need touching). `src/lib/admin-queries.ts` and the per-domain read helpers (`community-queries`, `marketplace-queries`, `templates-analytics`, `taxonomy`, `queries`) live under `src/lib/repos/` and are fully on Drizzle.
 
 The `supabase/schema.sql` Postgres schema (with RLS policies and `on_auth_user_created` trigger) is **not** wired into the active DB — it exists for the hosted auth + gallery feature on a separate deployment.
 
@@ -112,7 +111,7 @@ These live alongside the enhance pipeline and are easy to miss:
 - **Subscriptions + token quota** (`src/lib/subscriptions.ts`) — plan lookup, monthly quota, idempotent schema migrations. Imported by every AI route via `getUserPlan / getTokenUsage / tryConsumeTokens / dailyLimit`.
 - **AI gate** (`src/lib/ai-gate.ts`) — `enforceModelGate()` decides which model the request may use; called by every AI route before the LLM call.
 - **Cron** (`src/app/api/cron/*`) — protected by `Authorization: Bearer ${CRON_SECRET}`. Routes are unprotected in dev when the secret is unset.
-- **Payments** — Stripe (`/api/stripe/*`) is the international-card path. Vietnamese gateways live in `src/lib/payment/` (`momo.ts`, `vnpay.ts`, `sepay.ts`) with shared `guards.ts` and `fee.ts`, driven through `/api/payment/*`; each has a co-located `*.test.ts`. VietQR (`ENABLE_VIETQR=true`) is the bank-transfer fallback with admin manual confirmation via `/api/admin/billing/confirm-vietqr`. The mock-payment gateway was removed in Phase Polish — only real payment paths remain. When touching a gateway, update its test alongside the code.
+- **Payments** — Stripe (`/api/stripe/*`) is the international-card path. Vietnamese gateways live in `src/lib/payment/` (`momo.ts`, `vnpay.ts`, `sepay.ts`, `payos.ts`, `stripe.ts`) with shared `guards.ts` and `fee.ts`, driven through `/api/payment/*`; each has a co-located `*.test.ts`. VietQR (`ENABLE_VIETQR=true`) is the bank-transfer fallback with admin manual confirmation via `/api/admin/billing/confirm-vietqr`. The mock-payment gateway was removed in Phase Polish — only real payment paths remain. When touching a gateway, update its test alongside the code. **Stripe is now scaffolded (Phase E2)**: checkout session creation + webhook receiver (`/api/stripe/webhook`) handle `checkout.session.completed`, `customer.subscription.deleted`, and `invoice.payment_failed`. The Stripe-backed checkout UI + customer portal wiring is follow-up work — only the API surface is ready.
 - **Teams** — `src/lib/teams/` (`acl.ts` access control with tests, `activity.ts` audit trail); routes under `/api/teams/*`. Team plan grants unlimited tokens (see subscriptions).
 - **Templates / marketplace** — a browsable prompt-template gallery: `src/lib/templates-*.ts` (`-meta`, `-similar`, `-analytics`, `-helpers`) + `src/lib/marketplace/`, UI in `src/components/templates/` and `src/components/marketplace/`, routes under `/api/templates/*` and `/api/marketplace/*`. `scripts/templates-backfill.ts` backfills template metadata.
 - **OAuth** — Google + GitHub via `src/lib/oauth.ts`; callback routes under `/api/auth/oauth/{google,github}/callback`. Unconfigured providers show a friendly error on click rather than 500-ing.
@@ -151,4 +150,15 @@ These live alongside the enhance pipeline and are easy to miss:
 - `next.config.mjs` sets `experimental.serverActions.bodySizeLimit: '2mb'` for batch uploads.
 - Cache key includes `persona` and `outputFormat` — changing those parameters in the UI misses cache as expected, but do not remove fields from the key without considering stale hits.
 - Vietnamese is the default language for the enhance response unless `language: 'en'` is passed.
+- UI primary locale is `getPrimaryLocale()` from `@/lib/i18n-dict` — env-driven via `I18N_PRIMARY` (`vi` | `en`), defaulting to `vi`. Flip without code change.
 - Repo functions must throw `RepoError` (from `@/lib/db/errors`) for any DB-side failure — wrap raw errors via `asRepoError()` so callers can distinguish infra failures from domain errors.
+
+## Phase status (per `PhanTich_DuAn_PrompTesseract.pdf`)
+
+The PDF roadmap lays out 5 phases. Status as of this branch:
+
+- **Phase A — Foundation hardening**: ✅ DONE. DB migrated to Drizzle (db.ts deleted, all consumers ported), `continue-on-error` gone from CI, Upstash Redis required in prod for cache + rate-limit, `repos/subscriptions.ts` coverage ≥80%, Google API key rotated out of `.env.example`, gitleaks CI active, webhook fail-rate cron at `7 * * * *`.
+- **Phase B — Reliability & monitoring**: ✅ DONE. Sentry source maps + release tagging, `/api/health` deep-check with opt-in live AI probes (`HEALTH_AI_LIVE_PROBE=true`), AI cost dashboard aggregation, daily budget alert cron at `13 */4 * * *`.
+- **Phase C — Growth features**: ✅ DONE (3/5 items). `/api/chain` productized with 17 tests + i18n fix, `/for/[topic]` SEO gained JSON-LD + Twitter Card, gallery template metadata already complete (155/155 backfilled). Chrome extension deferred (cross-codebase new project), Batch UX already had progress feedback.
+- **Phase D — Monetization expansion**: ✅ DONE. Team ACL UI gained role badges + "Bạn" indicator on `/teams/[id]`, `/api/v1/keys` docs already at `/docs/api`, automated dunning cron at `23 */12 * * *` (was admin-only manual).
+- **Phase E — Scale & international**: ⚠️ PARTIAL. `I18N_PRIMARY` env flip enables English-first rollout. Stripe Tax / multi-currency **deferred** — Stripe is not integrated (only VN gateways). HLS streaming **deferred** — enhance responses are short JSON. Edge KV migration **deferred** — current Upstash path works; switch to Vercel KV when monthly volume crosses 1M requests.

@@ -20,16 +20,21 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { db, queryOne, queryRun, withTransaction } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
 import {
-  ensureBillingSchema,
+  subscriptions as subscriptionsTable,
+  vietqrPayments,
+  invoices as invoicesTable,
+} from '@/lib/drizzle/schema.sqlite';
+import {
   getSubscription,
   setUserPlan,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,22 +78,30 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await db.ready();
-  await ensureBillingSchema();
+  const dbClient = getSqliteClient();
 
-  const row = await queryOne<{
-    id: number;
-    user_id: number;
-    plan: string;
-    amount_vnd: number;
-    order_code: string;
-    status: string;
-  }>(
-    `SELECT id, user_id, plan, amount_vnd, order_code, status
-       FROM vietqr_payments
-      WHERE order_code = ?`,
-    [parsed.data.orderCode],
-  );
+  const rowRows = await dbClient
+    .select({
+      id: vietqrPayments.id,
+      userId: vietqrPayments.userId,
+      plan: vietqrPayments.plan,
+      amountVnd: vietqrPayments.amountVnd,
+      orderCode: vietqrPayments.orderCode,
+      status: vietqrPayments.status,
+    })
+    .from(vietqrPayments)
+    .where(eq(vietqrPayments.orderCode, parsed.data.orderCode))
+    .limit(1);
+  const row = rowRows[0] as
+    | {
+        id: number;
+        userId: number;
+        plan: string;
+        amountVnd: number;
+        orderCode: string;
+        status: string;
+      }
+    | undefined;
   if (!row) {
     return NextResponse.json(
       { error: 'order_not_found' },
@@ -106,51 +119,52 @@ export async function POST(req: NextRequest) {
   }
 
   // Atomic flip — vietqr_payments row + matching invoices row.
-  await withTransaction(async (tx) => {
-    await tx.execute({
-      sql: `UPDATE vietqr_payments
-              SET status = 'refunded'
-            WHERE id = ?`,
-      args: [row.id],
-    });
+  // Drizzle's transaction API: `db.transaction(async (tx) => { ... })`
+  // — equivalent to the legacy `withTransaction` helper.
+  await dbClient.transaction(async (tx) => {
+    await tx
+      .update(vietqrPayments)
+      .set({ status: 'refunded' as never })
+      .where(eq(vietqrPayments.id, row.id));
     // Flip any invoice rows that were keyed on this order_code. There
     // can be 0..1 such rows in practice, but we don't error on
     // absence (legacy orders may pre-date the invoice table).
-    await tx.execute({
-      sql: `UPDATE invoices
-              SET status = 'refunded',
-                  refunded_at = datetime('now')
-            WHERE payos_order_code = ?
-              AND status = 'paid'`,
-      args: [row.order_code],
-    });
+    await tx
+      .update(invoicesTable)
+      .set({
+        status: 'refunded',
+        refundedAt: sql`datetime('now')`,
+      })
+      .where(
+        and(
+          eq(invoicesTable.payosOrderCode, row.orderCode),
+          eq(invoicesTable.status, 'paid'),
+        ),
+      );
   });
 
-  const sub = await getSubscription(row.user_id);
+  const sub = await getSubscription(row.userId);
   const hasOtherPaid = sub ? hasOtherActivePaidSub(sub) : false;
   if (!hasOtherPaid) {
-    await setUserPlan(row.user_id, 'free', { resetUsage: true });
-    await queryRun(
-      `UPDATE subscriptions
-          SET status = 'canceled',
-              updated_at = datetime('now')
-        WHERE user_id = ?`,
-      [row.user_id],
-    );
+    await setUserPlan(row.userId, 'free', { resetUsage: true });
+    await dbClient
+      .update(subscriptionsTable)
+      .set({ status: 'canceled', updatedAt: sql`datetime('now')` })
+      .where(eq(subscriptionsTable.userId, row.userId));
   }
 
-  const refundId = `manual-${row.order_code}`;
+  const refundId = `manual-${row.orderCode}`;
 
   await logAudit({
     actorId: Number(actor.id),
     actorEmail: actor.email,
     action: 'vietqr_refund_manual',
     targetType: 'order',
-    targetId: row.order_code,
+    targetId: row.orderCode,
     metadata: {
       amount_vnd: parsed.data.amountVnd,
       reason: parsed.data.reason,
-      user_id: row.user_id,
+      user_id: row.userId,
       admin_email: actor.email,
       downgraded_to_free: !hasOtherPaid,
       refund_id: refundId,
@@ -162,7 +176,7 @@ export async function POST(req: NextRequest) {
     gateway: 'vietqr',
     amount_minor: parsed.data.amountVnd,
     currency: 'VND',
-    user_id: row.user_id,
+    user_id: row.userId,
     refund_id: refundId,
   });
 

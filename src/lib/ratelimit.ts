@@ -1,7 +1,19 @@
 /**
- * Rate limiter. Uses Upstash Redis when configured, falls back to in-memory
- * Map (single-instance) so the app works out of the box without external setup.
+ * Rate limiter. Backed by the active KV backend (Upstash by default;
+ * Vercel KV / Cloudflare KV / in-memory via `KV_BACKEND`).
+ *
+ * Phase A (sub-task #2): in production, a missing remote KV config logs a
+ * one-time warning at boot and is reported as `degraded_in_prod` via
+ * /api/health. We never hard-throw because the route handlers still need
+ * to serve — the in-memory fallback keeps the app available while making
+ * the misconfiguration visible.
+ *
+ * Phase E4: the per-backend plumbing moved into `@/lib/kv`. This file
+ * keeps the rate-limiter-specific counter semantics (atomic INCR + EXPIRE
+ * on first hit) on top of the generic KV interface.
  */
+
+import { getKv } from './kv';
 
 interface RateLimitOptions {
   /** Identifier — usually IP address */
@@ -24,6 +36,42 @@ interface Bucket {
 }
 
 const memoryStore = new Map<string, Bucket>();
+
+/**
+ * True iff both UPSTASH_REDIS_REST_URL and _TOKEN are set. Kept for the
+ * existing `/api/health` payload shape — the active backend may be a
+ * different one if `KV_BACKEND` is set, but monitoring still wants to
+ * see whether the legacy Upstash env was provisioned.
+ *
+ * @deprecated Prefer reading the active backend from `@/lib/kv` directly.
+ */
+export function isUpstashConfigured(): boolean {
+  return !!process.env.UPSTASH_REDIS_REST_URL && !!process.env.UPSTASH_REDIS_REST_TOKEN;
+}
+
+/**
+ * True iff we're in production but no remote KV backend is configured —
+ * the rate limiter is silently falling back to per-instance in-memory
+ * storage. Multi-instance deploys will then have inconsistent rate
+ * limits until the env vars are set.
+ */
+let _prodDegradedWarned = false;
+export function isRateLimitDegradedInProd(): boolean {
+  if (process.env.NODE_ENV !== 'production') return false;
+  return getKv().backend === 'memory';
+}
+
+function warnProdDegradedOnce(): void {
+  if (_prodDegradedWarned) return;
+  _prodDegradedWarned = true;
+  const backend = getKv().backend;
+  console.warn(
+    `[ratelimit] KV_BACKEND=${backend} but no remote KV configured in production. ` +
+      'Falling back to per-instance in-memory rate limiting — limits will ' +
+      'be inconsistent across Vercel function instances. Set the env vars in ' +
+      'the Vercel dashboard to fix.',
+  );
+}
 
 async function memoryLimit(
   identifier: string,
@@ -50,48 +98,37 @@ async function memoryLimit(
   return { success: existing.count <= limit, remaining, resetInSec };
 }
 
-async function upstashLimit(
+async function remoteLimit(
   identifier: string,
   limit: number,
   windowSec: number,
 ): Promise<RateLimitResult> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return memoryLimit(identifier, limit, windowSec);
+  const kv = getKv();
+  if (kv.backend === 'memory') return memoryLimit(identifier, limit, windowSec);
 
   const key = `ratelimit:${identifier}`;
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-  } as const;
-
-  // INCR + EXPIRE atomically using a pipeline.
-  const res = await fetch(`${url}/pipeline`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify([
-      ['INCR', key],
-      ['EXPIRE', key, windowSec.toString(), 'NX'],
-      ['TTL', key],
-    ]),
-  });
-
-  if (!res.ok) return memoryLimit(identifier, limit, windowSec);
-  const json = (await res.json()) as Array<{ result?: number | string }>;
-  const count = Number(json[0]?.result ?? 0);
-  const ttl = Number(json[2]?.result ?? windowSec);
-  return {
-    success: count <= limit,
-    remaining: Math.max(0, limit - count),
-    resetInSec: ttl,
-  };
+  try {
+    // INCR + EXPIRE NX atomically (Vercel / Upstash both honor this).
+    const count = await kv.incr(key);
+    await kv.expire(key, windowSec);
+    // We don't know the exact remaining TTL without an extra round-trip;
+    // report the configured window — close enough for client back-off.
+    return {
+      success: count <= limit,
+      remaining: Math.max(0, limit - count),
+      resetInSec: windowSec,
+    };
+  } catch {
+    if (process.env.NODE_ENV === 'production') warnProdDegradedOnce();
+    return memoryLimit(identifier, limit, windowSec);
+  }
 }
 
 /**
  * Per-IP rate limiter. 10 requests / 24h by default (free tier friendly).
  */
 export async function rateLimit(opts: RateLimitOptions): Promise<RateLimitResult> {
-  return upstashLimit(opts.identifier, opts.limit, opts.windowSec);
+  return remoteLimit(opts.identifier, opts.limit, opts.windowSec);
 }
 
 /**

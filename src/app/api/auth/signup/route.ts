@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     betaCode === process.env.BETA_SIGNUP_CODE
   ) {
     try {
-      const { setUserPlan } = await import('@/lib/subscriptions');
+      const { setUserPlan } = await import('@/lib/repos/subscriptions');
       await setUserPlan(Number(user.id), 'pro', { resetUsage: true });
     } catch (err) {
       // Log but don't fail the signup — the user can still use Free.

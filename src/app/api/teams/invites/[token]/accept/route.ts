@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, teams as teamsTable, teamInvites, teamMembers } from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 
@@ -36,20 +38,21 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'token_mismatch' }, { status: 400 });
   }
 
-  const invite = await queryOne<{
-    id: string;
-    team_id: number;
-    email: string;
-    role: string;
-    expires_at: string;
-    accepted_at: string | null;
-  }>(
-    `SELECT * FROM team_invites WHERE token = ?`,
-    [(await params).token],
-  );
+  const dbClient = getSqliteClient();
+  const inviteRows = await dbClient.select().from(teamInvites).where(eq(teamInvites.token, (await params).token)).limit(1);
+  const invite = inviteRows[0] as
+    | {
+        id: string;
+        teamId: number;
+        email: string;
+        role: string;
+        expiresAt: string;
+        acceptedAt: string | null;
+      }
+    | undefined;
   if (!invite) return NextResponse.json({ error: 'invite_not_found' }, { status: 404 });
-  if (invite.accepted_at) return NextResponse.json({ error: 'already_accepted' }, { status: 409 });
-  if (new Date(invite.expires_at).getTime() < Date.now()) {
+  if (invite.acceptedAt) return NextResponse.json({ error: 'already_accepted' }, { status: 409 });
+  if (new Date(invite.expiresAt).getTime() < Date.now()) {
     return NextResponse.json({ error: 'invite_expired' }, { status: 410 });
   }
 
@@ -59,51 +62,62 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   // Insert member (or no-op if already)
-  await queryRun(
-    `INSERT OR IGNORE INTO team_members (team_id, user_id, role) VALUES (?, ?, ?)`,
-    [invite.team_id, Number(user.id), invite.role],
-  );
+  await dbClient
+    .insert(teamMembers)
+    .values({ teamId: invite.teamId, userId: Number(user.id), role: invite.role as 'owner' | 'admin' | 'member' })
+    .onConflictDoNothing();
 
   // Mark invite accepted
-  await queryRun(
-    `UPDATE team_invites SET accepted_at = datetime('now') WHERE id = ?`,
-    [invite.id],
-  );
+  await dbClient
+    .update(teamInvites)
+    .set({ acceptedAt: sql`datetime('now')` })
+    .where(eq(teamInvites.id, invite.id));
 
-  return NextResponse.json({ ok: true, teamId: invite.team_id });
+  return NextResponse.json({ ok: true, teamId: invite.teamId });
 }
 
 /** GET — read invite metadata (for the accept page). */
 export async function GET(_req: NextRequest, { params }: Params) {
-  const invite = await queryOne<{
-    email: string;
-    role: string;
-    team_id: number;
-    team_name: string;
-    team_slug: string;
-    inviter_email: string;
-    inviter_name: string | null;
-    expires_at: string;
-    accepted_at: string | null;
-  }>(
-    `SELECT i.email, i.role, i.team_id, i.expires_at, i.accepted_at,
-            t.name AS team_name, t.slug AS team_slug,
-            u.email AS inviter_email, u.name AS inviter_name
-     FROM team_invites i
-     JOIN teams t ON t.id = i.team_id
-     JOIN users u ON u.id = i.invited_by
-     WHERE i.token = ?`,
-    [(await params).token],
-  );
+  const dbClient = getSqliteClient();
+  const inviteRows = await dbClient
+    .select({
+      email: teamInvites.email,
+      role: teamInvites.role,
+      teamId: teamInvites.teamId,
+      teamName: teamsTable.name,
+      teamSlug: teamsTable.slug,
+      inviterEmail: users.email,
+      inviterName: users.name,
+      expiresAt: teamInvites.expiresAt,
+      acceptedAt: teamInvites.acceptedAt,
+    })
+    .from(teamInvites)
+    .innerJoin(teamsTable, eq(teamsTable.id, teamInvites.teamId))
+    .innerJoin(users, eq(users.id, teamInvites.invitedBy))
+    .where(eq(teamInvites.token, (await params).token))
+    .limit(1);
+  const invite = inviteRows[0] as
+    | {
+        email: string;
+        role: string;
+        teamId: number;
+        teamName: string;
+        teamSlug: string;
+        inviterEmail: string;
+        inviterName: string | null;
+        expiresAt: string;
+        acceptedAt: string | null;
+      }
+    | undefined;
   if (!invite) return NextResponse.json({ error: 'invite_not_found' }, { status: 404 });
 
   return NextResponse.json({
     email: invite.email,
     role: invite.role,
-    teamName: invite.team_name,
-    teamSlug: invite.team_slug,
-    inviterName: invite.inviter_name ?? invite.inviter_email,
-    expiresAt: invite.expires_at,
-    accepted: !!invite.accepted_at,
+    teamName: invite.teamName,
+    teamSlug: invite.teamSlug,
+    inviterName: invite.inviterName ?? invite.inviterEmail,
+    expiresAt: invite.expiresAt,
+    accepted: !!invite.acceptedAt,
   });
 }

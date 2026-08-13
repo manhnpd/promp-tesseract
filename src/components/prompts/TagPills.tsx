@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { Tag } from '@/lib/taxonomy';
+import type { Tag } from '@/lib/repos/taxonomy';
 
 interface Props {
   tags: Tag[];

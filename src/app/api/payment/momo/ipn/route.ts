@@ -11,9 +11,8 @@ import {
   isMomoConfigured,
 } from '@/lib/payment/momo';
 import { verifyMomoAmount } from '@/lib/payment/guards';
-import { logAudit } from '@/lib/audit';
-import { ensureVnpaySchema } from '@/lib/db';
-import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/subscriptions';
+import { logAudit } from '@/lib/repos/audit';
+import { isWebhookEventProcessed, recordWebhookEvent } from '@/lib/repos/subscriptions';
 import { invalidateAdminMetricsCache } from '@/lib/admin-billing-metrics';
 
 export const runtime = 'nodejs';
@@ -29,7 +28,6 @@ export const runtime = 'nodejs';
  *   4. Return 204 to ack (or non-204 if transient error → MoMo retries)
  */
 export async function POST(req: NextRequest) {
-  await ensureVnpaySchema();
   if (!isMomoConfigured()) {
     // Return 200 (not 503) when the gateway isn't configured so MoMo
     // doesn't retry indefinitely. The provider's IPN retry policy

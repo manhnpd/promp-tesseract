@@ -3,6 +3,9 @@
     { "path": "/api/cron/quota-warning", "schedule": "0 9 25 * *" },
     { "path": "/api/cron/weekly-digest", "schedule": "0 2 * * 0" },
     { "path": "/api/cron/issue-monthly-invoices", "schedule": "0 9 1 * *" },
-    { "path": "/api/cron/usage-alert", "schedule": "0 14 * * *" }
+    { "path": "/api/cron/usage-alert", "schedule": "0 14 * * *" },
+    { "path": "/api/cron/webhook-fail-rate", "schedule": "7 * * * *" },
+    { "path": "/api/cron/ai-cost-alert", "schedule": "13 */4 * * *" },
+    { "path": "/api/cron/dunning-run", "schedule": "23 */12 * * *" }
   ]
 }

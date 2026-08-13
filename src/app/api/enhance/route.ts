@@ -16,7 +16,7 @@ import {
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import type { Plan } from '@/lib/subscription-plans';
 import { enforceModelGate } from '@/lib/ai-gate';
 
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
     outputFormat: body.outputFormat ?? 'markdown',
     persona: body.persona ?? 'general',
   });
-  const cached = getCached<EnhanceResponse>(cacheK);
+  const cached = await getCached<EnhanceResponse>(cacheK);
   if (cached) {
     return NextResponse.json(cached, {
       headers: {
@@ -276,21 +276,29 @@ export async function POST(req: NextRequest) {
   // week" + future "hours saved" telemetry. Never blocks the enhance response.
   if (user) {
     const uid = Number(user.id);
-    void import('@/lib/db').then(({ queryRun }) =>
-      queryRun(
-        `INSERT INTO enhance_events (id, user_id, tokens_in, tokens_out, model, framework, language)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          cryptoRandomId(),
-          String(uid),
-          result.inputTokens,
-          result.outputTokens,
-          String(result.model ?? 'gemini-flash'),
-          String(body.framework ?? DEFAULT_FRAMEWORK),
-          String(body.language ?? DEFAULT_LANGUAGE),
-        ],
-      ).catch((err) => console.error('[enhance_events] write failed:', err)),
-    );
+    const eventId = cryptoRandomId();
+    const model = String(result.model ?? 'gemini-flash');
+    const framework = String(body.framework ?? DEFAULT_FRAMEWORK);
+    const language = String(body.language ?? DEFAULT_LANGUAGE);
+    void Promise.all([
+      import('drizzle-orm'),
+      import('@/lib/drizzle'),
+      import('@/lib/drizzle/schema.sqlite'),
+    ]).then(([{ sql: drizzleSql }, { getSqliteClient }, { enhanceEvents }]) => {
+      getSqliteClient()
+        .insert(enhanceEvents)
+        .values({
+          id: eventId,
+          userId: String(uid),
+          tokensIn: result.inputTokens,
+          tokensOut: result.outputTokens,
+          model,
+          framework,
+          language,
+          createdAt: drizzleSql`datetime('now')`,
+        })
+        .catch((err: unknown) => console.error('[enhance_events] write failed:', err));
+    });
 
     // S5 (analytics): enhance_completed — fired on the success path,
     // after the LLM call returns, the response is built, and the
@@ -343,7 +351,7 @@ export async function POST(req: NextRequest) {
     };
   }
 
-  setCached(cacheK, response);
+  await setCached(cacheK, response);
 
   // S5 (analytics): enhance_completed for anonymous users. The
   // authenticated path already emitted this from inside the

@@ -15,7 +15,7 @@ import {
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { enforceModelGate } from '@/lib/ai-gate';
 
 export const runtime = 'nodejs';

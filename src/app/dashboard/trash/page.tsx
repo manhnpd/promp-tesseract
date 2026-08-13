@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
-import { listDeletedPrompts } from '@/lib/taxonomy';
+import { listDeletedPrompts } from '@/lib/repos/taxonomy';
 
 // TrashList is 150 lines with restore/permanent-delete handlers. Lazy
 // so the header + "back to dashboard" link render immediately.
@@ -42,13 +42,18 @@ export default async function TrashPage() {
     );
   }
 
-  const items = (await listDeletedPrompts(Number(user.id))) as Array<{
-    id: number;
-    enhanced: string;
-    original: string;
-    deleted_at: string;
-    created_at: string;
-  }>;
+  // Phase A (1e.1): the Drizzle repo returns camelCase rows. The
+  // TrashList component reads `deleted_at` / `created_at`, so we map
+  // once at the boundary. Once queries.ts is ported (1e.3) the page
+  // can read Drizzle's shape directly.
+  const rows = await listDeletedPrompts(Number(user.id));
+  const items = rows.map((r) => ({
+    id: r.id,
+    enhanced: r.enhanced,
+    original: r.original,
+    deleted_at: r.deletedAt ?? '',
+    created_at: r.createdAt ?? '',
+  }));
 
   return (
     <>

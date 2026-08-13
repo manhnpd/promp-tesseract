@@ -6,7 +6,6 @@ import {
   vnpayResponseStatus,
   getVnpayHashSecret,
 } from '@/lib/payment/vnpay';
-import { ensureVnpaySchema } from '@/lib/db';
 
 export const runtime = 'nodejs';
 
@@ -21,7 +20,6 @@ export const runtime = 'nodejs';
  * processed, or may still be in flight (rare but possible).
  */
 export async function GET(req: NextRequest) {
-  await ensureVnpaySchema();
   const url = new URL(req.url);
   const params = parseVnpayQuery(url.search);
   const txnRef = params.vnp_TxnRef;

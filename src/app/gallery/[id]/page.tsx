@@ -3,10 +3,12 @@ import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
-import { queryOne } from '@/lib/db';
+import { eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users } from '@/lib/drizzle/schema.sqlite';
 import { dataGetPrompt, dataGetUser } from '@/lib/data';
-import { getLikeCount, userLikesSet } from '@/lib/community-queries';
-import { getPromptTags } from '@/lib/taxonomy';
+import { getLikeCount, userLikesSet } from '@/lib/repos/community-queries';
+import { getPromptTags } from '@/lib/repos/taxonomy';
 import { RelativeTimeLazy } from '@/components/ui/RelativeTimeLazy';
 import { DiffViewLazy } from '@/components/enhance/DiffViewLazy';
 import { CommentSectionLazy } from '@/components/prompts/CommentSectionLazy';
@@ -42,10 +44,14 @@ export default async function GalleryDetail({ params }: PageProps) {
   const owner = me?.id && row.user_id ? String(me.id) === String(row.user_id) : false;
   if (!row.is_public && !owner) notFound();
 
-  const ownerRow = await queryOne<{ email: string; name: string | null }>(
-    'SELECT email, name FROM users WHERE id = ?',
-    [row.user_id],
-  );
+  // Phase A (1f): owner email + name lookup migrated to Drizzle.
+  const db = getSqliteClient();
+  const ownerRows = await db
+    .select({ email: users.email, name: users.name })
+    .from(users)
+    .where(eq(users.id, row.user_id))
+    .limit(1);
+  const ownerRow = ownerRows[0];
   const ownerEmail = ownerRow?.email ?? '';
   const ownerName = ownerRow?.name ?? '';
   const currentUserIdNum = me ? Number(me.id) : 0;

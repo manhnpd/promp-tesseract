@@ -1,16 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockQueryOne = vi.fn();
-const mockQueryRun = vi.fn();
-
-vi.mock('@/lib/db', () => ({
-  db: { ready: vi.fn().mockResolvedValue(undefined) },
-  queryRun: (sql: string, args: unknown[]) => mockQueryRun(sql, args),
-  queryOne: (sql: string, args: unknown[]) => mockQueryOne(sql, args),
-  queryAll: vi.fn().mockResolvedValue([]),
-  ensureVnpaySchema: vi.fn().mockResolvedValue(undefined),
-}));
-
 const mockMarkSucceeded = vi.fn();
 const mockMarkFailed = vi.fn();
 const mockGetSale = vi.fn();
@@ -23,7 +12,7 @@ vi.mock('@/lib/marketplace/queries', () => ({
 
 const mockIsProcessed = vi.fn();
 const mockRecord = vi.fn();
-vi.mock('@/lib/subscriptions', () => ({
+vi.mock('@/lib/repos/subscriptions', () => ({
   isWebhookEventProcessed: (...args: unknown[]) => mockIsProcessed(...args),
   recordWebhookEvent: (...args: unknown[]) => mockRecord(...args),
 }));

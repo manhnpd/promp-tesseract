@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { toggleLike } from '@/lib/community-queries';
+import { toggleLike } from '@/lib/repos/community-queries';
 
 export const runtime = 'nodejs';
 

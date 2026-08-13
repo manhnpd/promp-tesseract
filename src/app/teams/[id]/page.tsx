@@ -1,16 +1,23 @@
 import { redirect, notFound } from 'next/navigation';
-import { getServerLocale, serverT } from '@/lib/i18n-server';
 import Link from 'next/link';
-import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon } from 'lucide-react';
+import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { ArrowLeft, Users, Mail, Clock, Settings as SettingsIcon, Crown, Shield } from 'lucide-react';
 import { MemberActionsMenuLazy } from '@/components/teamsLazy/MemberActionsMenuLazy';
 import { CancelInviteButtonLazy } from '@/components/teamsLazy/CancelInviteButtonLazy';
 import { ActivityFeedLazy } from '@/components/teamsLazy/ActivityFeedLazy';
 import { listTeamActivity } from '@/lib/teams/activity';
-import { ensureVnpaySchema } from "@/lib/db";
+import { getSqliteClient } from '@/lib/drizzle';
+import {
+  users,
+  teams as teamsTable,
+  teamMembers,
+  teamInvites,
+  prompts as promptsTable,
+  promptTeamShares,
+} from '@/lib/drizzle/schema.sqlite';
 import { Header } from '@/components/landing/Header';
 import { LandingFooter } from '@/components/landing/LandingSections';
 import { dataGetUser } from '@/lib/data';
-import { queryAll, queryOne } from '@/lib/db';
 import { getTeamMembership, type TeamRole } from '@/lib/teams/acl';
 import { InviteDialogLazy } from '@/components/teamsLazy/InviteDialogLazy';
 import { RelativeTime } from '@/components/ui/RelativeTime';
@@ -31,63 +38,78 @@ export default async function TeamDetailPage({ params }: Params) {
   const membership = await getTeamMembership(teamId, Number(user.id));
   if (!membership) redirect('/teams');
 
-  const team = await queryOne<{
-    id: number;
-    name: string;
-    slug: string;
-    owner_id: number;
-    plan: string;
-    created_at: string;
-  }>(`SELECT * FROM teams WHERE id = ?`, [teamId]);
+  const dbClient = getSqliteClient();
+  const teamRows = await dbClient.select().from(teamsTable).where(eq(teamsTable.id, teamId)).limit(1);
+  const team = teamRows[0] as
+    | { id: number; name: string; slug: string; ownerId: number; plan: string; createdAt: string | null }
+    | undefined;
   if (!team) notFound();
 
-  const members = await queryAll<{
-    user_id: number;
-    email: string;
-    name: string | null;
-    role: TeamRole;
-    joined_at: string;
-  }>(
-    `SELECT m.user_id, u.email, u.name, m.role, m.joined_at
-     FROM team_members m
-     JOIN users u ON u.id = m.user_id
-     WHERE m.team_id = ?
-     ORDER BY m.joined_at ASC`,
-    [teamId],
-  );
+  const memberRows = await dbClient
+    .select({
+      userId: teamMembers.userId,
+      email: users.email,
+      name: users.name,
+      role: teamMembers.role,
+      joinedAt: teamMembers.joinedAt,
+    })
+    .from(teamMembers)
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(eq(teamMembers.teamId, teamId))
+    .orderBy(asc(teamMembers.joinedAt));
+  const members = memberRows.map((m) => ({
+    user_id: m.userId,
+    email: m.email,
+    name: m.name,
+    role: m.role as TeamRole,
+    joined_at: m.joinedAt ?? '',
+  }));
 
-  const invites = await queryAll<{
-    id: string;
-    email: string;
-    role: TeamRole;
-    expires_at: string;
-    created_at: string;
-  }>(
-    `SELECT id, email, role, expires_at, created_at
-     FROM team_invites
-     WHERE team_id = ? AND accepted_at IS NULL AND expires_at > datetime('now')
-     ORDER BY created_at DESC`,
-    [teamId],
-  );
+  const inviteRows = await dbClient
+    .select({
+      id: teamInvites.id,
+      email: teamInvites.email,
+      role: teamInvites.role,
+      expiresAt: teamInvites.expiresAt,
+      createdAt: teamInvites.createdAt,
+    })
+    .from(teamInvites)
+    .where(
+      and(
+        eq(teamInvites.teamId, teamId),
+        isNull(teamInvites.acceptedAt),
+        gt(teamInvites.expiresAt, sql`datetime('now')`),
+      ),
+    )
+    .orderBy(desc(teamInvites.createdAt));
+  const invites = inviteRows.map((i) => ({
+    id: String(i.id),
+    email: i.email,
+    role: i.role as TeamRole,
+    expires_at: i.expiresAt,
+    created_at: i.createdAt ?? '',
+  }));
 
-  const sharedPrompts = await queryAll<{
-    prompt_id: number;
-    permission: string;
-    shared_at: string;
-    enhanced: string;
-    original: string;
-  }>(
-    `SELECT s.prompt_id, s.permission, s.shared_at, p.enhanced, p.original
-     FROM prompt_team_shares s
-     JOIN prompts p ON p.id = s.prompt_id
-     WHERE s.team_id = ?
-     ORDER BY s.shared_at DESC`,
-    [teamId],
-  );
+  const sharedRows = await dbClient
+    .select({
+      promptId: promptTeamShares.promptId,
+      permission: promptTeamShares.permission,
+      sharedAt: promptTeamShares.sharedAt,
+      enhanced: promptsTable.enhanced,
+      original: promptsTable.original,
+    })
+    .from(promptTeamShares)
+    .innerJoin(promptsTable, eq(promptsTable.id, promptTeamShares.promptId))
+    .where(eq(promptTeamShares.teamId, teamId))
+    .orderBy(desc(promptTeamShares.sharedAt));
+  const sharedPrompts = sharedRows.map((s) => ({
+    prompt_id: s.promptId,
+    permission: s.permission,
+    shared_at: s.sharedAt ?? '',
+    enhanced: s.enhanced,
+    original: s.original,
+  }));
 
-  // Ensure comment columns (updated_at, deleted_at) exist for DBs that
-  // pre-date the comment edit/delete feature. Idempotent — safe every request.
-  await ensureVnpaySchema();
   const activity = await listTeamActivity(teamId, 50);
 
   const canManage = membership.role === 'owner' || membership.role === 'admin';
@@ -135,7 +157,18 @@ export default async function TeamDetailPage({ params }: Params) {
             {members.map((m) => (
               <li key={m.user_id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">{m.name ?? m.email}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{m.name ?? m.email}</span>
+                    {/* Phase D (D1): role badge — surfaces ACL state at a
+                        glance so the current user can see who has what
+                        authority without opening the action menu. */}
+                    <RoleBadge role={m.role} />
+                    {Number(m.user_id) === Number(user.id) ? (
+                      <span className="rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                        Bạn
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="truncate text-xs text-muted-foreground">{m.email}</div>
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -219,4 +252,67 @@ export default async function TeamDetailPage({ params }: Params) {
       <LandingFooter />
     </>
   );
+}
+
+/**
+ * Phase D (D1): role badge — small visual indicator of a team member's
+ * authority level so users can see at a glance who has what power
+ * without opening the per-row action menu.
+ *
+ *   owner  → amber, crown icon (full control, can transfer + delete)
+ *   admin  → violet, shield icon (can manage members + invites)
+ *   member → neutral (can read + write)
+ *   viewer → muted (read-only)
+ */
+function RoleBadge({ role }: { role: string }) {
+  switch (role) {
+    case 'owner':
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300"
+          title="Owner — toàn quyền quản lý team"
+          aria-label="Owner"
+        >
+          <Crown className="h-3 w-3" />
+          Owner
+        </span>
+      );
+    case 'admin':
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300"
+          title="Admin — quản lý thành viên, lời mời, prompts"
+          aria-label="Admin"
+        >
+          <Shield className="h-3 w-3" />
+          Admin
+        </span>
+      );
+    case 'member':
+      return (
+        <span
+          className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+          title="Member — đọc + viết"
+          aria-label="Member"
+        >
+          Member
+        </span>
+      );
+    case 'viewer':
+      return (
+        <span
+          className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+          title="Viewer — chỉ đọc"
+          aria-label="Viewer"
+        >
+          Viewer
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {role}
+        </span>
+      );
+  }
 }

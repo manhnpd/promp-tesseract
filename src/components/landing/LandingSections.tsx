@@ -21,6 +21,11 @@ const HowItWorks = dynamic(
   { ssr: false, loading: noLoading },
 );
 
+const Testimonials = dynamic(
+  () => import('@/components/landing/Testimonials').then((m) => ({ default: m.Testimonials })),
+  { ssr: false, loading: noLoading },
+);
+
 const Footer = dynamic(
   () => import('@/components/landing/Footer').then((m) => ({ default: m.Footer })),
   { ssr: false, loading: noLoading },
@@ -34,6 +39,11 @@ export function LandingHowItWorks() {
   return <HowItWorks />;
 }
 
+export function LandingTestimonials() {
+  return <Testimonials />;
+}
+
 export function LandingFooter() {
   return <Footer />;
 }
+

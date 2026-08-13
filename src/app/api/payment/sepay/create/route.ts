@@ -4,7 +4,6 @@ import { dataGetUser } from '@/lib/data';
 import { dataGetListing, dataCreateSale } from '@/lib/marketplace/queries';
 import { splitAmount } from '@/lib/marketplace/fee';
 import { createSepayCheckout, isSepayConfigured } from '@/lib/payment/sepay';
-import { ensureVnpaySchema } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -27,7 +26,6 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
  * the sale succeeds.
  */
 export async function POST(req: NextRequest) {
-  await ensureVnpaySchema();
   if (!isSepayConfigured()) {
     return NextResponse.json(
       {

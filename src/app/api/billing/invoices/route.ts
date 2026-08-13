@@ -19,10 +19,11 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryAll } from '@/lib/db';
+import { desc, eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -98,9 +99,6 @@ export async function GET(_req: NextRequest) {
     );
   }
 
-  await db.ready();
-  await ensureBillingSchema();
-
   const admin = await isAdminUser(me);
   const userId = Number(me.id);
   if (!Number.isFinite(userId)) {
@@ -110,26 +108,50 @@ export async function GET(_req: NextRequest) {
     );
   }
 
-  let rows: InvoiceRow[];
-  if (admin) {
-    rows = await queryAll<InvoiceRow>(
-      `SELECT invoice_number, plan, amount_vnd, vat_vnd, currency,
-              status, issued_at, paid_at, user_id
-         FROM invoices
-        ORDER BY issued_at DESC
-        LIMIT 100`,
-    );
-  } else {
-    rows = await queryAll<InvoiceRow>(
-      `SELECT invoice_number, plan, amount_vnd, vat_vnd, currency,
-              status, issued_at, paid_at, user_id
-         FROM invoices
-        WHERE user_id = ?
-        ORDER BY issued_at DESC
-        LIMIT 100`,
-      [userId],
-    );
-  }
+  const dbClient = getSqliteClient();
+  const rowsRaw = admin
+    ? await dbClient
+        .select({
+          invoiceNumber: invoicesTable.invoiceNumber,
+          plan: invoicesTable.plan,
+          amountVnd: invoicesTable.amountVnd,
+          vatVnd: invoicesTable.vatVnd,
+          currency: invoicesTable.currency,
+          status: invoicesTable.status,
+          issuedAt: invoicesTable.issuedAt,
+          paidAt: invoicesTable.paidAt,
+          userId: invoicesTable.userId,
+        })
+        .from(invoicesTable)
+        .orderBy(desc(invoicesTable.issuedAt))
+        .limit(100)
+    : await dbClient
+        .select({
+          invoiceNumber: invoicesTable.invoiceNumber,
+          plan: invoicesTable.plan,
+          amountVnd: invoicesTable.amountVnd,
+          vatVnd: invoicesTable.vatVnd,
+          currency: invoicesTable.currency,
+          status: invoicesTable.status,
+          issuedAt: invoicesTable.issuedAt,
+          paidAt: invoicesTable.paidAt,
+          userId: invoicesTable.userId,
+        })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.userId, userId))
+        .orderBy(desc(invoicesTable.issuedAt))
+        .limit(100);
+  const rows: InvoiceRow[] = rowsRaw.map((r) => ({
+    invoice_number: r.invoiceNumber,
+    plan: r.plan,
+    amount_vnd: r.amountVnd,
+    vat_vnd: r.vatVnd,
+    currency: r.currency,
+    status: r.status,
+    issued_at: r.issuedAt ?? '',
+    paid_at: r.paidAt,
+    user_id: r.userId,
+  }));
 
   const invoices = rows.map(toListItem);
   return NextResponse.json(

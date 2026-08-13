@@ -1,22 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Mock the DB layer so the SELECT 1 probe doesn't hit SQLite.
-const mockReady = vi.fn();
-const mockQueryOne = vi.fn();
+// Mock the Drizzle client so the SELECT 1 probe doesn't hit SQLite.
+const mockRun = vi.fn();
 
-vi.mock('@/lib/db', () => ({
-  db: {
-    ready: () => mockReady(),
-    queryOne: (sql: string, args: unknown[]) => mockQueryOne(sql, args),
-  },
+vi.mock('@/lib/drizzle', () => ({
+  getSqliteClient: () => ({
+    run: (q: unknown) => mockRun(q),
+  }),
 }));
 
 import { GET } from '@/app/api/health/route';
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockReady.mockResolvedValue(undefined);
-  mockQueryOne.mockResolvedValue({ ok: 1 });
+  mockRun.mockResolvedValue(undefined);
   // Set every provider key so the default test state is fully healthy.
   process.env.ANTHROPIC_API_KEY = 'test-anthropic';
   process.env.OPENAI_API_KEY = 'test-openai';
@@ -58,7 +55,7 @@ describe('GET /api/health', () => {
   });
 
   it('returns 503 when DB probe fails', async () => {
-    mockQueryOne.mockRejectedValueOnce(new Error('db_unreachable'));
+    mockRun.mockRejectedValueOnce(new Error('db_unreachable'));
     const res = await GET();
     expect(res.status).toBe(503);
     const body = await res.json();
@@ -72,7 +69,7 @@ describe('GET /api/health', () => {
 
   it('returns 503 when DB probe exceeds the 3s timeout', async () => {
     // Probe never resolves — withTimeout should fire and report a timeout.
-    mockQueryOne.mockImplementationOnce(
+    mockRun.mockImplementationOnce(
       () => new Promise(() => {}),
     );
     const res = await GET();
@@ -106,7 +103,7 @@ describe('GET /api/health', () => {
   });
 
   it('never throws when the DB probe itself rejects', async () => {
-    mockReady.mockRejectedValueOnce(new Error('schema_failed'));
+    mockRun.mockRejectedValueOnce(new Error('schema_failed'));
     const res = await GET();
     expect(res.status).toBe(503);
     const body = await res.json();

@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
+import { and, count, desc, eq, gte, like, lte, sql } from 'drizzle-orm';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { dataGetUser } from '@/lib/data';
-import { queryAll } from '@/lib/db';
-import { ensureBillingSchema } from '@/lib/subscriptions';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { InvoicesClientLazy } from '@/components/admin/InvoicesClientLazy';
 
@@ -109,73 +110,64 @@ interface FetchArgs {
 }
 
 async function fetchInvoices(args: FetchArgs): Promise<{ rows: AdminInvoiceRow[]; total: number }> {
-  await ensureBillingSchema();
-
-  const where: string[] = [];
-  const params: (string | number)[] = [];
-
+  const conditions = [];
   if (args.status) {
-    where.push('i.status = ?');
-    params.push(args.status);
+    conditions.push(eq(invoicesTable.status, args.status as 'draft' | 'issued' | 'paid' | 'refunded' | 'void'));
   }
   if (args.q) {
     // Match either the invoice number or the user's email.
-    where.push('(i.invoice_number LIKE ? OR u.email LIKE ?)');
-    const like = `%${args.q}%`;
-    params.push(like, like);
+    const pattern = `%${args.q}%`;
+    conditions.push(
+      sql`(${invoicesTable.invoiceNumber} LIKE ${pattern} OR ${users.email} LIKE ${pattern})`,
+    );
   }
   if (args.start) {
-    where.push('i.issued_at >= ?');
-    params.push(args.start);
+    conditions.push(gte(invoicesTable.issuedAt, args.start));
   }
   if (args.end) {
-    where.push('i.issued_at <= ?');
-    params.push(args.end);
+    conditions.push(lte(invoicesTable.issuedAt, args.end));
   }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-
-  type Row = {
-    invoice_number: string;
-    user_id: number;
-    user_email: string | null;
-    user_name: string | null;
-    plan: string;
-    amount_vnd: number;
-    vat_vnd: number;
-    status: string;
-    issued_at: string;
-  };
-
-  const [rows, totalRow] = await Promise.all([
-    queryAll<Row>(
-      `SELECT i.invoice_number, i.user_id, u.email AS user_email, u.name AS user_name,
-              i.plan, i.amount_vnd, i.vat_vnd, i.status, i.issued_at
-         FROM invoices i
-         LEFT JOIN users u ON u.id = i.user_id
-         ${whereClause}
-         ORDER BY i.issued_at DESC
-         LIMIT ? OFFSET ?`,
-      [...params, args.limit, args.offset],
-    ),
-    queryAll<{ c: number }>(
-      `SELECT COUNT(*) AS c FROM invoices i LEFT JOIN users u ON u.id = i.user_id ${whereClause}`,
-      params,
-    ),
+  const dbClient = getSqliteClient();
+  const [rows, totalRows] = await Promise.all([
+    dbClient
+      .select({
+        invoiceNumber: invoicesTable.invoiceNumber,
+        userId: invoicesTable.userId,
+        userEmail: users.email,
+        userName: users.name,
+        plan: invoicesTable.plan,
+        amountVnd: invoicesTable.amountVnd,
+        vatVnd: invoicesTable.vatVnd,
+        status: invoicesTable.status,
+        issuedAt: invoicesTable.issuedAt,
+      })
+      .from(invoicesTable)
+      .leftJoin(users, eq(users.id, invoicesTable.userId))
+      .where(where)
+      .orderBy(desc(invoicesTable.issuedAt))
+      .limit(args.limit)
+      .offset(args.offset),
+    dbClient
+      .select({ c: count() })
+      .from(invoicesTable)
+      .leftJoin(users, eq(users.id, invoicesTable.userId))
+      .where(where),
   ]);
-  const total = Number(totalRow[0]?.c ?? 0);
+  const total = Number(totalRows[0]?.c ?? 0);
 
   return {
     rows: rows.map((r) => ({
-      invoiceNumber: r.invoice_number,
-      userId: r.user_id,
-      userEmail: r.user_email ?? '',
-      userName: r.user_name ?? null,
+      invoiceNumber: r.invoiceNumber,
+      userId: r.userId,
+      userEmail: r.userEmail ?? '',
+      userName: r.userName ?? null,
       plan: r.plan,
-      amountVnd: Number(r.amount_vnd ?? 0),
-      vatVnd: Number(r.vat_vnd ?? 0),
+      amountVnd: Number(r.amountVnd ?? 0),
+      vatVnd: Number(r.vatVnd ?? 0),
       status: r.status,
-      issuedAt: r.issued_at,
+      issuedAt: r.issuedAt ?? '',
     })),
     total,
   };

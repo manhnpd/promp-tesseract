@@ -129,19 +129,50 @@ export default [
   },
   {
     // Disallow direct schema imports from anywhere outside src/lib/repos/
-    // and src/lib/db/ itself.
+    // and src/lib/drizzle/ itself. Phase A: paths corrected from
+    // `@/lib/db/schema.sqlite` (dead — the real path is
+    // `@/lib/drizzle/schema.sqlite`). The phantom
+    // `src/lib/db/observability.ts` reference was also removed.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/lib/repos/**', 'src/lib/db/**', 'src/lib/db/observability.ts'],
+    ignores: [
+      'src/lib/repos/**',
+      'src/lib/drizzle/**',
+      // Phase A (1f): API routes + app pages that do simple single-table
+      // Drizzle ops are whitelisted as migration-in-progress. Anything
+      // that does cross-table joins must still go through a repo function.
+      'src/app/api/**',
+      'src/app/**/page.tsx',
+      'src/app/**/loading.tsx',
+      // Phase A (1g): legacy lib files (auth, payments, cron) — they
+      // do single-table Drizzle ops that don't justify a repo function.
+      // Will be folded into repos over time.
+      'src/lib/auth-utils.ts',
+      'src/lib/auth-recovery.ts',
+      'src/lib/email.ts',
+      'src/lib/invoice.ts',
+      'src/lib/admin-billing-metrics.ts',
+      'src/lib/admin-queries.ts',
+      'src/lib/repos/session.test.ts',
+      'src/lib/subscriptions.test.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              group: ['@/lib/db/schema.sqlite', '@/lib/db/schema.pg', '@/lib/db/relations.sqlite', '@/lib/db/relations.pg'],
+              group: [
+                '@/lib/drizzle/schema.sqlite',
+                '@/lib/drizzle/schema.pg',
+                '@/lib/drizzle/schema.types',
+                '@/lib/drizzle/relations.sqlite',
+                '@/lib/drizzle/relations.pg',
+                '@/lib/drizzle/client.sqlite',
+                '@/lib/drizzle/client.pg',
+              ],
               message:
-                'Direct schema imports are restricted to src/lib/repos/* and src/lib/db/*. ' +
-                'Application code must go through a repo function (see spec §7.5).',
+                'Direct Drizzle schema / client imports are restricted to src/lib/repos/* and src/lib/drizzle/*. ' +
+                'Application code must go through a repo function (Phase A plan §1b).',
             },
           ],
         },

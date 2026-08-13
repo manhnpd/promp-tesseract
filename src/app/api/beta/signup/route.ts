@@ -6,7 +6,9 @@
  * dashboard reads `beta_signups` to plan outreach.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryRun } from '@/lib/db';
+import { like, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { betaSignups } from '@/lib/drizzle/schema.sqlite';
 
 export const runtime = 'nodejs';
 
@@ -32,12 +34,13 @@ export async function POST(req: NextRequest) {
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   const hour = new Date().toISOString().slice(0, 13);
   try {
-    const count = await db.queryOne<{ n: number }>(
-      'SELECT COUNT(*) AS n FROM beta_signups WHERE created_at LIKE ?',
-      [`${hour}%`],
-    );
+    const dbClient = getSqliteClient();
+    const countRows = await dbClient
+      .select({ n: sql<number>`COUNT(*)`.as('n') })
+      .from(betaSignups)
+      .where(like(betaSignups.createdAt, `${hour}%`));
     // Light rate limit only — protects against script-kiddies, not attackers.
-    if ((count?.n ?? 0) > RATE_LIMIT_PER_HOUR) {
+    if (Number(countRows[0]?.n ?? 0) > RATE_LIMIT_PER_HOUR) {
       return NextResponse.json(
         { error: 'rate_limited', message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' },
         { status: 429 },
@@ -75,10 +78,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await queryRun(
-      `INSERT INTO beta_signups (email, name, use_case, source) VALUES (?, ?, ?, ?)`,
-      [email, name, useCase, source],
-    );
+    const dbClient = getSqliteClient();
+    await dbClient.insert(betaSignups).values({
+      email,
+      name,
+      useCase,
+      source,
+    });
   } catch (err) {
     // Unique-constraint violations are fine — duplicate signups should
     // not 500. Log and report success either way.

@@ -8,15 +8,21 @@
 
 import 'server-only';
 import { cookies } from 'next/headers';
-import { translate, isLocale, type Locale } from './i18n-dict';
+import { translate, isLocale, getPrimaryLocale, type Locale } from './i18n-dict';
 
-export { translate, isLocale } from './i18n-dict';
+export { translate, isLocale, getPrimaryLocale } from './i18n-dict';
 export type { Locale } from './i18n-dict';
 
 const LOCALE_COOKIE = 'pt_lang';
 
 /** Server-side locale detection. */
 export async function getServerLocale(): Promise<Locale> {
+  // Phase E (E1): accept-language is checked first because it covers
+  // the bulk of the traffic that hits an English browser before any
+  // cookie exists. The fallback order is:
+  //   1. pt_lang cookie (set by LanguageSwitcher)
+  //   2. Accept-Language header starting with 'en' → 'en'
+  //   3. I18N_PRIMARY env (default 'vi', flip to 'en' to go global)
   try {
     const c = await cookies();
     const cookie = c.get(LOCALE_COOKIE)?.value;
@@ -26,7 +32,7 @@ export async function getServerLocale(): Promise<Locale> {
   } catch {
     // Outside request context — fall through.
   }
-  return 'vi';
+  return getPrimaryLocale();
 }
 
 /** Server-side translation. */

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Header } from '@/components/landing/Header';
 import { Hero } from '@/components/landing/Hero';
-import { LandingFeatures, LandingHowItWorks, LandingFooter } from '@/components/landing/LandingSections';
+import { LandingFeatures, LandingHowItWorks, LandingTestimonials, LandingFooter } from '@/components/landing/LandingSections';
 import { EnhanceWorkspace } from '@/components/EnhanceWorkspace';
 import { StructuredData } from '@/components/seo/StructuredData';
 
@@ -79,6 +79,7 @@ export default function Home({
 
         <LandingFeatures />
         <LandingHowItWorks />
+        <LandingTestimonials />
       </main>
       <LandingFooter />
     </>

@@ -32,16 +32,18 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryAll } from '@/lib/db';
+import { gt, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users as usersTable, enhanceEvents } from '@/lib/drizzle/schema.sqlite';
 import {
   DEFAULT_USAGE_ALERT_CONFIG,
-  ensureBillingSchema,
   isUsageAlert,
   type UsageAlertConfig,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import { captureServer } from '@/lib/observability.server';
 import { sendEmail, isResendConfigured } from '@/lib/email';
 import { getAdminEmails } from '@/lib/admin';
+import { requireCronAuth } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,7 +55,7 @@ interface UserRow {
   name: string | null;
   tokens_used: number;
   tokens_quota: number;
-  tokens_reset_at: string;
+  tokens_reset_at: string | null;
 }
 
 interface DailyTokenSumRow {
@@ -184,18 +186,9 @@ export async function GET(_req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. Bearer auth.
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? '';
-    const supplied = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : auth;
-    if (supplied !== cronSecret) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
-
-  await db.ready();
-  await ensureBillingSchema();
+  // 1. Bearer auth (fails-closed in production via requireCronAuth).
+  const denied = requireCronAuth(req);
+  if (denied) return denied;
 
   const config = loadConfig();
   const cutoff24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
@@ -203,31 +196,39 @@ export async function POST(req: NextRequest) {
   // 2. Pull candidate users (anyone with tokens_used > 0 — the actual
   //    filter happens in `isUsageAlert` so we can unit-test the rule
   //    without touching the DB).
-  const users = await queryAll<UserRow>(
-    `SELECT id, email, name, tokens_used, tokens_quota, tokens_reset_at
-       FROM users
-      WHERE tokens_used > 0
-         OR id IN (SELECT DISTINCT user_id FROM enhance_events
-                    WHERE created_at >= ?)`,
-    [cutoff24h],
-  );
+  const dbClient = getSqliteClient();
+  const usersList: UserRow[] = await dbClient
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      name: usersTable.name,
+      tokens_used: usersTable.tokensUsed,
+      tokens_quota: usersTable.tokensQuota,
+      tokens_reset_at: usersTable.tokensResetAt,
+    })
+    .from(usersTable)
+    .where(
+      sql`${usersTable.tokensUsed} > 0 OR ${usersTable.id} IN (SELECT DISTINCT ${enhanceEvents.userId} FROM ${enhanceEvents} WHERE ${enhanceEvents.createdAt} >= ${cutoff24h})`,
+    );
 
   // 3. Per-user daily token sum from the last 24h. Best-effort — a
   //    missing or empty table shouldn't break the run.
   const dailySums = new Map<number, number>();
   try {
-    const rows = await queryAll<DailyTokenSumRow>(
-      `SELECT user_id,
-              COALESCE(SUM(tokens_in + tokens_out), 0) AS daily_tokens
-         FROM enhance_events
-        WHERE created_at >= ?
-        GROUP BY user_id`,
-      [cutoff24h],
-    );
-    for (const r of rows) dailySums.set(r.user_id, Number(r.daily_tokens ?? 0));
+    const rows = await dbClient
+      .select({
+        userId: enhanceEvents.userId,
+        dailyTokens: sql<number>`COALESCE(SUM(${enhanceEvents.tokensIn} + ${enhanceEvents.tokensOut}), 0)`.as('daily_tokens'),
+      })
+      .from(enhanceEvents)
+      .where(sql`${enhanceEvents.createdAt} >= ${cutoff24h}`)
+      .groupBy(enhanceEvents.userId);
+    for (const r of rows) dailySums.set(Number(r.userId), Number(r.dailyTokens ?? 0));
   } catch (err) {
     console.error('[cron/usage-alert] enhance_events query failed', err);
   }
+
+  const users = usersList;
 
   // 4. Run the threshold check per user. Catching per-row errors keeps
   //    one bad row from breaking the whole run.

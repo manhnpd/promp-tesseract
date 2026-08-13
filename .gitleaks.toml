@@ -1,0 +1,46 @@
+# Gitleaks config — tuned for PrompTesseract.
+#
+# Default rules catch most secret formats (AWS, GCP, Stripe, GitHub, etc.).
+# This file adds project-specific allowlists for:
+#   1. The historical .env.example value that was rotated in Phase A.
+#      Even after the secret is rotated, gitleaks' git-history scan would still
+#      flag the commit that introduced it. The allowlist matches the exact literal
+#      so unrelated secrets of similar shape are still caught.
+#
+# Reference: https://github.com/gitleaks/gitleaks#configuration
+
+title = "PrompTesseract gitleaks config"
+
+# Use the bundled default ruleset plus any additions below.
+# (No [extend] needed — gitleaks ships with sensible defaults.)
+
+# Allowlist matches anywhere in the repo (commits, working tree, etc.).
+# Use [[allowlists.rules]] to match by regex on the secret value itself.
+[[allowlists]]
+  description = "Phase A rotation: .env.example historical placeholder (rotate already done in commit; this is for git-history scan noise only)"
+  # Match the exact 56-char Azure-style token that used to live in .env.example.
+  # Anything else of similar shape is NOT covered and will still fail.
+  regexes = [
+    '''AQ\.Ab8RN6IwHSzErmXsnw7cW5N8uW4hQzNT9sb-GDz6oQQJFT7B7Q''',
+  ]
+  # Only suppress commits touching the files where the literal was known to live.
+  # gitleaks applies the allowlist AFTER the rule fires, so a new leak of this
+  # exact value in a different file would still be caught.
+  paths = [
+    '''^\.env\.example$''',
+    '''^scripts/generate-production-readiness-report\.js$''',
+  ]
+  # Stopwords could allow this value to also appear in test fixtures or docs
+  # that explicitly mention "the leaked value is X" — but we don't have any,
+  # so leave empty.
+  stopwords = []
+
+# Add project-specific rules below if a future secret format isn't covered
+# by the default ruleset. Example placeholder (commented out):
+#
+# [[rules]]
+# id = "promp-tesseract-payos-checksum"
+# description = "PayOS checksum key"
+# regex = '''(?i)payos[_-]?checksum[_-]?key["'\s:=]+([a-z0-9]{20,})'''
+# entropy = 3.5
+# tags = ["payos", "payment"]

@@ -72,13 +72,13 @@ export async function POST(req: NextRequest) {
 
     // Optional tags + folder
     if (d.tags?.length || d.folder) {
-      const { setPromptTags, createFolder } = await import('@/lib/taxonomy');
+      const { setPromptTags, createFolder } = await import('@/lib/repos/taxonomy');
       if (d.tags?.length) {
         await setPromptTags(Number(result.id), Number(user.id), d.tags);
       }
       if (d.folder) {
         const folder = await createFolder(Number(user.id), d.folder);
-        const { moveToFolder } = await import('@/lib/taxonomy');
+        const { moveToFolder } = await import('@/lib/repos/taxonomy');
         await moveToFolder(Number(result.id), Number(user.id), folder.id);
       }
     }

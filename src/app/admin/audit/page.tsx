@@ -5,7 +5,7 @@ import {
   listAuditPaginated,
   listAuditActionTypes,
   type AuditFilters,
-} from '@/lib/audit';
+} from '@/lib/repos/audit';
 import { AuditClientLazy } from '@/components/admin/AuditClientLazy';
 
 import { getServerLocale, serverT } from '@/lib/i18n-server';

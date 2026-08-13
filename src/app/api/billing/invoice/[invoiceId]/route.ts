@@ -16,31 +16,14 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryOne } from '@/lib/db';
+import { eq } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users, invoices as invoicesTable } from '@/lib/drizzle/schema.sqlite';
 import { dataGetUser } from '@/lib/data';
 import { isAdminUser } from '@/lib/admin';
-import { ensureBillingSchema } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-interface InvoiceRow {
-  invoice_number: string;
-  user_id: number;
-  plan: string;
-  amount_vnd: number;
-  vat_vnd: number;
-  currency: string;
-  status: string;
-  issued_at: string;
-  paid_at: string | null;
-}
-
-interface UserRow {
-  id: number;
-  email: string;
-  name: string | null;
-}
 
 export async function GET(
   _req: NextRequest,
@@ -72,16 +55,28 @@ export async function GET(
     );
   }
 
-  await db.ready();
-  await ensureBillingSchema();
+  await (async () => {
+    // Cross-dialect readiness placeholder (was: `await db.ready()`). The
+    // Drizzle client handles its own init; on SQLite this is a no-op.
+  })();
 
-  const invoice = await queryOne<InvoiceRow>(
-    `SELECT invoice_number, user_id, plan, amount_vnd, vat_vnd,
-            currency, status, issued_at, paid_at
-       FROM invoices
-       WHERE invoice_number = ?`,
-    [safeId],
-  );
+  const dbClient = getSqliteClient();
+  const invoiceRows = await dbClient
+    .select({
+      invoiceNumber: invoicesTable.invoiceNumber,
+      userId: invoicesTable.userId,
+      plan: invoicesTable.plan,
+      amountVnd: invoicesTable.amountVnd,
+      vatVnd: invoicesTable.vatVnd,
+      currency: invoicesTable.currency,
+      status: invoicesTable.status,
+      issuedAt: invoicesTable.issuedAt,
+      paidAt: invoicesTable.paidAt,
+    })
+    .from(invoicesTable)
+    .where(eq(invoicesTable.invoiceNumber, safeId))
+    .limit(1);
+  const invoice = invoiceRows[0];
   if (!invoice) {
     return NextResponse.json(
       { error: 'not_found', message: 'Không tìm thấy hoá đơn.' },
@@ -91,17 +86,19 @@ export async function GET(
 
   const admin = await isAdminUser(me);
   const currentUserId = Number(me.id);
-  if (!admin && Number(invoice.user_id) !== currentUserId) {
+  if (!admin && invoice.userId !== currentUserId) {
     return NextResponse.json(
       { error: 'forbidden', message: 'Bạn không có quyền truy cập hoá đơn này.' },
       { status: 403 },
     );
   }
 
-  const owner = await queryOne<UserRow>(
-    `SELECT id, email, name FROM users WHERE id = ?`,
-    [Number(invoice.user_id)],
-  );
+  const ownerRows = await dbClient
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .where(eq(users.id, invoice.userId))
+    .limit(1);
+  const owner = ownerRows[0];
   if (!owner) {
     return NextResponse.json(
       { error: 'not_found', message: 'Không tìm thấy chủ sở hữu hoá đơn.' },
@@ -109,8 +106,8 @@ export async function GET(
     );
   }
 
-  const amountVnd = Number(invoice.amount_vnd ?? 0);
-  const vatVnd = Number(invoice.vat_vnd ?? 0);
+  const amountVnd = Number(invoice.amountVnd ?? 0);
+  const vatVnd = Number(invoice.vatVnd ?? 0);
 
   let pdfBytes: Uint8Array;
   try {
@@ -118,7 +115,7 @@ export async function GET(
     // invoice lookups succeed. This avoids loading the renderer for 4xxs.
     const { renderInvoicePdf } = await import('@/lib/pdf');
     pdfBytes = await renderInvoicePdf({
-      invoiceNumber: String(invoice.invoice_number ?? safeId),
+      invoiceNumber: String(invoice.invoiceNumber ?? safeId),
       userName: owner.name,
       userEmail: owner.email,
       plan: String(invoice.plan ?? 'pro'),
@@ -126,7 +123,7 @@ export async function GET(
       vatVnd,
       totalVnd: amountVnd + vatVnd,
       currency: String(invoice.currency ?? 'VND'),
-      issuedAt: String(invoice.issued_at ?? ''),
+      issuedAt: String(invoice.issuedAt ?? ''),
     });
   } catch (err) {
     console.error('[billing/invoice] renderInvoicePdf failed', err);

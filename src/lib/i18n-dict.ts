@@ -5,6 +5,26 @@
 
 export type Locale = 'vi' | 'en';
 
+/**
+ * Phase E (E1): the primary locale is the one the server falls back
+ * to when neither the `pt_lang` cookie nor the `Accept-Language`
+ * header names a supported language. The default is `'vi'` because
+ * PrompTesseract ships primarily to the Vietnamese market.
+ *
+ * To go global without a code change, set `I18N_PRIMARY=en` in the
+ * deployment env (Vercel project settings). The client-side
+ * `useT()` hook also reads this on first paint via localStorage so
+ * the same flip propagates without a hard refresh.
+ *
+ * We read this lazily via a getter so unit tests can override
+ * `process.env.I18N_PRIMARY` between cases without resetting the
+ * module loader.
+ */
+export function getPrimaryLocale(): Locale {
+  const v = process.env.I18N_PRIMARY;
+  return v === 'en' ? 'en' : 'vi';
+}
+
 export function isLocale(v: unknown): v is Locale {
   return v === 'vi' || v === 'en';
 }
@@ -187,6 +207,9 @@ const VI: Dict = {
   'enhance.test': 'Test prompt này',
   'enhance.framework': 'Framework',
   'enhance.model': 'Model AI',
+  // Phase C (chain): prompt chaining title + description for metadata
+  'chain.title': 'Tách prompt phức tạp thành sub-tasks',
+  'chain.description': 'AI tự động decompose prompt phức tạp thành chuỗi 2-5 sub-tasks có thứ tự, mỗi sub-task là 1 prompt độc lập có thể chạy riêng.',
   'enhance.granularity': 'Granularity',
   'enhance.language': 'Output language',
   'enhance.outputFormat': 'Output format',
@@ -498,6 +521,9 @@ const EN: Dict = {
   'enhance.test': 'Test this prompt',
   'enhance.framework': 'Framework',
   'enhance.model': 'AI model',
+  // Phase C (chain): prompt chaining title + description for metadata
+  'chain.title': 'Decompose complex prompts into sub-tasks',
+  'chain.description': 'AI automatically decomposes a complex prompt into a chain of 2-5 ordered sub-tasks, each runnable as an independent prompt.',
   'enhance.granularity': 'Granularity',
   'enhance.language': 'Output language',
   'enhance.outputFormat': 'Output format',
@@ -925,6 +951,12 @@ const VI_EXTRA: Dict = {
   'subscription.cancelAtPeriodEnd': 'Đã đăng ký hủy — về Free cuối kỳ',
   'subscription.monthly': 'Tháng',
   'subscription.yearly': 'Năm',
+  // Public prompt page (S2)
+  'public.by': 'bởi',
+  'public.changes': 'Những thay đổi',
+  'public.quality': 'Điểm chất lượng',
+  'public.cta': 'Bạn muốn tối ưu prompt của riêng mình?',
+  'public.ctaLink': 'Dùng thử PrompTesseract miễn phí →',
   'subscription.saveYearly': 'Tiết kiệm 20%',
 };
 

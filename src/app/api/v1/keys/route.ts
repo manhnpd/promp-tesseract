@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dataGetUser } from '@/lib/data';
-import { createApiKey, listApiKeys, revokeApiKey } from '@/lib/api-keys';
+import { createApiKey, listApiKeys, revokeApiKey } from '@/lib/repos/api-keys';
 
 export const runtime = 'nodejs';
 

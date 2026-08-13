@@ -9,7 +9,7 @@
  * single source of truth for what's emitted, no scattered magic strings.
  */
 
-import type { Plan } from '@/lib/subscriptions';
+import type { Plan } from '@/lib/repos/subscriptions';
 
 export type PaymentGateway =
   | 'payos'
@@ -79,6 +79,37 @@ export interface SubscriptionReconciledProps {
   drift: 'plan_mismatch' | 'status_mismatch';
   provider_state?: string;
   local_state?: string;
+}
+
+/**
+ * Phase A (sub-task #5): meta-alert emitted by the webhook-fail-rate cron
+ * when any payment gateway's failure ratio in the last hour crosses the
+ * configured threshold. NOT part of the `PaymentEvent` union because it's
+ * not a funnel event — it's an observability signal that drives admin
+ * notification. PostHog dashboards can layer their own threshold alert
+ * on top of this event name for redundant detection.
+ */
+export interface WebhookFailRateAlertProps {
+  window: '1h';
+  /** Per-gateway breakdown of the breached window. */
+  per_gateway: Array<{
+    gateway: PaymentGateway;
+    total: number;
+    failed: number;
+    rate_pct: number;
+  }>;
+  /** Sum across all gateways in the window. */
+  total: number;
+  failed: number;
+  /** Weighted average failure rate across all gateways. */
+  rate_pct: number;
+  /** Threshold + volume floor that were configured when the alert fired. */
+  thresholds: {
+    rate_pct: number;
+    min_volume: number;
+  };
+  /** True when the alert email was actually delivered to at least one admin. */
+  emailed_admins: number;
 }
 
 export type PaymentEventProps =

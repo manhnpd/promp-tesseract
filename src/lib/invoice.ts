@@ -20,7 +20,9 @@
  * the real VCB account info from env at render time.
  */
 
-import { withTransaction } from '@/lib/db';
+import { eq, sql } from 'drizzle-orm';
+import { getSqliteClient } from '@/lib/drizzle';
+import { invoiceCounters } from '@/lib/drizzle/schema.sqlite';
 
 export type InvoicePlan = 'free' | 'pro' | 'team';
 
@@ -28,18 +30,25 @@ export type InvoicePlan = 'free' | 'pro' | 'team';
 export async function generateInvoiceNumber(): Promise<string> {
   const now = new Date();
   const period = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  return await withTransaction(async (tx) => {
-    const row = await tx.execute({
-      sql: 'SELECT last_seq FROM invoice_counters WHERE period = ?',
-      args: [period],
-    });
-    const current = Number(row.rows[0]?.last_seq ?? 0);
+  const dbClient = getSqliteClient();
+  return await dbClient.transaction(async (tx) => {
+    const existing = await tx
+      .select({ lastSeq: invoiceCounters.lastSeq })
+      .from(invoiceCounters)
+      .where(eq(invoiceCounters.period, period))
+      .limit(1);
+    const current = Number(existing[0]?.lastSeq ?? 0);
     const next = current + 1;
-    await tx.execute({
-      sql: `INSERT INTO invoice_counters (period, last_seq) VALUES (?, ?)
-            ON CONFLICT(period) DO UPDATE SET last_seq = excluded.last_seq`,
-      args: [period, next],
-    });
+    // Atomic upsert: insert if no row for this period, otherwise
+    // bump last_seq. The `excluded.last_seq` reference resolves
+    // to the value we just tried to insert (= `next`).
+    await tx
+      .insert(invoiceCounters)
+      .values({ period, lastSeq: next })
+      .onConflictDoUpdate({
+        target: invoiceCounters.period,
+        set: { lastSeq: sql`excluded.last_seq` },
+      });
     return `PT-${period}-${String(next).padStart(4, '0')}`;
   });
 }

@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { and, eq, sql } from 'drizzle-orm';
 import { dataGetUser } from '@/lib/data';
-import { queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { prompts, promptTeamShares } from '@/lib/drizzle/schema.sqlite';
 import { canAdminPrompt, canManageTeam, getTeamMembership } from '@/lib/teams/acl';
 
 export const runtime = 'nodejs';
@@ -21,12 +23,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   // Only the prompt owner OR a team admin with explicit admin-share can share.
-  const prompt = await queryOne<{ user_id: number }>(
-    `SELECT user_id FROM prompts WHERE id = ?`,
-    [promptId],
-  );
-  if (!prompt) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  if (!(await canAdminPrompt(Number(user.id), prompt.user_id, promptId))) {
+  const db = getSqliteClient();
+  const promptRows = await db
+    .select({ userId: prompts.userId })
+    .from(prompts)
+    .where(eq(prompts.id, promptId))
+    .limit(1);
+  if (promptRows.length === 0) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  const prompt = promptRows[0];
+  if (!(await canAdminPrompt(Number(user.id), prompt.userId, promptId))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
@@ -43,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Sharer must also be in the team (or owner of the prompt + the team)
   const inTeam = await getTeamMembership(parsed.data.teamId, Number(user.id));
-  const isPromptOwner = Number(prompt.user_id) === Number(user.id);
+  const isPromptOwner = Number(prompt.userId) === Number(user.id);
   if (!inTeam && !isPromptOwner) {
     return NextResponse.json({ error: 'not_in_team' }, { status: 403 });
   }
@@ -51,11 +58,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'forbidden_in_team' }, { status: 403 });
   }
 
-  await queryRun(
-    `INSERT INTO prompt_team_shares (prompt_id, team_id, permission, shared_by) VALUES (?, ?, ?, ?)
-     ON CONFLICT(prompt_id, team_id) DO UPDATE SET permission = excluded.permission, shared_at = datetime('now')`,
-    [promptId, parsed.data.teamId, parsed.data.permission, Number(user.id)],
-  );
+  // Drizzle's onConflictDoUpdate mirrors the legacy
+  // `INSERT ... ON CONFLICT(prompt_id, team_id) DO UPDATE SET ...`.
+  await db
+    .insert(promptTeamShares)
+    .values({
+      promptId,
+      teamId: parsed.data.teamId,
+      permission: parsed.data.permission,
+      sharedBy: Number(user.id),
+    })
+    .onConflictDoUpdate({
+      target: [promptTeamShares.promptId, promptTeamShares.teamId],
+      set: {
+        permission: sql`excluded.permission`,
+        sharedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      },
+    });
 
   return NextResponse.json({ ok: true });
 }
@@ -73,18 +92,24 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await dataGetUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const prompt = await queryOne<{ user_id: number }>(
-    `SELECT user_id FROM prompts WHERE id = ?`,
-    [promptId],
-  );
-  if (!prompt) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  if (!(await canAdminPrompt(Number(user.id), prompt.user_id, promptId))) {
+  const db = getSqliteClient();
+  const promptRows = await db
+    .select({ userId: prompts.userId })
+    .from(prompts)
+    .where(eq(prompts.id, promptId))
+    .limit(1);
+  if (promptRows.length === 0) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  const prompt = promptRows[0];
+  if (!(await canAdminPrompt(Number(user.id), prompt.userId, promptId))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
-  await queryRun(
-    `DELETE FROM prompt_team_shares WHERE prompt_id = ? AND team_id = ?`,
-    [promptId, teamId],
-  );
+  await db
+    .delete(promptTeamShares)
+    .where(
+      and(eq(promptTeamShares.promptId, promptId), eq(promptTeamShares.teamId, teamId)),
+    );
   return NextResponse.json({ ok: true });
 }

@@ -6,9 +6,11 @@ import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const locale = await getServerLocale();
-  return { title: `$Prompt Chaining · Tách prompt phức tạp thành sub-tasks · PrompTesseract` };
+  return {
+    title: `${serverT('chain.title', locale)} · PrompTesseract`,
+    description: serverT('chain.description', locale),
+  };
 }
-
 
 export default function ChainPage() {
   return (

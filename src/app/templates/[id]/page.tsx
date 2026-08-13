@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 import { findTemplate, TEMPLATES, type Template } from '@/data/templates';
 import { dataGetUser } from '@/lib/data';
-import { getUserPlan } from '@/lib/subscriptions';
+import { getUserPlan } from '@/lib/repos/subscriptions';
 import { TemplateDetailModalClient } from './TemplateDetailModalClient';
 
 export const dynamic = 'force-dynamic';

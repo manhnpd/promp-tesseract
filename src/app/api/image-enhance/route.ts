@@ -11,7 +11,7 @@ import {
   tryConsumeDailyCall,
   tryConsumeDailyTokens,
   tryConsumeTokens,
-} from '@/lib/subscriptions';
+} from '@/lib/repos/subscriptions';
 import type { Plan } from '@/lib/subscription-plans';
 import { enforceModelGate } from '@/lib/ai-gate';
 

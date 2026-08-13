@@ -7,7 +7,6 @@ import {
   getMomoSecretKey,
   isMomoConfigured,
 } from '@/lib/payment/momo';
-import { ensureVnpaySchema } from '@/lib/db';
 
 export const runtime = 'nodejs';
 
@@ -19,7 +18,6 @@ export const runtime = 'nodejs';
  * the right message. We still verify the signature for defense-in-depth.
  */
 export async function GET(req: NextRequest) {
-  await ensureVnpaySchema();
   const url = new URL(req.url);
   const params = parseMomoQuery(url.search);
 

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Activity, BookOpen, Coins, Sparkles } from 'lucide-react';
 import { dataListMyPrompts } from '@/lib/data';
-import { getTokenUsage, type Plan } from '@/lib/subscriptions';
+import { getTokenUsage, type Plan } from '@/lib/repos/subscriptions';
 import { RelativeTime } from '@/components/ui/RelativeTime';
 
 const PLAN_BENEFITS: Record<Plan, string[]> = {

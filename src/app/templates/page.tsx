@@ -26,7 +26,7 @@ import {
   type TemplateCollection,
 } from '@/data/templates-collections';
 import { dataGetUser, type UserMe } from '@/lib/data';
-import { getFavoritedByUser } from '@/lib/templates-analytics';
+import { getFavoritedByUser } from '@/lib/repos/templates-analytics';
 
 export const dynamic = 'force-dynamic';
 

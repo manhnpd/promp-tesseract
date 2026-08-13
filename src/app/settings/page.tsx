@@ -8,7 +8,7 @@ import { SettingsFormLazy } from '@/components/settingsLazy/SettingsFormLazy';
 import { PlanCardLazy } from '@/components/settingsLazy/PlanCardLazy';
 import { UsageStats } from '@/components/settings/UsageStats';
 import { ApiKeyManagerLazy } from '@/components/apiLazy/ApiKeyManagerLazy';
-import { getUserPlan } from '@/lib/subscriptions';
+import { getUserPlan } from '@/lib/repos/subscriptions';
 import { getServerLocale, serverT } from '@/lib/i18n-server';
 
 // SettingsTabs is the wrapper that ships the Tabs/TabPanel chrome +
@@ -62,7 +62,9 @@ export default async function SettingsPage({
 
   const params = await searchParams;
   const plan = await getUserPlan(Number(user.id));
-  const backend = process.env.NEXT_PUBLIC_SUPABASE_URL ? 'supabase' : 'sqlite';
+  // Phase A (1g): the Supabase backend indicator was cosmetic and
+  // Supabase isn't in use. Always 'sqlite' now.
+  const backend: 'sqlite' | 'supabase' = 'sqlite';
 
   return (
     <>

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin';
-import { setUserRole } from '@/lib/subscriptions';
-import { logAudit } from '@/lib/audit';
+import { setUserRole } from '@/lib/repos/subscriptions';
+import { logAudit } from '@/lib/repos/audit';
 
 export const runtime = 'nodejs';
 

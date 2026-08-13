@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
+import { eq } from 'drizzle-orm';
 import { hashPassword } from '@/lib/auth-utils';
-import { db, queryOne, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { users } from '@/lib/drizzle/schema.sqlite';
 import { exchangeCodeForUser, stateCookieName, type OAuthProvider } from '@/lib/oauth';
 import { ensureLocalSession } from '@/lib/auth';
-import { logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/repos/audit';
 import { sendEmail, welcomeEmail } from '@/lib/email';
 
 export const runtime = 'nodejs';
@@ -80,22 +82,24 @@ export async function GET(
   }
 
   // Find or create user
-  await db.ready();
-  let userRow = await queryOne<{ id: number; email: string; name: string | null }>(
-    'SELECT id, email, name FROM users WHERE email = ?',
-    [userInfo.email],
-  );
+  const dbClient = getSqliteClient();
+  const existing = await dbClient
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .where(eq(users.email, userInfo.email))
+    .limit(1);
+  let userRow = existing[0] ?? null;
 
   if (!userRow) {
     // Create new user with random password (OAuth users don't need one)
     const randomPw = crypto.randomUUID() + crypto.randomUUID();
     const pwHash = await hashPassword(randomPw);
-    const r = await queryRun(
-      `INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)`,
-      [userInfo.email, userInfo.name ?? null, pwHash],
-    );
-    const newId = Number(r.lastInsertRowid);
-    userRow = { id: newId, email: userInfo.email, name: userInfo.name ?? null };
+    const inserted = await dbClient
+      .insert(users)
+      .values({ email: userInfo.email, name: userInfo.name ?? null, passwordHash: pwHash })
+      .returning({ id: users.id, email: users.email, name: users.name });
+    const newId = inserted[0].id;
+    userRow = { id: newId, email: inserted[0].email, name: inserted[0].name };
     logAudit({
       action: 'oauth_signup',
       targetType: 'user',

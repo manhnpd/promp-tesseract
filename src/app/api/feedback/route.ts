@@ -5,9 +5,14 @@
  * endpoint (rate-limited by IP via middleware). user_id is set if the
  * sender is logged in, otherwise null — anonymous feedback is
  * allowed because the widget fires for everyone.
+ *
+ * Phase A (1f): INSERT migrated from raw `queryRun` to a Drizzle
+ * insert. The Drizzle builder is the same call shape as the other
+ * repos; only the connection source changed.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { db, queryRun } from '@/lib/db';
+import { getSqliteClient } from '@/lib/drizzle';
+import { feedback } from '@/lib/drizzle/schema.sqlite';
 import { dataGetUser } from '@/lib/data';
 
 export const runtime = 'nodejs';
@@ -55,11 +60,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await queryRun(
-      `INSERT INTO feedback (user_id, category, message, page, user_agent)
-       VALUES (?, ?, ?, ?, ?)`,
-      [userId, category, message, page, userAgent],
-    );
+    const db = getSqliteClient();
+    await db.insert(feedback).values({
+      userId,
+      category,
+      message,
+      page,
+      userAgent,
+    });
   } catch (err) {
     console.error('[feedback] insert failed', err);
     return NextResponse.json({ error: 'save_failed' }, { status: 500 });
@@ -72,3 +80,4 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+

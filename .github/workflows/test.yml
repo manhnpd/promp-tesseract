@@ -1,0 +1,56 @@
+name: Test
+
+# Runs the full vitest suite + typecheck on every PR and main push.
+# Complements db-ci (which only runs on Drizzle-migration-touching paths
+# against a real Postgres service) by running the broader repo
+# test suite against an in-memory SQLite on every code change.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Cancel any in-flight run of this workflow for the same PR/branch
+# when a new commit is pushed.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Vitest + typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run vitest
+        # Vitest is configured with fileParallelism: false and an
+        # in-memory SQLite DB shared across the suite. No external
+        # service required.
+        run: npm test
+
+      - name: Upload coverage (optional)
+        if: github.event_name == 'pull_request'
+        run: npm run test:coverage
+        continue-on-error: true
+        # The coverage report is informational only — failures don't
+        # block the PR. A future commit can wire this to codecov.
