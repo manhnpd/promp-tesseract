@@ -714,6 +714,79 @@ export async function setUserRole(userId: number, role: Role): Promise<void> {
   }
 }
 
+/**
+ * Phase E2 (Stripe): upsert the subscription row + clear payment-failure
+ * counters when a Stripe `checkout.session.completed` webhook arrives.
+ * Lives here so the Stripe webhook handler in `src/lib/payment/stripe.ts`
+ * can stay out of the repo-boundary lint rule (only `repos/*` and
+ * `drizzle/*` may import the Drizzle schema directly).
+ *
+ * Returns the previous plan so callers can log a meaningful transition.
+ */
+export async function markStripeSubscriptionActive(args: {
+  userId: number;
+  plan: Plan;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  currentPeriodEnd: number | null;
+}): Promise<Plan> {
+  const db = getSqliteClient();
+  const previous = await getUserPlan(args.userId);
+  try {
+    await db
+      .insert(subscriptions)
+      .values({
+        userId: args.userId,
+        plan: args.plan,
+        status: 'active',
+        stripeCustomerId: args.stripeCustomerId,
+        stripeSubscriptionId: args.stripeSubscriptionId,
+        currentPeriodEnd: args.currentPeriodEnd,
+      })
+      .onConflictDoUpdate({
+        target: subscriptions.userId,
+        set: {
+          plan: args.plan,
+          status: 'active',
+          stripeCustomerId:
+            args.stripeCustomerId ?? sql`${subscriptions.stripeCustomerId}`,
+          stripeSubscriptionId:
+            args.stripeSubscriptionId ?? sql`${subscriptions.stripeSubscriptionId}`,
+          currentPeriodEnd:
+            args.currentPeriodEnd ?? sql`${subscriptions.currentPeriodEnd}`,
+          paymentFailedCount: 0,
+          lastPaymentFailedAt: null,
+          updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+        },
+      });
+  } catch (err) {
+    throw asRepoError(err);
+  }
+  return previous;
+}
+
+/**
+ * Phase E2 (Stripe): mark a subscription canceled on
+ * `customer.subscription.deleted`. Keeps the row but flips status so the
+ * UI can show a "Canceled, expires <date>" banner until currentPeriodEnd.
+ */
+export async function markStripeSubscriptionCanceled(args: {
+  userId: number;
+}): Promise<void> {
+  const db = getSqliteClient();
+  try {
+    await db
+      .update(subscriptions)
+      .set({
+        status: 'canceled',
+        updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      })
+      .where(eq(subscriptions.userId, args.userId));
+  } catch (err) {
+    throw asRepoError(err);
+  }
+}
+
 /* ====================================================================== */
 /*  getUserAccount — multi-query read with side effects                   */
 /* ====================================================================== */

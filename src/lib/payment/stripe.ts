@@ -237,14 +237,13 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<DispatchRe
 /*  Individual event handlers                                          */
 /* ------------------------------------------------------------------ */
 
-import { and, eq, sql } from 'drizzle-orm';
-import { getSqliteClient } from '@/lib/drizzle';
-import { subscriptions } from '@/lib/drizzle/schema.sqlite';
 import {
   isWebhookEventProcessed,
   recordWebhookEvent,
   setUserPlan,
   incrementPaymentFailed,
+  markStripeSubscriptionActive,
+  markStripeSubscriptionCanceled,
 } from '@/lib/repos/subscriptions';
 import { logAudit } from '@/lib/repos/audit';
 import { captureServer } from '@/lib/observability.server';
@@ -280,7 +279,6 @@ async function onCheckoutSessionCompleted(
     return { handled: true, action: 'dedup' };
   }
 
-  const dbClient = getSqliteClient();
   const stripeCustomerId = typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
   const stripeSubscriptionId = typeof session.subscription === 'string' ? session.subscription : null;
   // currentPeriodEnd is best-effort: we skip the Stripe round-trip in
@@ -289,31 +287,16 @@ async function onCheckoutSessionCompleted(
   // if Stripe is slow / misconfigured. The column is nullable.
   const currentPeriodEnd: number | null = null;
 
-  // Upsert subscription row + upgrade the user to the plan in one tx.
-  await dbClient.transaction(async (tx) => {
-    await tx
-      .insert(subscriptions)
-      .values({
-        userId,
-        plan,
-        status: 'active',
-        stripeCustomerId,
-        stripeSubscriptionId,
-        currentPeriodEnd,
-      })
-      .onConflictDoUpdate({
-        target: subscriptions.userId,
-        set: {
-          plan,
-          status: 'active',
-          stripeCustomerId: stripeCustomerId ?? sql`${subscriptions.stripeCustomerId}`,
-          stripeSubscriptionId: stripeSubscriptionId ?? sql`${subscriptions.stripeSubscriptionId}`,
-          currentPeriodEnd: currentPeriodEnd ?? sql`${subscriptions.currentPeriodEnd}`,
-          paymentFailedCount: 0,
-          lastPaymentFailedAt: null,
-          updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
-        },
-      });
+  // Upsert subscription row + upgrade the user to the plan. Lives in
+  // `src/lib/repos/subscriptions.ts` so this file stays out of the
+  // repo-boundary lint rule (only `repos/*` and `drizzle/*` may
+  // import the Drizzle schema directly).
+  await markStripeSubscriptionActive({
+    userId,
+    plan,
+    stripeCustomerId,
+    stripeSubscriptionId,
+    currentPeriodEnd,
   });
 
   // Apply quota changes via setUserPlan (matches payos/vietqr behavior).
@@ -354,7 +337,7 @@ async function onSubscriptionDeleted(sub: Stripe.Subscription): Promise<Dispatch
   if (await isWebhookEventProcessed('stripe', dedupKey)) {
     return { handled: true, action: 'dedup' };
   }
-  await markStripeSubscriptionCanceled(userId);
+  await markStripeSubscriptionCanceled({ userId });
   await logAudit({
     actorId: userId,
     action: 'stripe_subscription_canceled',
@@ -409,76 +392,6 @@ async function onInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<Dispatch
   });
   await recordWebhookEvent('stripe', dedupKey, 'stripe.invoice.payment_failed');
   return { handled: true, action: 'payment_failed' };
-}
-
-/* ------------------------------------------------------------------ */
-/*  Subscription repo helpers                                         */
-/* ------------------------------------------------------------------ */
-
-/**
- * Upsert a subscription row + upgrade the user. Mirrors what
- * `setUserPlan` does for payos/vietqr but also stores the Stripe
- * identifiers + currentPeriodEnd so renewals work.
- */
-export async function markStripeSubscriptionActive(args: {
-  userId: number;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string;
-  plan: 'pro' | 'team';
-  currentPeriodEnd: number | null;
-}): Promise<void> {
-  const dbClient = getSqliteClient();
-  try {
-    await dbClient.transaction(async (tx) => {
-      await tx
-        .insert(subscriptions)
-        .values({
-          userId: args.userId,
-          plan: args.plan,
-          status: 'active',
-          stripeCustomerId: args.stripeCustomerId,
-          stripeSubscriptionId: args.stripeSubscriptionId,
-          currentPeriodEnd: args.currentPeriodEnd,
-        })
-        .onConflictDoUpdate({
-          target: subscriptions.userId,
-          set: {
-            plan: args.plan,
-            status: 'active',
-            stripeCustomerId: args.stripeCustomerId,
-            stripeSubscriptionId: args.stripeSubscriptionId,
-            currentPeriodEnd: args.currentPeriodEnd,
-            paymentFailedCount: 0,
-            lastPaymentFailedAt: null,
-            updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
-          },
-        });
-    });
-    await setUserPlan(args.userId, args.plan);
-  } catch (err) {
-    throw err instanceof Error ? err : new Error(String(err));
-  }
-}
-
-/**
- * Mark a user's Stripe-backed subscription as canceled. The user keeps
- * `pro`/`team` access until `currentPeriodEnd`; we don't actively
- * downgrade here — that's the same behavior the existing payos webhook
- * uses (which just flips status to 'canceled' on delete).
- */
-export async function markStripeSubscriptionCanceled(userId: number): Promise<void> {
-  const dbClient = getSqliteClient();
-  try {
-    await dbClient
-      .update(subscriptions)
-      .set({
-        status: 'canceled',
-        updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
-      })
-      .where(eq(subscriptions.userId, userId));
-  } catch (err) {
-    throw err instanceof Error ? err : new Error(String(err));
-  }
 }
 
 /* ------------------------------------------------------------------ */
