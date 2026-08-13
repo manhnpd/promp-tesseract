@@ -26,7 +26,7 @@ async function ensureDockerUp() {
   }
 }
 
-async function waitForReady(url: string, timeoutMs = 30_000) {
+async function waitForReady(url: string, timeoutMs = 90_000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
