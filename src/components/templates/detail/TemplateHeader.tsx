@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n';
 import { ArrowLeft, ArrowRight, Check, Copy, Lock } from 'lucide-react';
 import type { Template } from '@/data/templates';
 import { cn } from '@/lib/utils';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { StatusBadge } from './StatusBadge';
 
 export type TemplateAuthState = 'anonymous' | 'free' | 'pro';
@@ -39,15 +40,22 @@ export function TemplateHeader({
 
   return (
     <header>
-      <button
-        type="button"
-        onClick={onClose}
-        className="mb-8 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-white/50 transition hover:text-white"
-        aria-label="Quay lại danh sách templates"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Quay lại
-      </button>
+      <div className="mb-8 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-white/50 transition hover:text-white"
+          aria-label="Quay lại danh sách templates"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Quay lại
+        </button>
+        {/* Phase B (theme toggle on modal pages): pages without the
+            landing Header (e.g. /templates/[id] modal) don't expose
+            the global ThemeToggle, so users on those routes were stuck
+            on the system default. Inline a toggle here. */}
+        <ThemeToggle />
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusBadge
