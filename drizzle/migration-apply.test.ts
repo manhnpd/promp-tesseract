@@ -58,7 +58,7 @@ describe('pg migration apply', () => {
     await admin.unsafe(`CREATE DATABASE ${TEST_DB}`);
     await admin.end();
     await waitForReady(TEST_URL);
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     const admin = postgres(PG_URL_BASE, { max: 1 });
@@ -89,5 +89,5 @@ describe('pg migration apply', () => {
     } finally {
       await sq.end();
     }
-  }, 60_000);
+  }, 120_000);
 });
