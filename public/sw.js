@@ -7,8 +7,8 @@
  *   - 404/500 → Try cache
  */
 
-const CACHE_NAME = 'promp-tesseract-v1';
-const STATIC_CACHE = 'static-v1';
+const CACHE_NAME = 'promp-tesseract-v2';
+const STATIC_CACHE = 'static-v2';
 
 const PRECACHE_URLS = [
   '/',
