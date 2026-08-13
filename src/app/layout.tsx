@@ -70,6 +70,19 @@ export default function RootLayout({
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="theme-color" content="#7c3aed" />
+        {/* Phase B (theme persistence): inline script that reads the
+            saved theme from localStorage and applies the `dark` class
+            to <html> BEFORE React hydrates. Without this, the user's
+            explicit "light" choice gets clobbered on every navigation
+            because the ThemeToggle's useEffect re-evaluates `system`
+            and the OS preference wins. The script must remain tiny +
+            sync (no defer/async) and never throw — a failure here
+            would break the page render. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
+          }}
+        />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {/* Ambient gradient backdrop — fixed behind all content so glass
