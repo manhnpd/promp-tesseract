@@ -1,17 +1,24 @@
 /**
  * Service Worker for PrompTesseract.
+ *
  * Strategy:
- *   - /api/* → Network first (don't cache dynamic responses)
- *   - /static, _next/static → Cache first
- *   - Other GETs → Network first, fallback to cache
- *   - 404/500 → Try cache
+ *   - /api/* → Network only (never cache dynamic responses)
+ *   - /_next/static, /static, /icon*.svg, /manifest.webmanifest →
+ *     cache-first with background revalidate (static assets only)
+ *   - HTML pages (everything else) → Network only, NO caching.
+ *     Caching HTML broke Phase B theme persistence: the SW served a
+ *     stale HTML without the inline theme init script, so localStorage
+ *     choices never took effect on first paint. Pages are cheap to
+ *     fetch from Vercel's edge; the offline tradeoff isn't worth the
+ *     stale-HTML pain.
+ *
+ * If we ever need offline page support, ship it via a separate
+ * offline.html + navigateFallback rather than caching every GET.
  */
 
-const CACHE_NAME = 'promp-tesseract-v2';
-const STATIC_CACHE = 'static-v2';
+const STATIC_CACHE = 'promp-tesseract-static-v3';
 
 const PRECACHE_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/icon-192.svg',
   '/icon-512.svg',
@@ -25,9 +32,10 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  // Purge every legacy cache name from previous SW versions.
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== STATIC_CACHE).map((k) => caches.delete(k))),
+      Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k))),
     ),
   );
   self.clients.claim();
@@ -38,13 +46,17 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Don't cache API calls
-  if (url.pathname.startsWith('/api/')) {
-    return; // fall through to network only
-  }
+  // 1. API: never cache, never intercept. Go straight to network.
+  if (url.pathname.startsWith('/api/')) return;
 
-  // Static assets: cache first
-  if (url.pathname.startsWith('/_next/static') || url.pathname.startsWith('/static')) {
+  // 2. Static assets: cache-first.
+  if (
+    url.pathname.startsWith('/_next/static') ||
+    url.pathname.startsWith('/static') ||
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.webmanifest') ||
+    url.pathname.endsWith('.woff2')
+  ) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
@@ -60,18 +72,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pages: network first, fallback cache
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && url.origin === self.location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(req).then((cached) => cached || caches.match('/').then((home) => home)),
-      ),
-  );
+  // 3. HTML pages: pass through to network. No caching, no fallback.
+  // The browser will serve its own bfcache if offline.
 });
