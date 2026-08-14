@@ -45,7 +45,7 @@ export function TemplatePrompt({ template, tokens }: TemplatePromptProps) {
       subtitle="Mẫu prompt hoàn chỉnh — copy rồi tinh chỉnh theo use case của bạn."
     >
       <div
-        className="relative overflow-hidden rounded-sm border border-white/10 bg-slate-950/80"
+        className="relative overflow-hidden rounded-sm border border-border dark:border-white/10 bg-slate-950/80"
         style={{
           transform: 'translateZ(10px)',
           boxShadow: '0 0 0 1px rgba(255,255,255,0.04), 0 0 40px -8px rgba(139,92,246,0.4)',
@@ -58,7 +58,7 @@ export function TemplatePrompt({ template, tokens }: TemplatePromptProps) {
               'linear-gradient(90deg, transparent, #ec4899 20%, #f59e0b 40%, #10b981 60%, #06b6d4 80%, transparent)',
           }}
         />
-        <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 border-b border-border dark:border-white/10 px-4 py-2.5">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
           <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
@@ -94,7 +94,7 @@ export function TemplatePrompt({ template, tokens }: TemplatePromptProps) {
           />
         ) : null}
       </div>
-      <div className="mt-3 flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-white/40">
+      <div className="mt-3 flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-muted-foreground dark:text-white/40">
         <span>{template.prompt.length} chars</span>
         <span>·</span>
         <span>~{Math.max(8, Math.round(tokens / 60))}s gen</span>
@@ -102,12 +102,12 @@ export function TemplatePrompt({ template, tokens }: TemplatePromptProps) {
         <button
           type="button"
           onClick={togglePreview}
-          className="hover:text-white/70"
+          className="hover:text-foreground/80 dark:text-white/70"
         >
           {showPrompt && !isDone ? 'Tạm dừng' : 'Xem thử'}
         </button>
         <span>·</span>
-        <CopyButton text={template.prompt} className="hover:text-white/70" />
+        <CopyButton text={template.prompt} className="hover:text-foreground/80 dark:text-white/70" />
       </div>
     </DetailSection>
   );

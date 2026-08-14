@@ -6,12 +6,12 @@ import type { Template } from '@/data/templates';
  * the modal orchestrator again.
  */
 export function TemplateRelated({ related }: { related: Template[] }) {
-  if (related.length === 0) return null;
+ if (related.length === 0) return null;
 
-  return (
-    <div
-      aria-hidden="true"
-      data-related-template-ids={related.map((template) => template.id).join(',')}
-    />
-  );
+ return (
+ <div
+ aria-hidden="true"
+ data-related-template-ids={related.map((template) => template.id).join(',')}
+ />
+ );
 }
