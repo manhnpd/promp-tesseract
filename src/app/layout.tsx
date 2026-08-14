@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { Fraunces, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -57,17 +56,11 @@ const jbm = JetBrains_Mono({
   display: 'swap',
 });
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  // Read the per-request CSP nonce forwarded from proxy.ts via the
-  // x-nonce request header. Async in Next.js 15+. Forwarded to the
-  // inline theme init script so the strict production CSP doesn't
-  // block it as an untrusted inline script.
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
-
   return (
     <html
       lang="vi"
@@ -77,29 +70,17 @@ export default async function RootLayout({
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="theme-color" content="#7c3aed" />
-        {/* Phase B (theme persistence): inline script that reads the
-            saved theme from localStorage and applies the `dark` class
-            to <html> BEFORE React hydrates. Without this, the user's
-            explicit "light" choice gets clobbered on every navigation
-            because the ThemeToggle's useEffect re-evaluates `system`
-            and the OS preference wins. The script must remain tiny +
-            sync (no defer/async) and never throw — a failure here
-            would break the page render.
-
-            The script carries the per-request CSP nonce from
-            proxy.ts (forwarded as `x-nonce`). Production CSP uses
-            `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'` —
-            without the nonce the browser blocks the script (visible
-            as `Refused to execute inline script because it violates
-            the following Content Security Policy directive` in
-            DevTools console) and the dark class never gets set, so
-            the theme appears stuck on system preference. */}
-        <script
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
-          }}
-        />
+        {/* Phase B (theme persistence): externalised to /theme-init.js
+            so the strict production CSP (`script-src 'self' 'nonce-...'
+            'strict-dynamic'`) doesn't need to trust an inline script
+            with a per-request nonce. Loaded synchronously in <head>
+            so the `dark` class lands on <html> BEFORE React hydrates
+            — without this, the user's explicit "light" choice gets
+            clobbered on every navigation because the ThemeToggle's
+            useEffect re-evaluates `system` and the OS preference
+            wins. The script is no-op when localStorage is
+            unavailable (private mode, quota exceeded). */}
+        <script src="/theme-init.js" />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {/* Ambient gradient backdrop — fixed behind all content so glass
