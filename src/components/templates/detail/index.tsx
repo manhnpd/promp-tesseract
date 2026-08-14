@@ -93,13 +93,10 @@ export function TemplateDetailModal({
  role="dialog"
  aria-modal="true"
  aria-labelledby="tpl-title"
- className="fixed inset-0 z-30 overflow-y-auto"
- onClick={(event) => {
- if (event.target === event.currentTarget) close();
- }}
+ className="fixed inset-0 z-30 overflow-y-auto bg-background dark:bg-[#050308]"
  style={{
- background:
- 'radial-gradient(at 50% 0%, rgba(88,28,135,0.55), transparent 60%), radial-gradient(at 0% 100%, rgba(190,24,93,0.35), transparent 50%), radial-gradient(at 100% 100%, rgba(6,182,212,0.35), transparent 50%), #050308',
+ backgroundImage:
+ 'radial-gradient(at 50% 0%, rgba(88,28,135,0.35), transparent 60%), radial-gradient(at 0% 100%, rgba(190,24,93,0.20), transparent 50%), radial-gradient(at 100% 100%, rgba(6,182,212,0.20), transparent 50%)',
  }}
  >
  <div
