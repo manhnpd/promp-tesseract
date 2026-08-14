@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { Fraunces, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -56,11 +57,17 @@ const jbm = JetBrains_Mono({
   display: 'swap',
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Read the per-request CSP nonce forwarded from proxy.ts via the
+  // x-nonce request header. Async in Next.js 15+. Forwarded to the
+  // inline theme init script so the strict production CSP doesn't
+  // block it as an untrusted inline script.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   return (
     <html
       lang="vi"
@@ -77,8 +84,18 @@ export default function RootLayout({
             because the ThemeToggle's useEffect re-evaluates `system`
             and the OS preference wins. The script must remain tiny +
             sync (no defer/async) and never throw — a failure here
-            would break the page render. */}
+            would break the page render.
+
+            The script carries the per-request CSP nonce from
+            proxy.ts (forwarded as `x-nonce`). Production CSP uses
+            `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'` —
+            without the nonce the browser blocks the script (visible
+            as `Refused to execute inline script because it violates
+            the following Content Security Policy directive` in
+            DevTools console) and the dark class never gets set, so
+            the theme appears stuck on system preference. */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
           }}
