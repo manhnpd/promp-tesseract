@@ -93,7 +93,7 @@ export function TemplateDetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="tpl-title"
-      className="fixed inset-0 z-50 overflow-y-auto"
+      className="fixed inset-0 z-30 overflow-y-auto"
       onClick={(event) => {
         if (event.target === event.currentTarget) close();
       }}
