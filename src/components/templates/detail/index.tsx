@@ -35,8 +35,13 @@ export function TemplateDetailModal({
  const [used, setUsed] = useState(false);
 
  const close = useCallback(() => {
- if (window.history.length > 1) router.back();
- else router.push('/templates');
+ // Always navigate to the templates list rather than relying on
+ // window.history. The browser history check is unreliable when the
+ // modal is opened via direct URL (history.length === 1 → back goes
+ // to about:blank) or when Next.js client-side routing has replaced
+ // the history entry. The /templates list is the canonical "back"
+ // destination for any template detail.
+ router.push('/templates');
  }, [router]);
 
  useEffect(() => {
